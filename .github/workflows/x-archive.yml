@@ -1,0 +1,33 @@
+name: 本人X ライブ映像アーカイブ（毎日20:12）
+on:
+  schedule:
+    - cron: "12 11 * * *"   # 20:12 JST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true なら送信しない"
+        default: "true"
+      day:
+        description: "YYYY-MM-DD（空なら今日）"
+        default: ""
+concurrency: { group: x-archive, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: post
+        env:
+          SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
+          SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
+          SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
+          SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
+          QUEUE_DAY: ${{ inputs.day }}
+        run: python3 tools/x/run_daily.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
+      - name: record
+        run: |
+          git config user.name "x-archive-bot"; git config user.email "actions@users.noreply.github.com"
+          git add -A x-queue tools/x/*.jsonl 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "本人X 投稿記録" && git push)

@@ -11,4 +11,5 @@ W={
 'InktdW1-WQI':{'en':['BARS',"PROS DON'T",'COUNT!','NEVER GET LOST'],'ko':['마디','프로는','안 센다!','안 헤매는 법'],'zhTW':['小節','職業鼓手','不數！','不再迷路'],'es':['COMPASES','LOS PROS','NO CUENTAN','NO TE PIERDAS']},
 'Q1jAcP4NkxE':{'en':['WARM-UP','FASTER','TOM FILLS','QUICK DRILL'],'ko':['워밍업','탐 필인','빨라진다!','짧게 OK'],'zhTW':['暖身','Tom過門','變快！','幾分鐘就好'],'es':['CALENTAMIENTO','FILLS','MÁS RÁPIDOS','RÁPIDO Y FÁCIL']},
 'Rlbq5LAHgJA':{'en':['BASS DRUM','THE RIGHT','WAY','BERKLEE'],'ko':['베이스 드럼','올바른','밟는 법','버클리식'],'zhTW':['大鼓','正確的','踩法','柏克萊'],'es':['BOMBO','LA FORMA','CORRECTA','BERKLEE']},
+'x_41YbagY1k':{'en':['DRUM SPEED','PLAY','FASTER!','BERKLEE PRO'],'ko':['드럼 스피드','빠르게','치는 법','버클리 출신 프로'],'zhTW':['打鼓速度','打得更快','的訣竅','柏克萊出身'],'es':['VELOCIDAD','TOCA MÁS','RÁPIDO','BERKLEE PRO']},
 }

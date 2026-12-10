@@ -5,6 +5,11 @@
 import datetime, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 dry = "--dry-run" in sys.argv
+if dry:  # 鍵が今も通るかを読み取りだけで確かめる（投稿はしない）
+    sys.path.insert(0, os.path.join(ROOT, "tools/x"))
+    import post_suzuki_x as base, urllib.error
+    try: print("鍵OK: @" + base.get_json("https://api.x.com/2/users/me", {})["data"]["username"])
+    except urllib.error.HTTPError as e: sys.exit(f"鍵NG: HTTP {e.code}")
 day = os.environ.get("QUEUE_DAY") or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d")
 d = os.path.join(ROOT, "x-queue", day)
 if not os.path.isdir(d): print(f"{day}: 予定なし"); sys.exit(0)

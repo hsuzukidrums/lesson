@@ -1,14 +1,14 @@
-# role: yellow=topic, red+blue=core message, green=small add-on
+# role: yellow=topic, red+blue=core hook, green=small add-on
 W={
 'DlOd31uDsWI':{'en':['JAZZ DRUMS','START','HERE','BEGINNER'],'ko':['재즈 드럼','이것부터','연습!','초보자용'],'zhTW':['爵士鼓','先練','這個！','新手'],'es':['BATERÍA JAZZ','EMPIEZA','AQUÍ','NOVATOS']},
 'eZvOFC1-rc0':{'en':['BASS DRUM','DOUBLE','STROKES','BERKLEE'],'ko':['베이스 드럼','더블','스트로크','버클리식'],'zhTW':['大鼓','雙擊','技巧','柏克萊'],'es':['BOMBO','GOLPES','DOBLES','BERKLEE']},
 'hLMW05_T1UU':{'en':['DRUMS','PEDAL','SETUP','BASICS'],'ko':['드럼','페달','세팅','기본편'],'zhTW':['爵士鼓','踏板','設定','基礎篇'],'es':['BATERÍA','AJUSTA','PEDALES','LO BÁSICO']},
-'IG1qPQcibBo':{'en':['PRACTICE','SAVE','TIME','BERKLEE'],'ko':['드럼 연습','최고','효율','버클리식'],'zhTW':['練鼓','最有','效率','柏克萊'],'es':['PRÁCTICA','LA MÁS','EFICAZ','BERKLEE']},
-'xOH8t5kfelY':{'en':['RUDIMENTS','PARADIDDLE','DIDDLE','MOST USEFUL'],'ko':['루디먼트','파라디들','디들','실전편'],'zhTW':['基本技巧','Paradiddle','Diddle','最常用'],'es':['RUDIMENTOS','PARADIDDLE','DIDDLE','MUY ÚTIL']},
-'4IFFFlaKIvc':{'en':['RUDIMENTS','PARADIDDLE','HOW-TO','BERKLEE'],'ko':['루디먼트','패러디들','활용법','버클리식'],'zhTW':['基本技巧','Paradiddle','用法','柏克萊'],'es':['RUDIMENTOS','PARADIDDLE','CÓMO USAR','BERKLEE']},
-'4xMXu2JD3pw':{'en':['HI-HAT','TOO','LOUD?','FIX IT'],'ko':['하이햇','너무','크다?','해결법'],'zhTW':['Hi-Hat','太大','聲？','解決法'],'es':['HI-HAT','¿MUY','FUERTE?','SOLUCIÓN']},
-'JL16KQNSCIU':{'en':['BASS DRUM','TOE-HEEL','SECRET','EXPLAINED'],'ko':['베이스 드럼','토힐','비밀','해설'],'zhTW':['大鼓','Toe-Heel','秘密','解說'],'es':['BOMBO','TOE-HEEL','SECRETO','EXPLICADO']},
-'InktdW1-WQI':{'en':['BARS','STOP','COUNTING','PRO TIP'],'ko':['마디','안 세도','OK!','프로 팁'],'zhTW':['小節','不用','數！','職業技巧'],'es':['COMPASES','SIN','CONTAR','TRUCO PRO']},
-'Q1jAcP4NkxE':{'en':['TOM FILLS','GET','FASTER','1 MINUTE'],'ko':['탐 필인','빨라지는','워밍업','1분 OK'],'zhTW':['Tom 過門','變快的','暖身','1分鐘'],'es':['FILLS DE TOMS','MÁS','RÁPIDO','1 MINUTO']},
-'Rlbq5LAHgJA':{'en':['BASS DRUM','HOW TO','PLAY','BERKLEE'],'ko':['베이스 드럼','밟는 법','기초','버클리식'],'zhTW':['大鼓','踩法','基礎','柏克萊'],'es':['BOMBO','CÓMO','TOCARLO','BERKLEE']},
+'IG1qPQcibBo':{'en':["DRUMMERS' SECRET",'BERKLEE','RITUAL','SAVE TIME'],'ko':['드러머의 비밀','버클리','리추얼','시간 절약'],'zhTW':['鼓手的秘密','柏克萊','Ritual','超省時'],'es':['EL SECRETO','BERKLEE','RITUAL','AHORRA TIEMPO']},
+'xOH8t5kfelY':{'en':['RUDIMENT','THE MOST','USEFUL','PARADIDDLE-DIDDLE'],'ko':['루디먼트','가장','쓸모있는','파라디들디들'],'zhTW':['基本技巧','最實用','的一個','Paradiddle-diddle'],'es':['RUDIMENTO','EL MÁS','ÚTIL','PARADIDDLE-DIDDLE']},
+'4IFFFlaKIvc':{'en':['PARADIDDLE','USE IT','LIKE A PRO','BERKLEE'],'ko':['패러디들','프로처럼','쓰는 법','버클리식'],'zhTW':['Paradiddle','像職業','一樣用','柏克萊'],'es':['PARADIDDLE','ÚSALO','COMO PRO','BERKLEE']},
+'4xMXu2JD3pw':{'en':['HI-HAT TOO LOUD?',"DON'T BUY",'CYMBALS','FIX YOUR TOUCH'],'ko':['하이햇 시끄럽다?','심벌 사지','마세요!','치는 법 해결'],'zhTW':['Hi-Hat 太吵？','先別買','新鈸！','改打法就好'],'es':['¿HI-HAT MUY FUERTE?','NO COMPRES','PLATILLOS','CAMBIA TU TÉCNICA']},
+'JL16KQNSCIU':{'en':['BASS DRUM',"GADD'S",'SECRET','TOE-HEEL'],'ko':['베이스 드럼','개드의','비밀','토힐 주법'],'zhTW':['大鼓','Gadd的','秘密','Toe-Heel'],'es':['BOMBO','EL SECRETO','DE GADD','TOE-HEEL']},
+'InktdW1-WQI':{'en':['BARS',"PROS DON'T",'COUNT!','NEVER GET LOST'],'ko':['마디','프로는','안 센다!','안 헤매는 법'],'zhTW':['小節','職業鼓手','不數！','不再迷路'],'es':['COMPASES','LOS PROS','NO CUENTAN','NO TE PIERDAS']},
+'Q1jAcP4NkxE':{'en':['WARM-UP','FASTER','TOM FILLS','QUICK DRILL'],'ko':['워밍업','탐 필인','빨라진다!','짧게 OK'],'zhTW':['暖身','Tom過門','變快！','幾分鐘就好'],'es':['CALENTAMIENTO','FILLS','MÁS RÁPIDOS','RÁPIDO Y FÁCIL']},
+'Rlbq5LAHgJA':{'en':['BASS DRUM','THE RIGHT','WAY','BERKLEE'],'ko':['베이스 드럼','올바른','밟는 법','버클리식'],'zhTW':['大鼓','正確的','踩法','柏克萊'],'es':['BOMBO','LA FORMA','CORRECTA','BERKLEE']},
 }

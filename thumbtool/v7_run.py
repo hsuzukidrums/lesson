@@ -11,7 +11,7 @@ F={'DlOd31uDsWI':['BEGINNER','초보자용','新手必看','NOVATOS'],'eZvOFC1-r
 from v7_words import W
 def boxes(ID,xr):
     if ID=='JL16KQNSCIU': ys=[(185,272),(278,393),(399,514),(520,600)]
-    else: ys=[(10,130),(136,298),(304,466),(474,584)]
+    else: ys=[(28,140),(146,304),(310,468),(476,584)]
     st=[YK,RF,BF,GF]; return [((22,a,xr,b),s,'l',1,0) for (a,b),s in zip(ys,st)]
 for ID in sys.argv[1:]:
     xr,T=S[ID]; ims=[]

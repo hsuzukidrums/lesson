@@ -1,0 +1,55 @@
+# 週1回、デジマートで Epiphone 1962 ES-335 の黒（Aged Ebony）が国内に出ていないかを確認する。
+# AIは使わない。見つかったときだけ Issue を立てる（GitHub からメールが届く）。
+name: Epiphone 1962 ES-335 黒の国内入荷チェック
+
+on:
+  schedule:
+    - cron: "17 0 * * 1"   # 毎週月曜 9:17（日本時間）
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: デジマートを検索
+        id: search
+        shell: python
+        run: |
+          import html, os, re, urllib.parse, urllib.request
+          queries = ["1962 ES-335 Ebony", "1962 ES-335 エボニー", "1962 ES-335 Black", "1962 ES-335 ブラック", "EC335R2"]
+          hit_re = re.compile(r"(ebony|エボニー|ebnh|aenh|black|ブラック)", re.I)
+          found = {}
+          for q in queries:
+              url = "https://www.digimart.net/search?keywordAnd=" + urllib.parse.quote_plus(q)
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              try:
+                  body = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+              except Exception as e:
+                  print("fetch failed:", q, e)
+                  continue
+              for href, title in re.findall(r'href="(/cat\d+/shop\d+/DS\d+/)"[^>]*>([^<]{5,200})</a>', body):
+                  t = html.unescape(title).strip()
+                  if "335" in t and "62" in t and "epiphone" in t.lower() and hit_re.search(t):
+                      found["https://www.digimart.net" + href] = t
+          lines = [f"- [{t}]({u})" for u, t in found.items()]
+          print("\n".join(lines) or "見つかりませんでした")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("hit=" + ("1" if found else "0") + "\n")
+          with open("result.md", "w") as f:
+              f.write("\n".join(lines))
+      - name: 見つかったら Issue で知らせる
+        if: steps.search.outputs.hit == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          title="Epiphone 1962 ES-335 黒（Aged Ebony）がデジマートに出ました"
+          open=$(gh issue list -R "$REPO" --state open --search "$title in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh issue create -R "$REPO" --title "$title" --body "$(printf '週1回の自動チェックで見つかりました。\n\n'; cat result.md)" --assignee "${{ github.repository_owner }}"
+          else
+            echo "既に開いている通知があります"
+          fi

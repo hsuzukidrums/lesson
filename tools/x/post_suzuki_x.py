@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""鈴木宏紀 本人名義の X に投稿する（ライブ告知専用）。
+匿名ジャズ逸話アカウントの鍵（X_API_KEY 等）は絶対に使わない。本人用の SUZUKI_X_* だけを読む。
+使い方: python3 post_suzuki_x.py "本文"   /  --dry-run で送信せず文字数だけ確認
+"""
+import base64, hashlib, hmac, json, os, re, secrets, sys, time, urllib.parse, urllib.request
+
+URL = "https://api.x.com/2/tweets"
+KEYS = ["SUZUKI_X_API_KEY", "SUZUKI_X_API_SECRET", "SUZUKI_X_ACCESS_TOKEN", "SUZUKI_X_ACCESS_TOKEN_SECRET"]
+LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "posted_log.jsonl")
+
+def weighted_len(text):
+    text = re.sub(r"https?://\S+", "x" * 23, text)
+    n = 0
+    for ch in text:
+        cp = ord(ch)
+        light = (cp <= 0x10FF or 0x2000 <= cp <= 0x200D or 0x2010 <= cp <= 0x201F or 0x2032 <= cp <= 0x2037)
+        n += 1 if light else 2
+    return n
+
+def q(s):
+    return urllib.parse.quote(str(s), safe="~-._")
+
+def creds():
+    missing = [k for k in KEYS if not os.environ.get(k)]
+    if missing:
+        sys.exit("本人用の鍵が未設定: " + ", ".join(missing) + "（匿名アカウントの鍵では代用しない）")
+    return [os.environ[k] for k in KEYS]
+
+def auth_header(method, url):
+    ck, cs, tk, ts = creds()
+    p = {"oauth_consumer_key": ck, "oauth_nonce": secrets.token_hex(16),
+         "oauth_signature_method": "HMAC-SHA1", "oauth_timestamp": str(int(time.time())),
+         "oauth_token": tk, "oauth_version": "1.0"}
+    base = "&".join([method, q(url), q("&".join(f"{q(k)}={q(v)}" for k, v in sorted(p.items())))])
+    key = f"{q(cs)}&{q(ts)}".encode()
+    p["oauth_signature"] = base64.b64encode(hmac.new(key, base.encode(), hashlib.sha1).digest()).decode()
+    return "OAuth " + ", ".join(f'{q(k)}="{q(v)}"' for k, v in sorted(p.items()))
+
+def get_json(url, params):
+    # OAuth1 の署名にクエリも含める
+    ck, cs, tk, ts = creds()
+    p = {"oauth_consumer_key": ck, "oauth_nonce": secrets.token_hex(16),
+         "oauth_signature_method": "HMAC-SHA1", "oauth_timestamp": str(int(time.time())),
+         "oauth_token": tk, "oauth_version": "1.0"}
+    allp = dict(p); allp.update(params)
+    base = "&".join(["GET", q(url), q("&".join(f"{q(k)}={q(v)}" for k, v in sorted(allp.items())))])
+    key = f"{q(cs)}&{q(ts)}".encode()
+    p["oauth_signature"] = base64.b64encode(hmac.new(key, base.encode(), hashlib.sha1).digest()).decode()
+    hdr = "OAuth " + ", ".join(f'{q(k)}="{q(v)}"' for k, v in sorted(p.items()))
+    full = url + "?" + "&".join(f"{q(k)}={q(v)}" for k, v in params.items())
+    with urllib.request.urlopen(urllib.request.Request(full, headers={"Authorization": hdr}), timeout=30) as r:
+        return json.load(r)
+
+def metrics(n=20):
+    """自分の最近の投稿の時刻と反応（表示・いいね・RT・返信・ブクマ）を metrics_log.jsonl に追記して表示する。"""
+    me = get_json("https://api.x.com/2/users/me", {})["data"]["id"]
+    d = get_json(f"https://api.x.com/2/users/{me}/tweets",
+                 {"max_results": str(max(5, min(n, 100))), "tweet.fields": "created_at,public_metrics,non_public_metrics"})
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "metrics_log.jsonl")
+    now = int(time.time())
+    with open(out, "a") as f:
+        for t in d.get("data", []):
+            row = {"checked": now, "id": t["id"], "created_at": t["created_at"],
+                   "public": t.get("public_metrics"), "nonpublic": t.get("non_public_metrics"),
+                   "text_head": t["text"][:30]}
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            print(json.dumps(row, ensure_ascii=False))
+
+def post(text, reply_to=None):
+    n = weighted_len(text)
+    if n > 280:
+        sys.exit(f"長すぎ: {n}/280")
+    body = {"text": text}
+    if reply_to:
+        body["reply"] = {"in_reply_to_tweet_id": str(reply_to)}
+    req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST",
+        headers={"Authorization": auth_header("POST", URL), "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            tid = json.load(r)["data"]["id"]
+    except urllib.error.HTTPError as e:
+        sys.exit(f"X API error {e.code}: {e.read().decode(errors='replace')}")
+    with open(LOG, "a") as f:
+        row = {"id": tid, "ts": int(time.time()), "text": text}
+        if reply_to:
+            row["reply_to"] = str(reply_to)
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return tid
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if not args:
+        sys.exit(__doc__)
+    if args[0] == "--check":
+        # 鍵の有無と形だけ見る（値は出さない）。GET /2/users/me で本人のアカウントか確かめる。
+        for k in KEYS:
+            v = os.environ.get(k, "")
+            print(f"{k}: {'あり' if v else 'なし'} 長さ{len(v)} 空白{'あり' if v != v.strip() or ' ' in v else 'なし'}")
+        me = "https://api.x.com/2/users/me"
+        req = urllib.request.Request(me, headers={"Authorization": auth_header("GET", me)})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                print("アカウント:", json.load(r)["data"]["username"])
+        except urllib.error.HTTPError as e:
+            print(f"X API {e.code}: {e.read().decode(errors='replace')[:300]}")
+        sys.exit(0)
+    if args[0] == "--delete":
+        # 自分の投稿を1件消す（本人の指示があった時だけ使う）
+        url = f"https://api.x.com/2/tweets/{args[1]}"
+        req = urllib.request.Request(url, method="DELETE", headers={"Authorization": auth_header("DELETE", url)})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                print(r.read().decode())
+        except urllib.error.HTTPError as e:
+            print(f"X API {e.code}: {e.read().decode(errors='replace')[:300]}")
+        sys.exit(0)
+    if args[0] == "--metrics":
+        try:
+            metrics(int(args[1]) if len(args) > 1 else 20)
+        except urllib.error.HTTPError as e:
+            print(f"X API {e.code}: {e.read().decode(errors='replace')[:300]}")
+        sys.exit(0)
+    if args[0] == "--dry-run":
+        t = args[1]; print(f"{weighted_len(t)}/280"); sys.exit(0)
+    if args[0] == "--reply":
+        # 自分の投稿への返信（2026-12-09〜 外部リンクは本文に入れず返信に置く）: --reply <投稿ID> "リンクの行"
+        print(post(args[2], reply_to=args[1])); sys.exit(0)
+    print(post(args[0]))

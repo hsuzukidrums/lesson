@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""x-queue/<今日の日本の日付>/ の video.mp4 と text.txt を本人Xに1回だけ投稿する。
+鈴木さんがOKを出した（YouTubeショートOK済みの）素材だけを x-queue に置くこと。
+投稿したら posted.json を置き、同じ日に二度出さない。今日の分がなければ何もしない。"""
+import datetime, json, os, subprocess, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+dry = "--dry-run" in sys.argv
+day = os.environ.get("QUEUE_DAY") or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d")
+d = os.path.join(ROOT, "x-queue", day)
+if not os.path.isdir(d): print(f"{day}: 予定なし"); sys.exit(0)
+if os.path.exists(os.path.join(d, "posted.json")): print(f"{day}: 投稿済み"); sys.exit(0)
+text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
+cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
+r = subprocess.run(cmd, capture_output=True, text=True)
+print(r.stdout, r.stderr)
+if r.returncode != 0: sys.exit(r.returncode)
+if not dry:
+    tid = r.stdout.strip().splitlines()[-1]
+    json.dump({"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}, open(os.path.join(d, "posted.json"), "w"))

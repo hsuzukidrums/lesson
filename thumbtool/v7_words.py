@@ -3,7 +3,7 @@ W={
 'DlOd31uDsWI':{'en':['JAZZ DRUMS','START','HERE','BEGINNER'],'ko':['재즈 드럼','이것부터','연습!','초보자용'],'zhTW':['爵士鼓','先練','這個！','新手'],'es':['BATERÍA JAZZ','EMPIEZA','AQUÍ','NOVATOS']},
 'eZvOFC1-rc0':{'en':['BASS DRUM','DOUBLE','STROKES','BERKLEE'],'ko':['베이스 드럼','더블','스트로크','버클리식'],'zhTW':['大鼓','雙擊','技巧','柏克萊'],'es':['BOMBO','GOLPES','DOBLES','BERKLEE']},
 'hLMW05_T1UU':{'en':['DRUMS','PEDAL','SETUP','BASICS'],'ko':['드럼','페달','세팅','기본편'],'zhTW':['爵士鼓','踏板','設定','基礎篇'],'es':['BATERÍA','AJUSTA','PEDALES','LO BÁSICO']},
-'IG1qPQcibBo':{'en':["DRUMMERS' SECRET",'BERKLEE','RITUAL','SAVE TIME'],'ko':['드러머의 비밀','버클리','리추얼','시간 절약'],'zhTW':['鼓手的秘密','柏克萊','Ritual','超省時'],'es':['EL SECRETO','BERKLEE','RITUAL','AHORRA TIEMPO']},
+'IG1qPQcibBo':{'en':['DAILY DRUM PRACTICE','BERKLEE','RITUAL','WARM-UP ROUTINE'],'ko':['매일 하는 기초 연습','버클리','리추얼','연습 루틴'],'zhTW':['每天的基本功','柏克萊','Ritual','練習流程'],'es':['PRÁCTICA DIARIA','BERKLEE','RITUAL','RUTINA DE PRÁCTICA']},
 'xOH8t5kfelY':{'en':['RUDIMENT','THE MOST','USEFUL','PARADIDDLE-DIDDLE'],'ko':['루디먼트','가장','쓸모있는','파라디들디들'],'zhTW':['基本技巧','最實用','的一個','Paradiddle-diddle'],'es':['RUDIMENTO','EL MÁS','ÚTIL','PARADIDDLE-DIDDLE']},
 '4IFFFlaKIvc':{'en':['PARADIDDLE','USE IT','LIKE A PRO','BERKLEE'],'ko':['패러디들','프로처럼','쓰는 법','버클리식'],'zhTW':['Paradiddle','像職業','一樣用','柏克萊'],'es':['PARADIDDLE','ÚSALO','COMO PRO','BERKLEE']},
 '4xMXu2JD3pw':{'en':['HI-HAT TOO LOUD?',"DON'T BUY",'CYMBALS','FIX YOUR TOUCH'],'ko':['하이햇 시끄럽다?','심벌 사지','마세요!','치는 법 해결'],'zhTW':['Hi-Hat 太吵？','先別買','新鈸！','改打法就好'],'es':['¿HI-HAT MUY FUERTE?','NO COMPRES','PLATILLOS','CAMBIA TU TÉCNICA']},

@@ -4,6 +4,8 @@ on:
     - cron: "12 11 * * *"   # 20:12 JST
     - cron: "42 11 * * *"   # 予備（20:42）。posted.json があれば二度出さない
     - cron: "12 12 * * *"   # 予備（21:12）
+    - cron: "17 3 * * *"    # 昼の告知 12:17 JST
+    - cron: "47 3 * * *"    # 昼の告知の予備 12:47
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,7 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || echo "ffmpeg なしで続行"
-      - name: post
+      - name: post（夜のライブ映像）
+        if: github.event_name != 'schedule' || !startsWith(github.event.schedule, '17 3') && !startsWith(github.event.schedule, '47 3')
         env:
           SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
           SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
@@ -28,6 +31,15 @@ jobs:
           SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
           QUEUE_DAY: ${{ inputs.day }}
         run: python3 tools/x/run_daily.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
+      - name: post（昼の告知）
+        if: github.event_name != 'schedule' || startsWith(github.event.schedule, '17 3') || startsWith(github.event.schedule, '47 3')
+        env:
+          SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
+          SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
+          SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
+          SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
+          QUEUE_DAY: ${{ inputs.day }}
+        run: python3 tools/x/run_noon.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
       - name: record
         run: |
           git config user.name "x-archive-bot"; git config user.email "actions@users.noreply.github.com"

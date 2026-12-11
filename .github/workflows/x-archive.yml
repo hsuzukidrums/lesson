@@ -2,6 +2,8 @@ name: 本人X ライブ映像アーカイブ（毎日20:12）
 on:
   schedule:
     - cron: "12 11 * * *"   # 20:12 JST
+    - cron: "42 11 * * *"   # 予備（20:42）。posted.json があれば二度出さない
+    - cron: "12 12 * * *"   # 予備（21:12）
   workflow_dispatch:
     inputs:
       dry_run:

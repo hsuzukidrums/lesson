@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""x-queue/<日付>-noon/ の text.txt（と、あれば reply.txt）を本人Xに1回だけ投稿する（昼の告知、文だけ）。
+reply.txt があれば、投稿のあとに自分の投稿への返信として出す（リンクは本文に入れず返信に置く決まり）。
+投稿したら posted.json を置き、二度出さない。"""
+import datetime, json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools/x"))
+import post_suzuki_x as base, urllib.error
+dry = "--dry-run" in sys.argv
+if dry:
+    try: print("鍵OK: @" + base.get_json("https://api.x.com/2/users/me", {})["data"]["username"])
+    except urllib.error.HTTPError as e: sys.exit(f"鍵NG: HTTP {e.code}")
+day = os.environ.get("QUEUE_DAY") or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d")
+d = os.path.join(ROOT, "x-queue", day + "-noon")
+if not os.path.isdir(d): print(f"{day} 昼: 予定なし"); sys.exit(0)
+if os.path.exists(os.path.join(d, "posted.json")): print(f"{day} 昼: 投稿済み"); sys.exit(0)
+text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
+rp = os.path.join(d, "reply.txt")
+reply = open(rp, encoding="utf-8").read() if os.path.exists(rp) else None
+print(f"文字数 {base.weighted_len(text)}/280", "（返信あり）" if reply else "")
+if dry: print("dry-run: 送信していません"); sys.exit(0)
+tid = base.post(text)
+out = {"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}
+json.dump(out, open(os.path.join(d, "posted.json"), "w"))   # 返信に失敗しても二度出さない
+if reply: out["reply_id"] = base.post(reply, reply_to=tid); json.dump(out, open(os.path.join(d, "posted.json"), "w"))
+print(tid)

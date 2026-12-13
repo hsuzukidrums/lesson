@@ -14,6 +14,9 @@ on:
       day:
         description: "YYYY-MM-DD（空なら今日）"
         default: ""
+      slot:
+        description: "night（夜のライブ映像）/ noon（昼の告知）/ both"
+        default: "both"
 concurrency: { group: x-archive, cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
@@ -23,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || echo "ffmpeg なしで続行"
       - name: post（夜のライブ映像）
-        if: github.event_name != 'schedule' || !startsWith(github.event.schedule, '17 3') && !startsWith(github.event.schedule, '47 3')
+        if: (github.event_name == 'workflow_dispatch' && inputs.slot != 'noon') || (github.event_name == 'schedule' && !startsWith(github.event.schedule, '17 3') && !startsWith(github.event.schedule, '47 3'))
         env:
           SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
           SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
@@ -32,7 +35,7 @@ jobs:
           QUEUE_DAY: ${{ inputs.day }}
         run: python3 tools/x/run_daily.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
       - name: post（昼の告知）
-        if: github.event_name != 'schedule' || startsWith(github.event.schedule, '17 3') || startsWith(github.event.schedule, '47 3')
+        if: (github.event_name == 'workflow_dispatch' && inputs.slot != 'night') || (github.event_name == 'schedule' && (startsWith(github.event.schedule, '17 3') || startsWith(github.event.schedule, '47 3')))
         env:
           SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
           SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}

@@ -1,6 +1,6 @@
 """インスタ・Facebookページ・Threads への投稿（Meta 公式API。AIもWindsorも使わない）。
 鍵（GitHub の Secrets）:
-  META_PAGE_TOKEN  … Facebookページのトークン（期限なし）。インスタもこれで出す
+  ページの鍵 … Dropbox /post-bot/meta.json（tools/post/meta_keys.py が作る。期限なし）。インスタもこれで出す。META_PAGE_TOKEN でも可
   THREADS_TOKEN    … Threads のトークン（60日。週1回ここで自動更新し、Dropbox の /post-bot/threads_token.json に保存）
 アカウントid（公開情報なので既定値あり。変える時だけ環境変数で上書き）: IG_USER_ID / FB_PAGE_ID
 """
@@ -13,6 +13,25 @@ THREADS = "https://graph.threads.net/v1.0"
 IG_USER_ID = os.environ.get("IG_USER_ID") or "17841409062769901"
 FB_PAGE_ID = os.environ.get("FB_PAGE_ID") or "100347286253225"
 VIDEO_EXT = (".mp4", ".mov", ".m4v")
+
+
+_meta = None
+
+
+def page_token():
+    """ページの鍵：Dropbox の /post-bot/meta.json（meta_keys.py が保存）→ なければ META_PAGE_TOKEN。"""
+    global _meta, IG_USER_ID
+    if _meta is None:
+        try:
+            _meta = media.read_json("/post-bot/meta.json") or {}
+        except Exception:
+            _meta = {}
+        if _meta.get("ig_user_id") and not os.environ.get("IG_USER_ID"):
+            IG_USER_ID = _meta["ig_user_id"]
+    tok = _meta.get("page_token") or os.environ.get("META_PAGE_TOKEN")
+    if not tok:
+        raise RuntimeError("Meta の鍵がまだありません（Actions の「Meta鍵の作り替え」を先に動かす）")
+    return tok
 
 
 def _call(method, url, params):
@@ -44,7 +63,7 @@ def _wait(url, token, field, ok, bad, minutes=15):
 
 # ---------- Instagram ----------
 def instagram(it):
-    tok = os.environ["META_PAGE_TOKEN"]
+    tok = page_token()
     kind, url = it["kind"], media.temp_link(it["media"])
     is_video = it["media"].lower().endswith(VIDEO_EXT)
     p = {"access_token": tok}
@@ -72,7 +91,7 @@ def instagram(it):
 
 # ---------- Facebook ページ ----------
 def facebook(it):
-    tok = os.environ["META_PAGE_TOKEN"]
+    tok = page_token()
     kind, text = it["kind"], it.get("text") or it.get("caption") or ""
     if kind == "video":
         p = {"file_url": media.temp_link(it["media"]), "description": text, "access_token": tok}

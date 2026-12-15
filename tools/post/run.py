@@ -56,9 +56,9 @@ def adapter(platform):
 
 
 NEED = {
-    "instagram": ["META_PAGE_TOKEN", "DROPBOX_REFRESH_TOKEN"],
-    "facebook": ["META_PAGE_TOKEN", "DROPBOX_REFRESH_TOKEN"],
-    "threads": ["THREADS_TOKEN", "DROPBOX_REFRESH_TOKEN"],
+    "instagram": ["DROPBOX_REFRESH_TOKEN"],   # ページの鍵は Dropbox の meta.json から読む
+    "facebook": ["DROPBOX_REFRESH_TOKEN"],
+    "threads": ["DROPBOX_REFRESH_TOKEN"],     # Threads の鍵は Dropbox の threads_token.json か THREADS_TOKEN
     "x": ["SUZUKI_X_ACCESS_TOKEN"],
 }
 

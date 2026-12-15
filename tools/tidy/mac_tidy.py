@@ -28,6 +28,13 @@ PARTIAL = re.compile(r"\.(crdownload|part|download)$", re.I)
 JUNK = re.compile(r"(\.pyc$|\.bak\d*$|\.bak_|\.tmp$|(^|[_.-])tmp([_.-]|$)|^tmp_)", re.I)
 REVIEW = re.compile(r"(確認用|見本|preview|sample|試し)", re.I)
 BUSY_HOURS = 48
+# 音声・動画（大元やYouTubeの元動画の可能性がある）。ダウンロードでは一切触らない。消すのは「クロード」の中の確認用だけ
+MEDIA_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".mxf", ".m4a", ".mp3", ".aac", ".flac", ".ogg", ".opus"}
+# 道具（Pythonの環境・git・モデル置き場）。中の空フォルダも消さない、まるごと消さない
+TOOL_DIR = {"venv", ".venv", "env", "site-packages", "node_modules", "hf", "huggingface", "pythons", "bin", "lib", "include"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".tif", ".tiff"}
+CACHE_DIR = re.compile(r"cache", re.I)
+TOOL_MARK = {".git", "pyvenv.cfg", "requirements.txt", "package.json", "setup.py", "pyproject.toml"}
 
 
 def human(n):
@@ -72,6 +79,52 @@ def protected(path, base):
     return bool(PROTECT_DIR.search(name)) and os.path.isdir(path)
 
 
+def is_media(name):
+    return os.path.splitext(name)[1].lower() in MEDIA_EXT
+
+
+def toolish(path):
+    """道具・作業場のフォルダか（git・Python環境・プログラムを含む）。"""
+    if not os.path.isdir(path):
+        return False
+    for d, ds, fs in os.walk(path):
+        names = set(ds) | set(fs)
+        if names & TOOL_MARK or names & TOOL_DIR or any(f.endswith((".py", ".sh")) for f in fs):
+            return True
+    return False
+
+
+def tool_root(path):
+    """このフォルダの直下に git・Python環境・プログラム置き場の目印があるか。"""
+    try:
+        names = set(os.listdir(path))
+    except OSError:
+        return True
+    return bool(names & TOOL_MARK or names & TOOL_DIR)
+
+
+def in_tool_tree(path, base):
+    """base から path までの途中に、隠しフォルダ・道具フォルダ・git/venv の目印があるか。"""
+    rel = os.path.relpath(path, base).split(os.sep)
+    cur = base
+    for part in rel:
+        if part.startswith(".") or part in TOOL_DIR or CACHE_DIR.search(part):
+            return True
+        cur = os.path.join(cur, part)
+        try:
+            if set(os.listdir(cur)) & TOOL_MARK:
+                return True
+        except OSError:
+            return True
+    return False
+
+
+def contains_media(path):
+    if not os.path.isdir(path):
+        return is_media(path)
+    return any(is_media(f) for _, _, fs in os.walk(path) for f in fs)
+
+
 def contains_protected(path, base):
     if not os.path.isdir(path):
         return protected(path, base)
@@ -90,9 +143,16 @@ def plan(home, now):
     for base in (claude, downloads):
         if not os.path.isdir(base):
             continue
+        try:
+            os.listdir(base)
+        except OSError as e:
+            print(f"⚠ {base} を開けません（{e}）。システム設定 > プライバシーとセキュリティ > ファイルとフォルダ で「整理係」を許可してください")
+            continue
         for d, ds, fs in os.walk(base, topdown=True):
             # 守るフォルダ・ログには入らない
-            ds[:] = [x for x in ds if not PROTECT_DIR.search(x) and x != "整理ログ" and not x.startswith(".")]
+            # 道具（git・Python環境・キャッシュ・プログラムの置き場）の中にも入らない
+            ds[:] = [x for x in ds if not PROTECT_DIR.search(x) and x != "整理ログ" and not x.startswith(".")
+                     and x not in TOOL_DIR and not CACHE_DIR.search(x) and not tool_root(os.path.join(d, x))]
             for name in list(ds) + fs:
                 p = os.path.join(d, name)
                 if os.path.islink(p):
@@ -103,6 +163,10 @@ def plan(home, now):
                     continue
                 if age * 24 < BUSY_HOURS or contains_protected(p, base):
                     continue
+                if base == downloads and contains_media(p):
+                    continue  # ダウンロードの音声・動画は元動画の可能性があるので触らない
+                if name != "__pycache__" and toolish(p):
+                    continue  # 道具・作業場はまるごと消さない
                 why = None
                 if name == "__pycache__":
                     why = "Pythonの一時ファイル" if age >= 7 else None
@@ -110,7 +174,8 @@ def plan(home, now):
                     why = "途中で止まったダウンロード"
                 elif JUNK.search(name) and age >= 7:
                     why = "作業の一時ファイル・古い控え"
-                elif REVIEW.search(name) and age >= 14:
+                elif REVIEW.search(name) and age >= 14 and (
+                        os.path.splitext(name)[1].lower() in MEDIA_EXT | IMAGE_EXT or name in ds):
                     why = "確認用・見本の書き出し"
                 if why:
                     delete.append((p, why))
@@ -118,7 +183,7 @@ def plan(home, now):
                         ds.remove(name)  # 中までは見ない
         # 空のフォルダ（下から）
         for d, ds, fs in os.walk(base, topdown=False):
-            if d == base or PROTECT_DIR.search(os.path.relpath(d, base)) or os.path.islink(d):
+            if d == base or PROTECT_DIR.search(os.path.relpath(d, base)) or os.path.islink(d) or in_tool_tree(d, base):
                 continue
             try:
                 if not os.listdir(d) and (now - os.lstat(d).st_mtime) / DAY >= 2:
@@ -126,9 +191,14 @@ def plan(home, now):
             except OSError:
                 pass
     # ダウンロード直下の古いもの → ゴミ箱へ
-    if os.path.isdir(downloads):
+    try:
+        top = os.listdir(downloads) if os.path.isdir(downloads) else []
+    except OSError as e:
+        print(f"⚠ ダウンロードフォルダを開けません（{e}）。システム設定 > プライバシーとセキュリティ > ファイルとフォルダ で「整理係」を許可してください")
+        top = []
+    if top:
         planned = {p for p, _ in delete}
-        for name in os.listdir(downloads):
+        for name in top:
             p = os.path.join(downloads, name)
             if name.startswith(".") or os.path.islink(p) or p in planned:
                 continue
@@ -136,7 +206,7 @@ def plan(home, now):
                 age = (now - newest_mtime(p)) / DAY
             except OSError:
                 continue
-            if age >= 60 and not contains_protected(p, downloads):
+            if age >= 60 and not contains_protected(p, downloads) and not contains_media(p) and not toolish(p):
                 move.append((p, f"ダウンロードに{int(age)}日置きっぱなし"))
     return delete, move, trashbox
 

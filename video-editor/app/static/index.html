@@ -57,6 +57,7 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
     <button data-t="lg">ライブ1曲まるごと</button>
     <button data-t="ll">レッスンのロング</button>
     <button data-t="sp">指示書から作る</button>
+    <button data-t="cn">中国語吹き替え</button>
   </nav>
 </header>
 <main>
@@ -207,6 +208,16 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
   </div>
   <div class="card" id="sp-job" style="display:none"></div>
 </section>
+
+<!-- ===== 中国語吹き替え（ビリビリ） ===== -->
+<section class="tab" id="cn">
+  <div class="card">
+    <h2>中国語吹き替え（ビリビリ用）</h2>
+    <p class="muted">訳と画面の文字の指定は Claude が用意します。ここでは、声づくり → 声以外の音（元のまま）と重ねる → 字幕と画面の文字を焼き込む → 確認 までを自動で行います。24分の動画で約2時間。Macを開いて電源につないだままにしてください（アプリを閉じても止まりません）。</p>
+    <button class="sub" onclick="cnList()">一覧を読み直す</button>
+    <div id="cn-list" style="margin-top:10px"></div>
+  </div>
+</section>
 </main>
 
 <script>
@@ -339,6 +350,21 @@ async function makeLong(){if(!S.ll.path)return alert("先に動画を選んで�
   watch(job,$("ll-job"),(r,box)=>box.insertAdjacentHTML("beforeend",`<p class="ok">✓ ${r.before_min}分 → ${r.after_min}分（${r.clips}か所）</p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button><div class="path">${esc(r.out)}</div><p class="muted">Final Cut の「ファイル → 読み込む → XML」で開けます。</p>`))}
 async function makeSpec(){let p=(await api("/api/pick",{prompt:"指示書（spec.json）を選んでください"})).path;if(!p){p=prompt("指示書の場所（パス）");if(!p)return}
   const {job}=await api("/api/spec",{path:p});watch(job,$("sp-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))}
+
+// ---------- 中国語吹き替え ----------
+function cnRow(f){
+  const ready=f.cn&&f.cn===f.ja, done=!!f.final;
+  let st=f.running?'<span class="ok">作っています</span>：'+esc(f.last):done?'<span class="ok">✓ できています</span>':(!ready?'<span class="muted">訳がまだです（Claudeに頼んでください）</span>':'<span class="muted">作れます</span>');
+  const pct=f.lines?Math.round(f.gen/f.lines*100):0;
+  let ck='';
+  if(f.check){const c=f.check;ck=`<div class="muted" style="margin-top:6px">確認：${c.ok?'<span class="ok">問題なし</span>':'<span class="ng">'+esc(c.problems.join(" / "))+'</span>'}　声以外の音 ${c.nonvoice_resid_max!=null&&c.nonvoice_resid_max<=1.5/32768?'元のまま':'要確認'}　画面に残った日本語 ${(c.screen_kana_left||[]).length}件　速さ上限の行 ${(c.tempo_fast_cap||[]).length}</div>`;
+    if((c.screen_kana_left||[]).length)ck+=`<div class="log" style="max-height:90px">${esc(c.screen_kana_left.join("\n"))}</div>`}
+  return `<div class="card" style="margin:8px 0"><b>${esc(f.name)}</b>　${esc(f.title||"")}<div class="muted">声 ${f.gen}/${f.lines} 行・訳 ${f.cn}/${f.ja} 行・画面の文字の指定 ${f.telop?"あり":"なし"}</div>
+  <div class="bar"><i style="width:${pct}%"></i></div><div>${st}</div>${ck}
+  <div style="margin-top:8px">${ready&&!f.running?`<button class="main" onclick='cnStart(${JSON.stringify(f.dir)})'>${f.gen?"続きから作る":"作る"}</button> `:''}${done?`<button class="sub" onclick='reveal(${JSON.stringify(f.final)})'>Finderで見る</button> <a class="sub" style="text-decoration:none;color:inherit" target="_blank" href="/media?p=${encodeURIComponent(f.final)}">再生</a>`:''}</div></div>`}
+async function cnList(){try{const r=await api("/api/dub/list");$("cn-list").innerHTML=r.folders.map(cnRow).join("")||'<p class="muted">~/Downloads/dub_sample/bilibili に作業フォルダがありません。</p>';if(r.folders.some(f=>f.running))setTimeout(()=>{if($("cn").classList.contains("on"))cnList()},15000)}catch(e){$("cn-list").textContent=e.message}}
+async function cnStart(d){try{await api("/api/dub/start",{dir:d});cnList()}catch(e){alert(e.message)}}
+document.querySelector('nav button[data-t="cn"]').addEventListener("click",cnList);
 api("/api/env").then(e=>{if(!e.whisper)$("ls-tr").innerHTML='<span class="ng">文字起こしの道具がまだ入っていません。</span>「ここから／ここまで」で選べます。'})
 </script>
 </body>

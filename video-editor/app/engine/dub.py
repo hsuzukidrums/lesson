@@ -1,0 +1,113 @@
+"""中国語吹き替え（ビリビリ用）。
+
+ビリビリ担当の手順（~/Downloads/dub_sample/bilibili/手順.md）をそのまま動かす。
+訳（work/cn_lines.txt）と画面の文字の指定（*_fc.txt と .ass）は Claude が作り、
+ここでは 声の分離 → 置く位置 → 声づくり（Chatterbox）→ 合成 → 字幕と文字の焼き込み → 確認 を行う。
+長くかかる（24分の動画で約2時間）ので、アプリを閉じても止まらないよう別に動かす。
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import time
+
+from .common import EditError
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.join(HERE, "dub_scripts")
+DS = os.environ.get("DUB_SAMPLE", os.path.expanduser("~/Downloads/dub_sample"))
+BASE = os.path.join(DS, "bilibili")
+
+
+def _rows(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return sum(1 for l in f if l.strip())
+    except OSError:
+        return 0
+
+
+def find_video(d):
+    vs = sorted(glob.glob(os.path.join(d, "src", "*.mp4")))
+    return vs[0] if vs else None
+
+
+def find_telop(d):
+    for c in (os.path.join(d, "telop"), os.path.join(d, "work", "telop")):
+        if glob.glob(os.path.join(c, "*_fc.txt")):
+            return c
+    return None
+
+
+def _running(o):
+    p = os.path.join(o, "app_pid.txt")
+    try:
+        pid = int(open(p).read().strip())
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return None
+
+
+def status(d, out=None):
+    d = d.rstrip("/")
+    o = (out or d).rstrip("/")
+    w = os.path.join(d, "work")
+    nj, nc = _rows(os.path.join(w, "ja.tsv")), _rows(os.path.join(w, "cn_lines.txt"))
+    ns = _rows(os.path.join(w, "script.tsv")) or nc
+    gen = len([f for f in os.listdir(os.path.join(w, "gen")) if re.match(r"l\d+\.wav$", f)]) if os.path.isdir(os.path.join(w, "gen")) else 0
+    steps = []
+    try:
+        steps = [l.rstrip("\n").split("\t", 1) for l in open(os.path.join(o, "app_status.txt"), encoding="utf-8") if l.strip()]
+    except OSError:
+        pass
+    check = None
+    try:
+        check = json.load(open(os.path.join(o, "app_check.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    final = os.path.join(o, "cn_dub_sub.mp4")
+    return {
+        "dir": d, "out": o, "name": os.path.basename(d),
+        "video": find_video(d), "telop": find_telop(d),
+        "ja": nj, "cn": nc, "lines": ns, "gen": gen,
+        "separated": os.path.exists(os.path.join(w, "sep", "no_vocals.npy")),
+        "running": bool(_running(o)), "steps": steps,
+        "last": steps[-1][1] if steps else "",
+        "final": final if os.path.exists(final) else None,
+        "title": (open(os.path.join(d, "title_cn.txt"), encoding="utf-8").read().strip() if os.path.exists(os.path.join(d, "title_cn.txt")) else ""),
+        "thumb": os.path.join(d, "cn_thumb.jpg") if os.path.exists(os.path.join(d, "cn_thumb.jpg")) else None,
+        "check": check,
+    }
+
+
+def folders():
+    if not os.path.isdir(BASE):
+        return []
+    out = []
+    for d in sorted(glob.glob(os.path.join(BASE, "2*_*"))):
+        if os.path.isdir(os.path.join(d, "work")):
+            out.append(status(d))
+    return out
+
+
+def start(d, telop=None, out=None, video=None):
+    d = d.rstrip("/")
+    o = (out or d).rstrip("/")
+    v = video or find_video(d)
+    if not v or not os.path.exists(v):
+        raise EditError("元動画（src/〜.mp4）が見つかりません")
+    st = status(d, o)
+    if st["running"]:
+        raise EditError("この動画はもう作っている途中です")
+    if not st["cn"] or st["cn"] != st["ja"]:
+        raise EditError("訳（cn_lines.txt）がまだないか、行数が日本語と合いません。訳はClaudeに頼んでください")
+    tl = telop if telop is not None else (find_telop(d) or "-")
+    os.makedirs(o, exist_ok=True)
+    log = open(os.path.join(o, "app_dub.log"), "a")
+    cmd = ["/usr/bin/nohup", "/usr/bin/caffeinate", "-dimsu", "/bin/zsh", os.path.join(SCRIPTS, "run.sh"), d, v, tl or "-", o]
+    p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, cwd=o)
+    open(os.path.join(o, "app_pid.txt"), "w").write(str(p.pid))
+    time.sleep(0.5)
+    return status(d, o)

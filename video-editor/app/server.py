@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+from engine import dub  # noqa: E402
 from engine import captions, jetcut, lesson_long, lesson_short, live, rules  # noqa: E402
 from engine import fcpxml as fx  # noqa: E402
 from engine import transcribe as tr  # noqa: E402
@@ -184,6 +185,8 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/job":
             J = JOBS.get(q["id"][0])
             return self._json(J or {"state": "なし"})
+        if u.path == "/api/dub/list":
+            return self._json({"folders": dub.folders()})
         if u.path == "/api/env":
             return self._json({"whisper": tr.available(), "libass": has_libass(), "out": out_dir(), "bgm": os.path.exists(BGM_DEFAULT),
                                "rules": {"promo": rules.PROMO_TEXT, "bgm_db": rules.BGM_DB, "live_len": rules.LIVE_SHORT_LEN}})
@@ -209,6 +212,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"job": new_job(job_marks, b["path"])})
             if u.path == "/api/long":
                 return self._json({"job": new_job(job_long, b)})
+            if u.path == "/api/dub/start":
+                return self._json(dub.start(b["dir"], b.get("telop"), b.get("out"), b.get("video")))
+            if u.path == "/api/dub/status":
+                return self._json(dub.status(b["dir"], b.get("out")))
             if u.path == "/api/reveal":
                 if sys.platform == "darwin":
                     subprocess.run(["open", "-R", b["path"]])

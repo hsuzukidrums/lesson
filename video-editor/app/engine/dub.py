@@ -105,6 +105,7 @@ def start(d, telop=None, out=None, video=None):
         raise EditError("訳（cn_lines.txt）がまだないか、行数が日本語と合いません。訳はClaudeに頼んでください")
     tl = telop if telop is not None else (find_telop(d) or "-")
     os.makedirs(o, exist_ok=True)
+    # アプリ（動画編集）の子として動かす：ダウンロードフォルダの許可がアプリに付いているため
     log = open(os.path.join(o, "app_dub.log"), "a")
     cmd = ["/usr/bin/nohup", "/usr/bin/caffeinate", "-dimsu", "/bin/zsh", os.path.join(SCRIPTS, "run.sh"), d, v, tl or "-", o]
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, cwd=o)

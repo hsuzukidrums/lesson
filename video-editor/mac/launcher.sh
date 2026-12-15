@@ -27,4 +27,9 @@ if [ "$(cat "$V/.ok" 2>/dev/null)" != "$DEPS" ]; then
 fi
 # Final Cut で題名・字幕の文字を同じ書体で出すため、書体を入れておく
 for f in "$D/app/assets/fonts/"*.ttf; do [ -f "$HOME/Library/Fonts/$(basename "$f")" ] || cp "$f" "$HOME/Library/Fonts/" 2>/dev/null; done
-exec "$V/bin/python" "$D/app/server.py" >>"$LOG" 2>&1
+# 画面（ブラウザ）はサーバーが開く。サーバーは裏で動かし続け、この起動役はすぐ終わる
+# （起動役が残ると、次のダブルクリックで「すでに閉じられています」と出てしまうため）
+nohup "$V/bin/python" "$D/app/server.py" >>"$LOG" 2>&1 </dev/null &
+disown
+sleep 3
+exit 0

@@ -12,7 +12,7 @@ export UV_CACHE_DIR="$SUP/cache"
 xattr -dr com.apple.quarantine "$D/bin" 2>/dev/null
 chmod +x "$D/bin/"* 2>/dev/null
 # もう動いていれば画面を開くだけ
-if curl -s -o /dev/null --max-time 1 http://127.0.0.1:8765/api/env; then open http://127.0.0.1:8765/; exit 0; fi
+if curl -s -o /dev/null --max-time 1 http://127.0.0.1:8765/api/env; then open http://127.0.0.1:8765/; sleep 3; exit 0; fi
 DEPS=2   # 道具を足したら数字を上げる
 if [ "$(cat "$V/.ok" 2>/dev/null)" != "$DEPS" ]; then
   osascript -e 'display notification "初回の準備をしています（5分ほど）。終わると画面が開きます。" with title "動画編集"'

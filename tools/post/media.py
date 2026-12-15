@@ -1,5 +1,5 @@
 """Dropbox から動画・画像を取り出す（投稿の時だけ。ファイルは消さない・動かさない）。
-鍵: DROPBOX_APP_KEY / DROPBOX_APP_SECRET / DROPBOX_REFRESH_TOKEN（Dropbox全体を読める app。値は表示しない）。"""
+鍵: DROPBOX_APP_KEY / DROPBOX_REFRESH_TOKEN（アプリ hsuzuki-post-bot、PKCEで発行したのでシークレット不要。値は表示しない）。"""
 import json, os, urllib.parse, urllib.request
 
 _tok = None
@@ -9,9 +9,11 @@ def _token():
     global _tok
     if _tok:
         return _tok
-    data = urllib.parse.urlencode({
-        "grant_type": "refresh_token", "refresh_token": os.environ["DROPBOX_REFRESH_TOKEN"],
-        "client_id": os.environ["DROPBOX_APP_KEY"], "client_secret": os.environ["DROPBOX_APP_SECRET"]}).encode()
+    q = {"grant_type": "refresh_token", "refresh_token": os.environ["DROPBOX_REFRESH_TOKEN"],
+         "client_id": os.environ.get("DROPBOX_APP_KEY") or "e5zib2kee4qtuj2"}
+    if os.environ.get("DROPBOX_APP_SECRET"):
+        q["client_secret"] = os.environ["DROPBOX_APP_SECRET"]
+    data = urllib.parse.urlencode(q).encode()
     with urllib.request.urlopen("https://api.dropboxapi.com/oauth2/token", data, timeout=60) as r:
         _tok = json.load(r)["access_token"]
     return _tok

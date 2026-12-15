@@ -43,7 +43,7 @@ Claude は「OKが出た時に予約を1件置く」だけで、時刻に起き�
 GitHub の Settings > Secrets and variables > Actions に登録。値はどこにも表示しない。
 - `META_PAGE_TOKEN`: Facebookページのトークン（期限なしのもの）。Metaの開発者向けアプリ（開発モードのまま・無料）で作る
 - `THREADS_TOKEN`: Threads のトークン（60日。係が週1回自動で更新し、Dropbox の `/post-bot/threads_token.json` に保存し直す）
-- `DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET` / `DROPBOX_REFRESH_TOKEN`: Dropbox全体を読めるアプリ（無料）
+- `DROPBOX_REFRESH_TOKEN`: Dropbox のアプリ hsuzuki-post-bot（無料、2026/12/15作成。読む・Threadsの鍵の保存だけ）
 鍵がまだないSNSの予約は、出さずに置いたまま待つ。
 
 ## 試し方

@@ -2,7 +2,7 @@
 # post-queue/items/ に置いたOK済みの投稿を、時刻が来たら1回だけ出す。くわしくは tools/post/README.md
 # 必要な鍵（Settings > Secrets and variables > Actions）:
 #   META_PAGE_TOKEN（インスタ・Facebook）/ THREADS_TOKEN（Threads）
-#   DROPBOX_APP_KEY / DROPBOX_APP_SECRET / DROPBOX_REFRESH_TOKEN（動画の取り出し）
+#   DROPBOX_REFRESH_TOKEN（動画の取り出し。アプリ hsuzuki-post-bot）
 #   SUZUKI_X_*（本人X。今のものをそのまま使う）
 # 鍵がまだないSNSの投稿は、出さずに置いたまま待つ。
 name: 予約・アップ係（10分おき）

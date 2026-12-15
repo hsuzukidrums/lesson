@@ -54,10 +54,11 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
   <nav>
     <button data-t="ls" class="on">レッスンのショート</button>
     <button data-t="lv">ライブの切り抜き</button>
-    <button data-t="lg">ライブ1曲まるごと</button>
+    <button data-t="lg">ライブ1曲まるごと（ビリビリ）</button>
     <button data-t="ll">レッスンのロング</button>
     <button data-t="sp">指示書から作る</button>
     <button data-t="cn">中国語吹き替え</button>
+    <button data-t="ck">確認</button>
   </nav>
 </header>
 <main>
@@ -218,6 +219,26 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
     <div id="cn-list" style="margin-top:10px"></div>
   </div>
 </section>
+
+<!-- ===== 確認 ===== -->
+<section class="tab" id="ck">
+  <div class="row">
+    <div class="col"><div class="card">
+      <h2>ショートの被りチェック</h2>
+      <p class="muted">縦長の動画を選ぶと、ショートの型（720×1280）と重ねて、題名・字幕などの文字が見える範囲に収まっているかを確かめます。赤い所が画面の端・いいねボタン・説明文で隠れる所です。</p>
+      <button class="main" onclick="ckSafe()">動画を選んで確かめる</button>
+      <div class="card" id="ck-safe" style="display:none;margin-top:12px"></div>
+    </div></div>
+    <div class="col"><div class="card">
+      <h2>元の音との照合</h2>
+      <p class="muted">元の動画と仕上がりを選ぶと、音量以外に違いがないか（フェード・圧縮・つなぎ目のずれなど）を確かめます。</p>
+      <button class="sub" onclick="ckPick('src')">元の動画を選ぶ</button><div class="path" id="ck-src"></div>
+      <button class="sub" style="margin-top:8px" onclick="ckPick('out')">仕上がりを選ぶ</button><div class="path" id="ck-out"></div>
+      <div style="margin-top:12px"><button class="main" onclick="ckAudio()">確かめる</button></div>
+      <div class="card" id="ck-audio" style="display:none;margin-top:12px"></div>
+    </div></div>
+  </div>
+</section>
 </main>
 
 <script>
@@ -365,6 +386,16 @@ function cnRow(f){
 async function cnList(){try{const r=await api("/api/dub/list");$("cn-list").innerHTML=r.folders.map(cnRow).join("")||'<p class="muted">~/Downloads/dub_sample/bilibili に作業フォルダがありません。</p>';if(r.folders.some(f=>f.running))setTimeout(()=>{if($("cn").classList.contains("on"))cnList()},15000)}catch(e){$("cn-list").textContent=e.message}}
 async function cnStart(d){try{await api("/api/dub/start",{dir:d});cnList()}catch(e){alert(e.message)}}
 document.querySelector('nav button[data-t="cn"]').addEventListener("click",cnList);
+
+// ---------- 確認 ----------
+const CK={};
+async function ckPick(k){let p=(await api("/api/pick",{prompt:k==="src"?"元の動画を選んでください":"仕上がりを選んでください"})).path;if(!p){p=prompt("ファイルの場所（パス）");if(!p)return}CK[k]=p;$("ck-"+k).textContent=p}
+async function ckSafe(){let p=(await api("/api/pick",{prompt:"確かめる縦長の動画を選んでください"})).path;if(!p){p=prompt("ファイルの場所（パス）");if(!p)return}
+  const {job}=await api("/api/check_safe",{path:p});
+  watch(job,$("ck-safe"),(r,box)=>box.insertAdjacentHTML("beforeend",`<p class="${r.pass?'ok':'ng'}">${r.pass?'✓ 文字は全部、見える範囲に収まっています':'✗ はみ出している文字があります'}（${r.checked}コマ）</p>${r.bad.map(b=>`<div class="muted">${fmt(b.t)} 「${esc(b.text)}」</div>`).join("")}${r.ocr?'':'<p class="muted">文字の読み取りが使えないため、画像で確かめてください。</p>'}<img style="width:100%;margin-top:8px;border-radius:8px" src="/media?p=${encodeURIComponent(r.sheet)}"><p class="muted">黄色の枠がはみ出した文字、緑の枠は収まっている文字です。大事な画が赤い所にかかっていないかも見てください。</p>`))}
+async function ckAudio(){if(!CK.src||!CK.out)return alert("元の動画と仕上がりを両方選んでください");
+  const {job}=await api("/api/check_audio",{src:CK.src,out:CK.out});
+  watch(job,$("ck-audio"),(r,box)=>box.insertAdjacentHTML("beforeend",`<p class="${r.pass?'ok':'ng'}">${r.pass?'✓ 音量以外は元のままです':'✗ 元と違う所があります'}</p><div class="muted">全体の音量の差 ${r.gain_db>0?'+':''}${r.gain_db} dB ／ 照合 ${r.matched}/${r.blocks} か所</div>${r.gain_changes.length?'<div class="ng" style="margin-top:6px">途中で音量が変わっている所：'+r.gain_changes.map(x=>fmt(x.t)).join("、")+'</div>':''}${r.not_in_source.length?'<div class="muted" style="margin-top:6px">元にない音（BGM・吹き替えなど）がある所：'+r.not_in_source.map(x=>fmt(x.t)).join("、")+'</div>':''}`))}
 api("/api/env").then(e=>{if(!e.whisper)$("ls-tr").innerHTML='<span class="ng">文字起こしの道具がまだ入っていません。</span>「ここから／ここまで」で選べます。'})
 </script>
 </body>

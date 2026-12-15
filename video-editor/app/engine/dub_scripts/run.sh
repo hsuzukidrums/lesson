@@ -10,6 +10,7 @@ CB=$DS/chatterbox
 FF=${DUB_FF:-$DS/bin/ffmpeg}; [ -x "$FF" ] || FF=${0:A:h}/../../../bin/ffmpeg
 export DUB_FF=$FF DUB_OUT=$O
 PY=/usr/bin/python3
+PYV="$HOME/Library/Application Support/動画編集/venv/bin/python"; [ -x "$PYV" ] || PYV=$PY  # 画像を扱う所はアプリの Python
 W=$D/work; ST=$O/app_status.txt
 mkdir -p $O
 step(){ echo "$(date '+%H:%M:%S')	$1" >> $ST; echo "== $1"; }
@@ -17,6 +18,17 @@ fail(){ step "止まりました：$1"; exit 1; }
 : > $ST
 step "開始"
 [ -f "$V" ] || fail "元動画が見つかりません"
+OCR=${0:A:h}/../../../bin/ocr; [ -x "$OCR" ] || OCR=$DS/telop/ocr
+# 画面の文字：指定がなければ、アプリが自分で探す（訳だけ Claude が一覧に書き込む）
+if [ -z "$TL" ] || [ "$TL" = "-" ]; then
+  AUTO_TL=1
+  if [ ! -f $W/telop_list.tsv ]; then
+    step "画面の文字を探しています（15〜30分）"
+    mkdir -p $W
+    "$PYV" $S/telop_auto.py scan "$V" $D $FF $OCR >> $O/telop.log 2>&1 || fail "画面の文字を探せませんでした"
+    step "画面の文字が見つかりました：$(($(grep -c . $W/telop_list.tsv)-1)) 件"
+  fi
+fi
 [ -f $W/ja.tsv ] && [ -f $W/cn_lines.txt ] || fail "訳（cn_lines.txt）がまだありません"
 NJ=$(grep -c . $W/ja.tsv); NC=$(grep -c . $W/cn_lines.txt)
 [ $NJ -eq $NC ] || fail "日本語 $NJ 行と訳 $NC 行の数が合いません"
@@ -47,6 +59,10 @@ step "声を作り終えました $N/$N 行"
 step "声以外の音と新しい声を重ねています"
 $PY $S/04_mix.py $D "$V" > $O/mix.log 2>&1 || fail "合成に失敗しました"
 
+if [ -n "$AUTO_TL" ]; then
+  "$PYV" $S/telop_auto.py build "$V" $D $FF >> $O/telop.log 2>&1 || fail "$(tail -1 $O/telop.log)"
+  TL=$W/telop
+fi
 step "字幕と画面の文字を焼き込んでいます（20〜40分）"
 $PY - "$O" <<'PY'
 import sys;O=sys.argv[1]+'/';MAX=22

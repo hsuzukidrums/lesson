@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from engine import dub  # noqa: E402
+from engine import verify_any  # noqa: E402
 from engine import captions, jetcut, lesson_long, lesson_short, live, rules  # noqa: E402
 from engine import fcpxml as fx  # noqa: E402
 from engine import transcribe as tr  # noqa: E402
@@ -137,6 +138,17 @@ def job_live(req, log, progress):
                             auto_head=req.get("auto_head", True), log=log, progress=progress)
 
 
+def job_check_safe(req, log, progress):
+    v = req["path"]
+    png = os.path.join(out_dir(), "確認", f"{_stamp()}_{safe_name(os.path.splitext(os.path.basename(v))[0])}_被りチェック.png")
+    return verify_any.safe_any(v, png, log=log, progress=progress)
+
+
+def job_check_audio(req, log, progress):
+    log("元の動画と仕上がりの音を読み込んでいます")
+    return verify_any.audio_any(req["src"], req["out"], log=log, progress=progress)
+
+
 def job_marks(src, log, progress):
     return {"marks": live.song_marks(src, log=log)}
 
@@ -212,6 +224,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"job": new_job(job_marks, b["path"])})
             if u.path == "/api/long":
                 return self._json({"job": new_job(job_long, b)})
+            if u.path == "/api/check_safe":
+                return self._json({"job": new_job(job_check_safe, b)})
+            if u.path == "/api/check_audio":
+                return self._json({"job": new_job(job_check_audio, b)})
             if u.path == "/api/dub/start":
                 return self._json(dub.start(b["dir"], b.get("telop"), b.get("out"), b.get("video")))
             if u.path == "/api/dub/status":

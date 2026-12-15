@@ -222,7 +222,7 @@ async function pick(k){
   S[k].path=p;$(k+"-path").textContent=p;
   const v=$(k+"-v");if(v){v.src="/media?p="+encodeURIComponent(p)}
   try{S[k].info=await api("/api/probe",{path:p})}catch(e){alert(e.message);return}
-  if(k==="ls"){S.ls.parts=[];drawParts();transcribe()}
+  if(k==="ls"){S.ls.parts=[];S.ls.sel=new Set();S.ls.tr=null;drawParts();transcribe()}
   if(k==="lv"){setTimeout(lvBox,500)}
 }
 
@@ -262,13 +262,14 @@ async function transcribe(){
   const tick=async()=>{const j=await api("/api/job?id="+job);
     if(j.state==="完了"){S.ls.tr=j.result;drawLines()}
     else if(j.state==="失敗"){$("ls-tr").innerHTML='<span class="ng">聞き取りできませんでした。</span> 「ここから／ここまで」で選んでください。<br>'+esc(j.error)}
-    else{$("ls-tr").textContent="聞き取り中… "+Math.round(j.progress*100)+"%  "+(j.log.slice(-1)[0]||"");setTimeout(tick,1500)}};tick()
+    else{if(j.partial&&j.partial.segments.length&&(!S.ls.tr||S.ls.tr.segments.length!==j.partial.segments.length)){S.ls.tr=j.partial;drawLines()}
+      $("ls-tr").textContent="聞き取り中… "+Math.round(j.progress*100)+"%（終わった所から選べます）";setTimeout(tick,2000)}};tick()
 }
 function drawLines(){
-  const L=$("ls-lines");L.innerHTML="";S.ls.sel=new Set();
+  const L=$("ls-lines");const keep=L.scrollTop;L.innerHTML="";S.ls.sel=S.ls.sel||new Set();
   S.ls.tr.segments.forEach((s,i)=>{const d=document.createElement("div");d.className="ln";d.innerHTML=`<span class="t">${fmt(s[0])}</span><span>${esc(s[2])}</span>`;
     d.onclick=e=>{const v=$("ls-v");v.currentTime=s[0];if(e.shiftKey&&S.ls.last!=null){const[a,b]=[Math.min(S.ls.last,i),Math.max(S.ls.last,i)];for(let k=a;k<=b;k++)S.ls.sel.add(k)}else{S.ls.sel.has(i)?S.ls.sel.delete(i):S.ls.sel.add(i)}S.ls.last=i;
-      [...L.children].forEach((c,k)=>c.classList.toggle("sel",S.ls.sel.has(k)))};L.appendChild(d)});
+      [...L.children].forEach((c,k)=>c.classList.toggle("sel",S.ls.sel.has(k)))};if(S.ls.sel.has(i))d.classList.add("sel");L.appendChild(d)});L.scrollTop=keep;
   $("ls-tr").textContent="行を押すとそこから再生し、選べます（Shiftで範囲）。";L.style.display="block";$("ls-trbtn").style.display="block"
 }
 function addSelected(kind,head){

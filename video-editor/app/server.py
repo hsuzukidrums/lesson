@@ -41,6 +41,9 @@ def new_job(fn, *a, **k):
     def prog(p):
         J["progress"] = float(p)
 
+    if fn is job_transcribe:
+        k["job"] = J
+
     def work():
         with LOCK:
             J["state"] = "作業中"
@@ -60,8 +63,8 @@ def new_job(fn, *a, **k):
 
 # ---------- 仕事 ----------
 
-def job_transcribe(path, log, progress):
-    return tr.transcribe(path, log=log, progress=progress)
+def job_transcribe(path, log, progress, job=None):
+    return tr.transcribe(path, log=log, progress=progress, partial=lambda r: job.__setitem__("partial", r))
 
 
 def _stamp():
@@ -80,7 +83,7 @@ def job_lesson_short(req, log, progress):
     else:
         words = []
         try:
-            words = tr.transcribe(src, log=log)["words"]
+            words = tr.transcribe(src, log=log, progress=lambda p: progress(p * 0.5))["words"]
         except EditError as e:
             log(str(e) + "（字幕なしで続けます）")
         log("ジェットカットの位置を決めています")
@@ -209,6 +212,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/reveal":
                 if sys.platform == "darwin":
                     subprocess.run(["open", "-R", b["path"]])
+                return self._json({"ok": True})
+            if u.path == "/api/quit":
+                threading.Timer(0.3, lambda: os._exit(0)).start()
                 return self._json({"ok": True})
             if u.path == "/api/first_sound":
                 t = live.first_sound(b["path"], float(b["t"]))

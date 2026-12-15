@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>動画編集</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e2e0db;--blue:#1f5fd6;--green:#1f8a4c;--red:#c8372d}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{display:flex;align-items:center;gap:24px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0}
+nav button{border:0;background:none;font-size:15px;padding:8px 14px;border-radius:8px;cursor:pointer;color:var(--sub)}
+nav button.on{background:var(--ink);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:20px 24px 80px}
+.tab{display:none}.tab.on{display:block}
+.row{display:flex;gap:20px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+.step{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;text-align:center;font-size:13px;line-height:22px;margin-right:6px}
+button.main{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:12px 22px;font-size:16px;cursor:pointer}
+button.main:disabled{opacity:.4;cursor:default}
+button.sub{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer}
+button.sub:hover{border-color:var(--ink)}
+input[type=text],input[type=number],select{font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+input[type=text]{width:100%}
+label{display:block;color:var(--sub);font-size:13px;margin:10px 0 4px}
+.path{font-size:13px;color:var(--sub);word-break:break-all;margin-top:6px}
+video{width:100%;max-height:420px;background:#000;border-radius:8px}
+.lines{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.ln{display:flex;gap:8px;padding:6px 8px;border-bottom:1px solid #f0eee9;align-items:baseline;cursor:pointer}
+.ln:hover{background:#f7f9ff}
+.ln.sel{background:#e7efff}
+.ln .t{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums;width:52px;flex:none}
+.parts .p{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f0eee9;font-size:14px}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;color:#fff;flex:none}
+.tag.talk{background:var(--blue)}.tag.play{background:var(--green)}
+.muted{color:var(--sub);font-size:13px}
+.log{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#111;color:#ddd;border-radius:8px;padding:10px;max-height:180px;overflow:auto;white-space:pre-wrap}
+.bar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--blue);width:0}
+.ok{color:var(--green);font-weight:600}.ng{color:var(--red);font-weight:600}
+.capedit .c{display:flex;gap:8px;align-items:center;margin:4px 0}
+.capedit textarea{flex:1;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:6px;height:44px;font-family:inherit}
+.vwrap{position:relative}
+.cropbox{position:absolute;top:0;border:3px solid #ffd60a;pointer-events:none;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+.marks button{margin:3px}
+small.hint{display:block;color:var(--sub);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>動画編集</h1>
+  <nav>
+    <button data-t="ls" class="on">レッスンのショート</button>
+    <button data-t="lv">ライブの切り抜き</button>
+    <button data-t="lg">ライブ1曲まるごと</button>
+    <button data-t="ll">レッスンのロング</button>
+    <button data-t="sp">指示書から作る</button>
+  </nav>
+</header>
+<main>
+
+<!-- ===== レッスンのショート ===== -->
+<section class="tab on" id="ls">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h2><span class="step">1</span>元の動画を選ぶ</h2>
+        <button class="main" onclick="pick('ls')">動画を選ぶ</button>
+        <div class="path" id="ls-path"></div>
+        <div class="vwrap" style="margin-top:10px"><video id="ls-v" controls preload="metadata"></video></div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="sub" onclick="markIn('ls')">ここから</button>
+          <button class="sub" onclick="markOut('ls','talk')">ここまで（話）</button>
+          <button class="sub" onclick="markOut('ls','play')">ここまで（演奏）</button>
+          <span class="muted" id="ls-in"></span>
+        </div>
+        <small class="hint">話は自動でジェットカットと字幕がつきます。演奏は詰めず、BGMを消し、字幕なしで入ります。</small>
+      </div>
+      <div class="card">
+        <h2><span class="step">2</span>使う所を選ぶ（話している内容から）</h2>
+        <div id="ls-tr" class="muted">動画を選ぶと、話している内容が自動で出ます。</div>
+        <div class="lines" id="ls-lines" style="display:none"></div>
+        <div style="margin-top:8px;display:none" id="ls-trbtn">
+          <button class="sub" onclick="addSelected('talk')">選んだ行を「話」で入れる</button>
+          <button class="sub" onclick="addSelected('play')">選んだ行を「演奏」で入れる</button>
+          <button class="sub" onclick="addSelected('talk',true)">選んだ行を先頭に（キラーワード）</button>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2><span class="step">3</span>並び（この順でつなぎます）</h2>
+        <div class="parts" id="ls-parts"><span class="muted">まだありません</span></div>
+        <div class="muted" id="ls-total" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2><span class="step">4</span>題名と仕上げ</h2>
+        <label>題名 1行目（緑）</label><input type="text" id="ls-t1" placeholder="例: ジャズドラムのフェザリング">
+        <label>題名 2行目（赤）</label><input type="text" id="ls-t2" placeholder="例: 聞こえないのに意味ある？">
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div><label>詰め具合</label><select id="ls-str"><option>やさしく</option><option selected>ふつう</option><option>しっかり</option></select></div>
+          <div><label>BGM</label><select id="ls-bgm"><option value="1" selected>入れる（演奏中は消す）</option><option value="0">入れない</option></select></div>
+          <div><label>口ぐせ（えー等）</label><select id="ls-fil"><option value="1" selected>切る</option><option value="0">残す</option></select></div>
+        </div>
+        <small class="hint">最後の5秒に生徒募集の文が入ります。音は元のまま（小さいときだけ全体を一律に上げます）。</small>
+        <div style="margin-top:14px"><button class="main" id="ls-go" onclick="makeShort()">作る</button></div>
+      </div>
+      <div class="card" id="ls-job" style="display:none"></div>
+    </div>
+  </div>
+  <div class="card" id="ls-result" style="display:none"></div>
+</section>
+
+<!-- ===== ライブの切り抜き ===== -->
+<section class="tab" id="lv">
+  <div class="row">
+    <div class="col" style="flex:1.4">
+      <div class="card">
+        <h2><span class="step">1</span>ライブ録画を選ぶ</h2>
+        <button class="main" onclick="pick('lv')">録画を選ぶ</button>
+        <div class="path" id="lv-path"></div>
+        <div class="vwrap" id="lv-wrap" style="margin-top:10px"><video id="lv-v" controls preload="metadata"></video><div class="cropbox" id="lv-box" style="display:none"></div></div>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+          <button class="sub" onclick="lvStart()">ここから始める</button><span class="muted" id="lv-st"></span>
+        </div>
+        <small class="hint">音と動きが一番大きい瞬間の少し前で押してください。最初の音が0.5秒で鳴るよう自動で合わせます。</small>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2><span class="step">2</span>形</h2>
+        <label>長さ（秒）</label><input type="number" id="lv-dur" value="25" min="5" max="59" step="0.5" style="width:100px">
+        <label>置き方</label>
+        <select id="lv-lay" onchange="lvBox()">
+          <option value="crop" selected>縦に切る（高さはそのまま＝足元まで入る）</option>
+          <option value="fit">横のまま中央に置く（上下はぼかし）</option>
+          <option value="vertical">縦撮りの録画をそのまま</option>
+          <option value="horizontal">横のまま（切らない）</option>
+        </select>
+        <div id="lv-cx-wrap"><label>左右の位置（黄色い枠）</label><input type="range" id="lv-cx" min="0" max="1" step="0.005" value="0.5" style="width:100%" oninput="lvBox()"></div>
+        <label>名前（ファイル名に使うだけ）</label><input type="text" id="lv-name" placeholder="例: artifact_GALLON_2026-01-22">
+        <small class="hint">文字は重ねません。音は元のまま。</small>
+        <div style="margin-top:14px"><button class="main" onclick="makeLive('short')">作る</button></div>
+      </div>
+      <div class="card" id="lv-job" style="display:none"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== ライブ1曲まるごと ===== -->
+<section class="tab" id="lg">
+  <div class="row">
+    <div class="col" style="flex:1.4">
+      <div class="card">
+        <h2><span class="step">1</span>ライブ録画（横長）を選ぶ</h2>
+        <button class="main" onclick="pick('lg')">録画を選ぶ</button>
+        <div class="path" id="lg-path"></div>
+        <div class="vwrap" style="margin-top:10px"><video id="lg-v" controls preload="metadata"></video></div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="sub" onclick="lgSet('s')">曲の始まり</button><span class="muted" id="lg-s">—</span>
+          <button class="sub" onclick="lgSet('e')">曲の終わり（拍手が始まった後）</button><span class="muted" id="lg-e">—</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>曲の切れ目の候補</h2>
+        <button class="sub" onclick="lgMarks()">候補を探す</button>
+        <div class="marks" id="lg-marks"></div>
+        <small class="hint">MCや曲間の静かな所です。押すとそこへ飛びます。</small>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2><span class="step">2</span>書き出し</h2>
+        <label>名前（ファイル名に使うだけ）</label><input type="text" id="lg-name" placeholder="例: EBBB_2025-01-07_Milestones">
+        <small class="hint">横長のまま1アングルで切ります。頭は0.5秒で最初の音。音は元のまま。文字は重ねません。</small>
+        <div style="margin-top:14px"><button class="main" onclick="makeLive('long')">作る</button></div>
+      </div>
+      <div class="card" id="lg-job" style="display:none"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== レッスンのロング ===== -->
+<section class="tab" id="ll">
+  <div class="card">
+    <h2>レッスンのロングをジェットカットして、Final Cut で開けるファイルにする</h2>
+    <button class="main" onclick="pick('ll')">動画を選ぶ</button>
+    <div class="path" id="ll-path"></div>
+    <div style="display:flex;gap:16px;margin-top:6px">
+      <div><label>口ぐせ（えー等）</label><select id="ll-fil"><option value="1" selected>切る</option><option value="0">残す</option></select></div>
+      <div><label>詰め具合</label><select id="ll-str"><option selected>ロング</option><option>やさしく</option><option>ふつう</option></select></div>
+    </div>
+    <small class="hint">元の動画を直接使うので、音も映像も書き換えません。切りすぎ・切り残しは Final Cut で直せます。</small>
+    <div style="margin-top:14px"><button class="main" onclick="makeLong()">作る</button></div>
+  </div>
+  <div class="card" id="ll-job" style="display:none"></div>
+</section>
+
+<!-- ===== 指示書から ===== -->
+<section class="tab" id="sp">
+  <div class="card">
+    <h2>Claude が書いた指示書（spec.json）からショートを作る</h2>
+    <p class="muted">どこを切り抜くかを Claude に決めてもらい、書き出しはこのアプリで行います。利用枠を使いません。</p>
+    <button class="main" onclick="makeSpec()">指示書を選んで作る</button>
+  </div>
+  <div class="card" id="sp-job" style="display:none"></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={ls:{},lv:{},lg:{},ll:{}};
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+":"+(t%60).toFixed(1).padStart(4,"0")};
+async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button,.tab").forEach(x=>x.classList.remove("on"));b.classList.add("on");$(b.dataset.t).classList.add("on")});
+
+async function pick(k){
+  let p;try{p=(await api("/api/pick",{prompt:"動画を選んでください"})).path}catch(e){alert(e.message);return}
+  if(!p){p=prompt("動画ファイルの場所（パス）を入れてください");if(!p)return}
+  S[k].path=p;$(k+"-path").textContent=p;
+  const v=$(k+"-v");if(v){v.src="/media?p="+encodeURIComponent(p)}
+  try{S[k].info=await api("/api/probe",{path:p})}catch(e){alert(e.message);return}
+  if(k==="ls"){S.ls.parts=[];drawParts();transcribe()}
+  if(k==="lv"){setTimeout(lvBox,500)}
+}
+
+// ---------- ジョブ表示 ----------
+function watch(jid,box,done){
+  box.style.display="block";
+  box.innerHTML='<h2>作業中…</h2><div class="bar"><i></i></div><div class="log"></div>';
+  const tick=async()=>{
+    const j=await api("/api/job?id="+jid);
+    box.querySelector(".bar i").style.width=(j.progress*100).toFixed(0)+"%";
+    box.querySelector(".log").textContent=j.log.join("\n");
+    box.querySelector(".log").scrollTop=1e9;
+    if(j.state==="完了"){box.querySelector("h2").textContent="できました";done&&done(j.result,box)}
+    else if(j.state==="失敗"){box.querySelector("h2").innerHTML='<span class="ng">できませんでした</span>';box.insertAdjacentHTML("beforeend",'<div class="log" style="background:#3a1010">'+esc(j.error)+'</div>')}
+    else setTimeout(tick,800)
+  };tick()
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function resultHTML(r){
+  const a=r.audio_check||{},s=r.safe_check;
+  let h=`<p>${r.ok?'<span class="ok">✓ 確認に合格</span>':'<span class="ng">✕ 確認に不合格（このままアップしないでください）</span>'}</p>`;
+  h+=`<p class="muted">音の照合: ${a.pass?'元と同じ':'違いあり'}${r.gain_db?`（全体を一律に ${r.gain_db>0?'+':''}${r.gain_db}dB）`:''}`;
+  if(s)h+=` ／ 被りチェック: ${s.pass?'合格':'はみ出しあり '+s.bad.map(b=>b.t+'秒').join(',')}`;
+  if(r.duration)h+=` ／ 長さ ${r.duration}秒`;
+  h+=`</p><p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button> `;
+  if(r.fcpxml)h+=`<button class="sub" onclick='reveal(${JSON.stringify(r.fcpxml)})'>Final Cut用のファイル</button>`;
+  h+=`</p><div class="path">${esc(r.out)}</div>`;
+  if(/\.(mp4|mov)$/i.test(r.out))h+=`<video controls src="/media?p=${encodeURIComponent(r.out)}" style="max-height:520px;width:auto;margin-top:10px"></video>`;
+  return h
+}
+function reveal(p){api("/api/reveal",{path:p})}
+
+// ---------- レッスンのショート ----------
+async function transcribe(){
+  $("ls-tr").textContent="話している内容を聞き取っています…（初回は時間がかかります）";$("ls-lines").style.display="none";$("ls-trbtn").style.display="none";
+  const {job}=await api("/api/transcribe",{path:S.ls.path});
+  const tick=async()=>{const j=await api("/api/job?id="+job);
+    if(j.state==="完了"){S.ls.tr=j.result;drawLines()}
+    else if(j.state==="失敗"){$("ls-tr").innerHTML='<span class="ng">聞き取りできませんでした。</span> 「ここから／ここまで」で選んでください。<br>'+esc(j.error)}
+    else{$("ls-tr").textContent="聞き取り中… "+Math.round(j.progress*100)+"%  "+(j.log.slice(-1)[0]||"");setTimeout(tick,1500)}};tick()
+}
+function drawLines(){
+  const L=$("ls-lines");L.innerHTML="";S.ls.sel=new Set();
+  S.ls.tr.segments.forEach((s,i)=>{const d=document.createElement("div");d.className="ln";d.innerHTML=`<span class="t">${fmt(s[0])}</span><span>${esc(s[2])}</span>`;
+    d.onclick=e=>{const v=$("ls-v");v.currentTime=s[0];if(e.shiftKey&&S.ls.last!=null){const[a,b]=[Math.min(S.ls.last,i),Math.max(S.ls.last,i)];for(let k=a;k<=b;k++)S.ls.sel.add(k)}else{S.ls.sel.has(i)?S.ls.sel.delete(i):S.ls.sel.add(i)}S.ls.last=i;
+      [...L.children].forEach((c,k)=>c.classList.toggle("sel",S.ls.sel.has(k)))};L.appendChild(d)});
+  $("ls-tr").textContent="行を押すとそこから再生し、選べます（Shiftで範囲）。";L.style.display="block";$("ls-trbtn").style.display="block"
+}
+function addSelected(kind,head){
+  const idx=[...S.ls.sel].sort((a,b)=>a-b);if(!idx.length)return;
+  const segs=S.ls.tr.segments;let groups=[],cur=null;
+  idx.forEach(i=>{if(cur&&i===cur.last+1){cur.e=segs[i][1];cur.last=i}else{cur={s:segs[i][0],e:segs[i][1],last:i};groups.push(cur)}});
+  const np=groups.map(g=>({s:g.s,e:g.e,kind}));
+  S.ls.parts=head?np.concat(S.ls.parts):S.ls.parts.concat(np);
+  S.ls.sel.clear();[...$("ls-lines").children].forEach(c=>c.classList.remove("sel"));drawParts()
+}
+function markIn(k){S[k].in=$(k+"-v").currentTime;$(k+"-in").textContent="ここから "+fmt(S[k].in)}
+function markOut(k,kind){const t=$(k+"-v").currentTime;if(S[k].in==null||t<=S[k].in){alert("先に「ここから」を押してください");return}
+  S.ls.parts.push({s:S[k].in,e:t,kind});S[k].in=null;$(k+"-in").textContent="";drawParts()}
+function drawParts(){
+  const P=S.ls.parts||[];const box=$("ls-parts");
+  if(!P.length){box.innerHTML='<span class="muted">まだありません</span>';$("ls-total").textContent="";return}
+  box.innerHTML=P.map((p,i)=>`<div class="p"><span class="tag ${p.kind}">${p.kind==="play"?"演奏":"話"}</span><span style="flex:1">${fmt(p.s)}〜${fmt(p.e)}（${(p.e-p.s).toFixed(1)}秒）</span>
+   <button class="sub" onclick="playPart(${i})">▶</button><button class="sub" onclick="mv(${i},-1)">↑</button><button class="sub" onclick="mv(${i},1)">↓</button><button class="sub" onclick="flip(${i})">話/演奏</button><button class="sub" onclick="rm(${i})">✕</button></div>`).join("");
+  const tot=P.reduce((a,p)=>a+p.e-p.s,0);$("ls-total").textContent=`合計 ${tot.toFixed(1)}秒（話はジェットカットで短くなります。上限59秒）`
+}
+function playPart(i){const v=$("ls-v");v.currentTime=S.ls.parts[i].s;v.play()}
+function mv(i,d){const P=S.ls.parts;const j=i+d;if(j<0||j>=P.length)return;[P[i],P[j]]=[P[j],P[i]];drawParts()}
+function flip(i){const p=S.ls.parts[i];p.kind=p.kind==="play"?"talk":"play";drawParts()}
+function rm(i){S.ls.parts.splice(i,1);drawParts()}
+async function makeShort(redo){
+  if(!S.ls.path){alert("先に動画を選んでください");return}
+  const b={src:S.ls.path,title1:$("ls-t1").value,title2:$("ls-t2").value,strength:$("ls-str").value,bgm:$("ls-bgm").value==="1",fillers:$("ls-fil").value==="1"};
+  if(redo){b.ranges=S.ls.last_ranges;b.caps=[...document.querySelectorAll("#ls-capedit .c")].map(d=>({t:+d.dataset.t,e:+d.dataset.e,text:d.querySelector("textarea").value}))}
+  else{if(!(S.ls.parts||[]).length){alert("使う所を選んでください");return};b.parts=S.ls.parts}
+  const {job}=await api("/api/lesson_short",b);
+  $("ls-result").style.display="none";
+  watch(job,$("ls-job"),r=>{S.ls.last_ranges=r.ranges;showShort(r)})
+}
+function showShort(r){
+  const box=$("ls-result");box.style.display="block";
+  box.innerHTML='<h2>仕上がり</h2><div class="row"><div class="col">'+resultHTML(r)+'</div><div class="col"><h2>字幕を直す</h2><p class="muted">聞き間違いを直して「字幕を直して作り直す」を押してください。言葉は話したとおりに。</p><div class="capedit" id="ls-capedit">'+
+   r.caps.map(c=>`<div class="c" data-t="${c.t}" data-e="${c.e}"><span class="muted" style="width:46px">${c.t.toFixed(1)}</span><textarea>${esc(c.text)}</textarea></div>`).join("")+
+   '</div><button class="main" style="margin-top:10px" onclick="makeShort(true)">字幕を直して作り直す</button></div></div>';
+  box.scrollIntoView({behavior:"smooth"})
+}
+
+// ---------- ライブ ----------
+function lvBox(){
+  const v=$("lv-v"),box=$("lv-box"),lay=$("lv-lay").value;$("lv-cx-wrap").style.display=lay==="crop"?"block":"none";
+  if(lay!=="crop"||!v.videoWidth){box.style.display="none";return}
+  const r=v.getBoundingClientRect(),ar=v.videoWidth/v.videoHeight;let w=r.width,h=r.width/ar;if(h>r.height){h=r.height;w=h*ar}
+  const ox=(r.width-w)/2,oy=(r.height-h)/2,bw=h*9/16,cx=+$("lv-cx").value;
+  const x=Math.min(Math.max(0,cx*w-bw/2),w-bw);
+  Object.assign(box.style,{display:"block",left:(ox+x)+"px",top:oy+"px",width:bw+"px",height:h+"px"})
+}
+window.addEventListener("resize",lvBox);$("lv-v").addEventListener("loadedmetadata",lvBox);
+function lvStart(){S.lv.start=$("lv-v").currentTime;$("lv-st").textContent="始まり "+fmt(S.lv.start)}
+function lgSet(w){S.lg[w]=$("lg-v").currentTime;$("lg-"+w).textContent=fmt(S.lg[w])}
+async function lgMarks(){if(!S.lg.path)return alert("先に録画を選んでください");$("lg-marks").textContent="探しています…";
+  const {job}=await api("/api/marks",{path:S.lg.path});
+  const tick=async()=>{const j=await api("/api/job?id="+job);if(j.state==="完了"){$("lg-marks").innerHTML=j.result.marks.map(m=>`<button class="sub" onclick="$('lg-v').currentTime=${m[0]}">${fmt(m[0])}〜${fmt(m[1])}</button>`).join("")||"見つかりませんでした"}else if(j.state==="失敗")$("lg-marks").textContent=j.error;else setTimeout(tick,1000)};tick()}
+async function makeLive(mode){
+  const k=mode==="long"?"lg":"lv";if(!S[k].path)return alert("先に録画を選んでください");
+  let b={src:S[k].path,mode,name:$(k+"-name").value};
+  if(mode==="long"){if(S.lg.s==null||S.lg.e==null)return alert("曲の始まりと終わりを押してください");b.start=S.lg.s;b.end=S.lg.e}
+  else{if(S.lv.start==null)return alert("「ここから始める」を押してください");b.start=S.lv.start;b.dur=+$("lv-dur").value;b.layout=$("lv-lay").value;b.cx=+$("lv-cx").value}
+  const {job}=await api("/api/live",b);watch(job,$(k+"-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))
+}
+// ---------- ロング / 指示書 ----------
+async function makeLong(){if(!S.ll.path)return alert("先に動画を選んでください");
+  const {job}=await api("/api/long",{src:S.ll.path,fillers:$("ll-fil").value==="1",strength:$("ll-str").value});
+  watch(job,$("ll-job"),(r,box)=>box.insertAdjacentHTML("beforeend",`<p class="ok">✓ ${r.before_min}分 → ${r.after_min}分（${r.clips}か所）</p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button><div class="path">${esc(r.out)}</div><p class="muted">Final Cut の「ファイル → 読み込む → XML」で開けます。</p>`))}
+async function makeSpec(){let p=(await api("/api/pick",{prompt:"指示書（spec.json）を選んでください"})).path;if(!p){p=prompt("指示書の場所（パス）");if(!p)return}
+  const {job}=await api("/api/spec",{path:p});watch(job,$("sp-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))}
+api("/api/env").then(e=>{if(!e.whisper)$("ls-tr").innerHTML='<span class="ng">文字起こしの道具がまだ入っていません。</span>「ここから／ここまで」で選べます。'})
+</script>
+</body>
+</html>

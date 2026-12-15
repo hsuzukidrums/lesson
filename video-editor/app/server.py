@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""動画編集アプリの本体。Mac の中だけで動く小さなサーバーで、画面はブラウザに出す(外には一切つながない)。
+起動: python3 server.py  → http://127.0.0.1:8765
+"""
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import uuid
+import webbrowser
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from engine import captions, jetcut, lesson_long, lesson_short, live, rules  # noqa: E402
+from engine import fcpxml as fx  # noqa: E402
+from engine import transcribe as tr  # noqa: E402
+from engine.common import BGM_DEFAULT, EditError, has_libass, out_dir, probe, safe_name  # noqa: E402
+
+PORT = int(os.environ.get("VE_PORT", "8765"))
+JOBS = {}
+LOCK = threading.Lock()   # 重い仕事は1つずつ
+
+
+def new_job(fn, *a, **k):
+    jid = uuid.uuid4().hex[:10]
+    J = {"id": jid, "state": "待ち", "log": [], "progress": 0.0, "result": None, "error": None, "t0": time.time()}
+    JOBS[jid] = J
+
+    def log(s):
+        J["log"].append(str(s))
+
+    def prog(p):
+        J["progress"] = float(p)
+
+    def work():
+        with LOCK:
+            J["state"] = "作業中"
+            try:
+                J["result"] = fn(*a, log=log, progress=prog, **k)
+                J["state"] = "完了"
+                J["progress"] = 1.0
+            except EditError as e:
+                J["error"] = str(e)
+                J["state"] = "失敗"
+            except Exception as e:  # 想定外
+                J["error"] = f"想定外のエラー: {e}\n" + traceback.format_exc()[-1500:]
+                J["state"] = "失敗"
+    threading.Thread(target=work, daemon=True).start()
+    return jid
+
+
+# ---------- 仕事 ----------
+
+def job_transcribe(path, log, progress):
+    return tr.transcribe(path, log=log, progress=progress)
+
+
+def _stamp():
+    return datetime.now().strftime("%m%d_%H%M")
+
+
+def job_lesson_short(req, log, progress):
+    src = req["src"]
+    info = probe(src)
+    title = (req.get("title1", "") + "_" + req.get("title2", "")).strip("_")
+    od = os.path.join(out_dir(), "レッスンショート")
+    out = os.path.join(od, f"{_stamp()}_{safe_name(title or os.path.basename(src))}.mov")
+    if req.get("ranges"):   # 字幕を直して作り直すとき: 区間はそのまま
+        R = req["ranges"]
+        caps = req["caps"]
+    else:
+        words = []
+        try:
+            words = tr.transcribe(src, log=log)["words"]
+        except EditError as e:
+            log(str(e) + "（字幕なしで続けます）")
+        log("ジェットカットの位置を決めています")
+        R = jetcut.plan_ranges(src, req["parts"], words, req.get("strength", "ふつう"), rules.FPS_SHORT,
+                               req.get("fillers", True), log=log)
+        caps = captions.build(R, words)
+    progress(0.1)
+    S = {"vsrc": src, "voff": 0, "asrc": src, "ranges": R, "caps": [{"t": c["t"], "e": c["e"], "text": c["text"]} for c in caps],
+         "title1": req.get("title1", ""), "title2": req.get("title2", ""), "promo": rules.PROMO_TEXT,
+         "promo_tail": rules.PROMO_TAIL, "bgm": BGM_DEFAULT if req.get("bgm", True) and os.path.exists(BGM_DEFAULT) else None,
+         "bgm_db": float(req.get("bgm_db", rules.BGM_DB)), "out": out}
+    if req.get("src_gain_db") not in (None, ""):
+        S["src_gain_db"] = float(req["src_gain_db"])
+    rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=lambda p: progress(0.1 + p * 0.8))
+    log("Final Cut 用を書き出しています")
+    fp = fx.export_short(S2, caps2, tail, out[:-4] + "_FinalCut用.fcpxml")
+    rep["fcpxml"] = fp
+    rep["ranges"] = R
+    rep["caps"] = [{"t": t, "e": e, "text": x} for t, e, x in caps2]
+    rep["src_info"] = {"w": info["width"], "h": info["height"]}
+    return rep
+
+
+def job_spec(path, log, progress):
+    """AI が書いた指示書(spec.json)からそのまま作る。"""
+    S = json.load(open(path))
+    if not S.get("out") or not os.path.isdir(os.path.dirname(S["out"])):
+        S["out"] = os.path.join(out_dir(), "指示書から", f"{_stamp()}_{safe_name(S.get('title1', 'short'))}.mov")
+    if S.get("bgm") and not os.path.exists(S["bgm"]):
+        S["bgm"] = BGM_DEFAULT
+    rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=progress)
+    rep["fcpxml"] = fx.export_short(S2, caps2, tail, S2["out"][:-4] + "_FinalCut用.fcpxml")
+    return rep
+
+
+def job_live(req, log, progress):
+    src = req["src"]
+    long_ = req.get("mode") == "long"
+    start = float(req["start"])
+    dur = (float(req["end"]) - start) if long_ else float(req.get("dur", rules.LIVE_SHORT_LEN))
+    if dur <= 0:
+        raise EditError("終わりが始まりより前になっています")
+    if not long_ and dur > 59.5:
+        raise EditError("ショートは59秒までにしてください")
+    od = os.path.join(out_dir(), "ライブ_1曲" if long_ else "ライブ切り抜き")
+    base = safe_name(req.get("name") or os.path.splitext(os.path.basename(src))[0])
+    out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
+    layout = "horizontal" if long_ else req.get("layout", "crop")
+    return live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
+                            auto_head=req.get("auto_head", True), log=log, progress=progress)
+
+
+def job_marks(src, log, progress):
+    return {"marks": live.song_marks(src, log=log)}
+
+
+def job_long(req, log, progress):
+    od = os.path.join(out_dir(), "レッスンロング")
+    os.makedirs(od, exist_ok=True)
+    return lesson_long.make(req["src"], od, req.get("strength", "ロング"), req.get("fillers", True), True, log=log, progress=progress)
+
+
+# ---------- サーバー ----------
+
+def pick_file(prompt="動画を選んでください"):
+    if sys.platform != "darwin":
+        return None
+    scr = f'POSIX path of (choose file with prompt "{prompt}")'
+    r = subprocess.run(["osascript", "-e", scr], capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False, default=float).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if u.path in ("/", "/index.html"):
+            return self._file(os.path.join(HERE, "static", "index.html"))
+        if u.path.startswith("/static/"):
+            return self._file(os.path.join(HERE, "static", os.path.basename(u.path)))
+        if u.path == "/media":
+            return self._file(unquote(q["p"][0]), media=True)
+        if u.path == "/api/job":
+            J = JOBS.get(q["id"][0])
+            return self._json(J or {"state": "なし"})
+        if u.path == "/api/env":
+            return self._json({"whisper": tr.available(), "libass": has_libass(), "out": out_dir(), "bgm": os.path.exists(BGM_DEFAULT),
+                               "rules": {"promo": rules.PROMO_TEXT, "bgm_db": rules.BGM_DB, "live_len": rules.LIVE_SHORT_LEN}})
+        self.send_error(404)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        try:
+            b = self._body()
+            if u.path == "/api/pick":
+                return self._json({"path": pick_file(b.get("prompt", "動画を選んでください"))})
+            if u.path == "/api/probe":
+                return self._json(probe(b["path"]))
+            if u.path == "/api/transcribe":
+                return self._json({"job": new_job(job_transcribe, b["path"])})
+            if u.path == "/api/lesson_short":
+                return self._json({"job": new_job(job_lesson_short, b)})
+            if u.path == "/api/spec":
+                return self._json({"job": new_job(job_spec, b["path"])})
+            if u.path == "/api/live":
+                return self._json({"job": new_job(job_live, b)})
+            if u.path == "/api/marks":
+                return self._json({"job": new_job(job_marks, b["path"])})
+            if u.path == "/api/long":
+                return self._json({"job": new_job(job_long, b)})
+            if u.path == "/api/reveal":
+                if sys.platform == "darwin":
+                    subprocess.run(["open", "-R", b["path"]])
+                return self._json({"ok": True})
+            if u.path == "/api/first_sound":
+                t = live.first_sound(b["path"], float(b["t"]))
+                return self._json({"t": t if t is not None else float(b["t"])})
+        except EditError as e:
+            return self._json({"error": str(e)}, 400)
+        except Exception as e:
+            return self._json({"error": f"{e}"}, 500)
+        self.send_error(404)
+
+    def _file(self, p, media=False):
+        if not os.path.isfile(p):
+            return self.send_error(404)
+        size = os.path.getsize(p)
+        ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+        if p.lower().endswith(".mov"):
+            ctype = "video/quicktime"
+        rng = self.headers.get("Range")
+        start, end = 0, size - 1
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                if m.group(1):
+                    start = int(m.group(1))
+                if m.group(2):
+                    end = min(int(m.group(2)), size - 1)
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            try:
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+
+def main():
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    except OSError:
+        # もう起動している
+        webbrowser.open(f"http://127.0.0.1:{PORT}/")
+        return
+    print(f"動画編集アプリ: http://127.0.0.1:{PORT}/")
+    if os.environ.get("VE_NO_BROWSER") != "1":
+        threading.Timer(0.8, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}/")).start()
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

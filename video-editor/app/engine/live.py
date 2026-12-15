@@ -1,0 +1,141 @@
+"""ライブ演奏の切り出し。音は元ファイルのパケットをそのままコピーする(加工しない)。
+
+- 縦の切り抜き(ショート・インスタ・X用): 20〜30秒。横の録画を「縦に切る(高さはそのまま=足元まで入る)」
+  か「横のまま中央に置いて上下ぼかし」。縦撮りの素材はそのまま。文字は重ねない。
+- 1曲まるごと(ビリビリ・YouTube用): 横長のまま。頭は再生0.5秒で最初の音、終わりは拍手が始まってから。
+音が標準より小さいときだけ全体を一律に上げる(このときだけ音は PCM で書き出す)。
+最後に必ず元の音と照合する。
+"""
+import os
+import shutil
+import tempfile
+
+import numpy as np
+
+from . import rules
+from .checks import verify_same
+from .common import FFMPEG, EditError, frames_db, load_pcm, loudness, probe, run
+
+
+def first_sound(src, around, search=4.0):
+    """around 秒の近くで、演奏の音が立ち上がる瞬間を探す(50ms ごとの音の大きさの急な上がり)。"""
+    sr = 16000
+    a0 = max(0, around - 1.0)
+    x = load_pcm(src, start=a0, dur=search + 1.0, sr=sr, mono=True)
+    db = frames_db(x, sr, hop=0.05)
+    if len(db) < 8:
+        return None
+    floor = np.percentile(db, 20)
+    for i in range(6, len(db)):
+        prev = db[max(0, i - 6):i].mean()
+        if db[i] > prev + 6 and db[i] > floor + 10:
+            return a0 + i * 0.05
+    return None
+
+
+def song_marks(src, log=None):
+    """1曲の切れ目の候補(MC や曲間の静かな所)。秒のリスト。"""
+    info = probe(src)
+    sr = 8000
+    x = load_pcm(src, sr=sr, mono=True)
+    db = frames_db(x, sr, hop=1.0)
+    if len(db) < 30:
+        return []
+    k = 5
+    sm = np.convolve(db, np.ones(k) / k, mode="same")
+    hi = np.percentile(sm, 80)
+    low = sm < hi - 12
+    marks, s = [], None
+    for i, v in enumerate(list(low) + [False]):
+        if v and s is None:
+            s = i
+        if not v and s is not None:
+            if i - s >= 4:
+                marks.append([float(s), float(i)])
+            s = None
+    if log:
+        log(f"  曲の切れ目の候補 {len(marks)}か所（{info['duration'] / 60:.0f}分の録画）")
+    return marks
+
+
+def _cut_audio(src, start, dur, out, gain_db, info):
+    if not gain_db:
+        ext = ".m4a" if info["acodec"] in ("aac", "alac") else ".mov"
+        p = out + ".a" + ext
+        run([FFMPEG, "-y", "-v", "error", "-ss", f"{start:.6f}", "-i", src, "-t", f"{dur:.6f}", "-map", "0:a:0", "-vn",
+             "-c:a", "copy", "-copypriorss", "0", p])
+        return p, "copy"
+    # 一律に上げる(ゲインだけ)。PCM で書くので音質は変わらない
+    x = load_pcm(src, start=start, dur=dur, ch=info["ch"])
+    y = (x * 10 ** (gain_db / 20)).astype(np.float32)
+    raw = out + ".a.f32"
+    y.tofile(raw)
+    p = out + ".a.mov"
+    run([FFMPEG, "-y", "-v", "error", "-f", "f32le", "-ar", str(info["sr"]), "-ac", str(info["ch"]), "-i", raw, "-c:a", "pcm_s24le", p])
+    os.remove(raw)
+    return p, "pcm"
+
+
+def _gain_for(src, start, dur, info):
+    x = load_pcm(src, start=start, dur=dur, ch=info["ch"])
+    lufs, tp = loudness(x, info["sr"])
+    return rules.uniform_gain_db(lufs, tp), lufs, tp
+
+
+def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None):
+    """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)"""
+    info = probe(src)
+    if auto_head:
+        on = first_sound(src, start)
+        if on is None:
+            log("  はっきりした音の立ち上がりが見つからないので、押した所から始めます")
+        elif abs(on - start) < 4.0:
+            start = max(0.0, on - rules.LIVE_HEAD)
+            log(f"  最初の音 {on:.2f}秒 → 頭を {start:.2f}秒 にしました（0.5秒で音が鳴る）")
+    if start + dur > info["duration"] + 0.01:
+        dur = info["duration"] - start
+    gain, lufs, tp = _gain_for(src, start, dur, info)
+    log(f"  音量 {lufs:.1f} LUFS / ピーク {tp:.1f} dB → {'そのまま（コピー）' if not gain else f'全体を一律に {gain:+.1f} dB'}")
+    td = tempfile.mkdtemp(prefix="ve_live_")
+    try:
+        tmp = os.path.join(td, "x")
+        a_path, amode = _cut_audio(src, start, dur, tmp, gain, info)
+        if progress:
+            progress(0.15)
+        w, h = info["width"], info["height"]
+        if layout == "horizontal":
+            vf = "null"
+        elif layout == "vertical":
+            vf = "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black"
+        elif layout == "crop":
+            ch_ = int(h / zoom) // 2 * 2
+            cw = int(ch_ * 9 / 16) // 2 * 2
+            x0 = int(min(max(0, cx * w - cw / 2), w - cw))
+            y0 = h - ch_  # 下ぞろえ(足元を切らない)
+            vf = f"crop={cw}:{ch_}:{x0}:{y0},scale=1080:1920:flags=lanczos"
+        elif layout == "fit":
+            vf = None
+        else:
+            raise EditError("置き方が不明です")
+        vtmp = os.path.join(td, "v.mp4")
+        cmd = [FFMPEG, "-y", "-v", "error", "-ss", f"{start:.6f}", "-i", src, "-t", f"{dur:.6f}", "-map", "0:v:0", "-an"]
+        if layout == "fit":
+            cmd += ["-filter_complex", "[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3[bg];[b]scale=1080:-2:flags=lanczos[fg];[bg][fg]overlay=0:(H-h)/2,format=yuv420p[v]", "-map", "[v]"]
+        else:
+            cmd += ["-vf", vf + ",format=yuv420p"]
+        cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "17", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", vtmp]
+        log("映像を書き出しています")
+        run(cmd)
+        if progress:
+            progress(0.8)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if amode == "pcm" and not out.endswith(".mov"):
+            out = os.path.splitext(out)[0] + ".mov"
+        run([FFMPEG, "-y", "-v", "error", "-i", vtmp, "-i", a_path, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-shortest", "-movflags", "+faststart", out])
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    log("元の音と照合しています")
+    v = verify_same(out, src, start, dur, gain)
+    rep = {"out": out, "start": round(start, 3), "duration": round(dur, 3), "layout": layout, "gain_db": gain,
+           "loudness_before": round(lufs, 1), "audio_check": v, "ok": v["pass"]}
+    return rep

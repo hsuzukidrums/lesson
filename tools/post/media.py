@@ -38,6 +38,18 @@ def exists(path):
         return False
 
 
+# 投稿のために作った写しの置き場だけ。大元の録画・ライブ素材はここに置かない決まり
+DELETABLE = ("/sns_queue/", "/post-queue/")
+
+
+def delete_after_use(path):
+    """使い終わった投稿用の写しを消す（Dropboxの「削除済み」に移るので30日は戻せる。容量は空く）。"""
+    if not path.startswith(DELETABLE):
+        return False
+    _rpc("files/delete_v2", {"path": path})
+    return True
+
+
 def download(path, dest):
     req = urllib.request.Request("https://content.dropboxapi.com/2/files/download", b"",
                                  {"Authorization": "Bearer " + _token(),

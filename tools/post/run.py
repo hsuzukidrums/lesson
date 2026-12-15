@@ -96,6 +96,7 @@ def main():
 
     t = now()
     failed = 0
+    used, failed_media = set(), set()
     for path, it in items:
         if rules.check(it):
             continue  # 決まりに合わないものは出さない（--check で理由が見える）
@@ -121,13 +122,36 @@ def main():
         except (Exception, SystemExit) as e:  # 失敗しても自動で再送しない（重複投稿を防ぐ）。人が見て直す
             traceback.print_exc()
             failed += 1
+            failed_media.add(it.get("media"))
             it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))
         save(path, it); shutil.move(path, os.path.join(DONE, name))
         print(f"  済み: {res.get('url') or res.get('id')}")
+        if it.get("media") and not it.get("keep"):
+            used.add(it["media"])
+    cleanup(used, failed_media)
     sys.exit(1 if failed else 0)
+
+
+def cleanup(used, failed_media):
+    """Dropboxの容量を空けるため、使い終わった動画・画像を消す。
+    同じファイルを使う予約がまだ残っているとき・失敗したとき・keep: true のときは消さない。"""
+    if not used:
+        return
+    pending = {it.get("media") for _, it in load_items()}
+    for m in sorted(used - pending - failed_media):
+        try:
+            if media_mod().delete_after_use(m):
+                print(f"Dropboxから消しました（容量の確保）: {m}")
+        except Exception as e:
+            print(f"消せませんでした（あとで手で消してください）: {m} {e}")
+
+
+def media_mod():
+    import media
+    return media
 
 
 if __name__ == "__main__":

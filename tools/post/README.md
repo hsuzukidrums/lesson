@@ -50,3 +50,10 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - 点検だけ: Actions の「予約・アップ係」→ Run workflow → mode = check
 - 出す予定の表示だけ: mode = dry-run
 - 手元で: `python3 tools/post/run.py --check`
+
+## Dropboxの容量（無料枠のまま使う）
+投稿が済んだら、その動画・画像を Dropbox から自動で消します（鈴木さんの希望、2026/12/15）。
+- 消すのは `/sns_queue/` と `/post-queue/` の中の、**投稿用に作った写しだけ**。大元の録画・ライブ素材はこの2つに置かない。
+- 同じファイルを使う予約が他のSNSにまだ残っている間は消さない（全部出し終わってから消す）。
+- 投稿に失敗したものは消さない。残したいものは予約に `"keep": true` を付ける。
+- 消したものは Dropbox の「削除済みファイル」に30日残るので、その間は戻せる（容量には数えられない）。

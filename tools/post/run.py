@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""予約・アップ係（AIを使わない。GitHub Actions が10分おきに動かす）。
+
+post-queue/items/*.json に置いた「鈴木さんのOK済みの投稿」を、決めた時刻になったら1回だけ出す。
+出したら結果を書き足して post-queue/done/ に移す（二度出さない）。
+
+使い方:
+  python3 tools/post/run.py              # 時刻が来たものを投稿
+  python3 tools/post/run.py --check      # 投稿はせず、全件の決まりごとの点検だけ（鍵がなくても動く）
+  python3 tools/post/run.py --dry-run    # 時刻が来たものを、送らずに表示だけ
+
+1件のJSONの形（くわしくは tools/post/README.md）:
+  {"platform": "instagram", "kind": "reel", "at": "2026-12-16T10:00",
+   "caption": "...", "media": "/sns_queue/xxx.mp4", "ok": "鈴木さんOKのメッセージid など"}
+"""
+import datetime as dt, glob, json, os, re, shutil, sys, traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import rules  # noqa: E402
+
+JST = dt.timezone(dt.timedelta(hours=9))
+LATE_LIMIT = dt.timedelta(hours=6)   # 6時間以上遅れたものは自動では出さない（古い告知の誤爆を防ぐ）
+ITEMS = os.path.join(ROOT, "post-queue", "items")
+DONE = os.path.join(ROOT, "post-queue", "done")
+
+
+def now():
+    return dt.datetime.now(JST)
+
+
+def parse_at(s):
+    t = dt.datetime.fromisoformat(s)
+    return t if t.tzinfo else t.replace(tzinfo=JST)
+
+
+def load_items():
+    out = []
+    for p in sorted(glob.glob(os.path.join(ITEMS, "*.json"))):
+        with open(p, encoding="utf-8") as f:
+            out.append((p, json.load(f)))
+    return out
+
+
+def adapter(platform):
+    if platform == "instagram":
+        import p_meta; return p_meta.instagram
+    if platform == "facebook":
+        import p_meta; return p_meta.facebook
+    if platform == "threads":
+        import p_meta; return p_meta.threads
+    if platform == "x":
+        import p_x; return p_x.post
+    raise ValueError(f"未対応のSNS: {platform}")
+
+
+NEED = {
+    "instagram": ["META_PAGE_TOKEN", "DROPBOX_REFRESH_TOKEN"],
+    "facebook": ["META_PAGE_TOKEN", "DROPBOX_REFRESH_TOKEN"],
+    "threads": ["THREADS_TOKEN", "DROPBOX_REFRESH_TOKEN"],
+    "x": ["SUZUKI_X_ACCESS_TOKEN"],
+}
+
+
+def missing_keys(it):
+    need = list(NEED.get(it["platform"], []))
+    if it["platform"] == "x" and it.get("kind") == "text":
+        pass
+    elif it["platform"] == "x":
+        need.append("DROPBOX_REFRESH_TOKEN")
+    return [k for k in need if not os.environ.get(k)]
+
+
+def save(path, item):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(item, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+def main():
+    check = "--check" in sys.argv
+    dry = "--dry-run" in sys.argv
+    items = load_items()
+    problems = 0
+    for path, it in items:
+        errs = rules.check(it)
+        if errs:
+            problems += 1
+            print(f"NG {os.path.basename(path)}: " + " / ".join(errs))
+        elif check:
+            print(f"OK {os.path.basename(path)}  {it['at']} {it['platform']} {it.get('kind', '')}")
+    if check:
+        print(f"{len(items)}件中 NG {problems}件")
+        sys.exit(1 if problems else 0)
+
+    t = now()
+    failed = 0
+    for path, it in items:
+        if rules.check(it):
+            continue  # 決まりに合わないものは出さない（--check で理由が見える）
+        at = parse_at(it["at"])
+        if at > t:
+            continue
+        name = os.path.basename(path)
+        if t - at > LATE_LIMIT:
+            print(f"見送り {name}: 予定 {it['at']} から6時間以上たったので自動では出しません")
+            if dry:
+                continue
+            it["result"] = {"status": "skipped_late", "checked_at": t.isoformat(timespec="minutes")}
+            save(path, it); shutil.move(path, os.path.join(DONE, name))
+            continue
+        if dry:
+            print(f"[dry-run] 出す予定: {name}"); continue
+        miss = missing_keys(it)
+        if miss:  # 鍵がまだないSNSは、置いたまま待つ（消さない・出さない）
+            print(f"待機 {name}: 鍵が未登録 {miss}"); continue
+        print(f"投稿 {name} ...", flush=True)
+        try:
+            res = adapter(it["platform"])(it)
+        except (Exception, SystemExit) as e:  # 失敗しても自動で再送しない（重複投稿を防ぐ）。人が見て直す
+            traceback.print_exc()
+            failed += 1
+            it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            save(path, it); shutil.move(path, os.path.join(DONE, name))
+            continue
+        it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))
+        save(path, it); shutil.move(path, os.path.join(DONE, name))
+        print(f"  済み: {res.get('url') or res.get('id')}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

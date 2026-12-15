@@ -1,0 +1,142 @@
+"""インスタ・Facebookページ・Threads への投稿（Meta 公式API。AIもWindsorも使わない）。
+鍵（GitHub の Secrets）:
+  META_PAGE_TOKEN  … Facebookページのトークン（期限なし）。インスタもこれで出す
+  THREADS_TOKEN    … Threads のトークン（60日。週1回ここで自動更新し、Dropbox の /post-bot/threads_token.json に保存）
+アカウントid（公開情報なので既定値あり。変える時だけ環境変数で上書き）: IG_USER_ID / FB_PAGE_ID
+"""
+import datetime as dt, json, os, time, urllib.error, urllib.parse, urllib.request
+import media
+
+GRAPH = "https://graph.facebook.com/v23.0"
+GRAPH_VIDEO = "https://graph-video.facebook.com/v23.0"
+THREADS = "https://graph.threads.net/v1.0"
+IG_USER_ID = os.environ.get("IG_USER_ID") or "17841409062769901"
+FB_PAGE_ID = os.environ.get("FB_PAGE_ID") or "100347286253225"
+VIDEO_EXT = (".mp4", ".mov", ".m4v")
+
+
+def _call(method, url, params):
+    data = urllib.parse.urlencode(params).encode()
+    if method == "GET":
+        req = urllib.request.Request(url + "?" + data.decode())
+    else:
+        req = urllib.request.Request(url, data, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")[:600]
+        for k in ("access_token",):  # ログに鍵を出さない
+            body = body.replace(params.get(k, "\0"), "***")
+        raise RuntimeError(f"Meta API {e.code} {url.split('?')[0]}: {body}") from None
+
+
+def _wait(url, token, field, ok, bad, minutes=15):
+    for _ in range(minutes * 6):
+        st = _call("GET", url, {"fields": field, "access_token": token}).get(field)
+        if st == ok:
+            return
+        if st in bad:
+            raise RuntimeError(f"処理に失敗しました（{st}）。投稿していません")
+        time.sleep(10)
+    raise RuntimeError("処理が終わらないので中止しました。投稿していません")
+
+
+# ---------- Instagram ----------
+def instagram(it):
+    tok = os.environ["META_PAGE_TOKEN"]
+    kind, url = it["kind"], media.temp_link(it["media"])
+    is_video = it["media"].lower().endswith(VIDEO_EXT)
+    p = {"access_token": tok}
+    if kind in ("reel", "trial"):
+        p.update(media_type="REELS", video_url=url, caption=it.get("caption", ""), share_to_feed="true")
+        if kind == "trial":
+            p["trial_params"] = json.dumps({"graduation_strategy": "MANUAL"})  # 自動切り替えは使わない
+        if it.get("cover_offset_ms") is not None:
+            p["thumb_offset"] = str(it["cover_offset_ms"])
+    elif kind == "story":
+        p["media_type"] = "STORIES"
+        p["video_url" if is_video else "image_url"] = url
+    else:  # image
+        p.update(image_url=url, caption=it.get("caption", ""))
+    cid = _call("POST", f"{GRAPH}/{IG_USER_ID}/media", p)["id"]
+    _wait(f"{GRAPH}/{cid}", tok, "status_code", "FINISHED", {"ERROR", "EXPIRED"})
+    mid = _call("POST", f"{GRAPH}/{IG_USER_ID}/media_publish", {"creation_id": cid, "access_token": tok})["id"]
+    link = ""
+    try:
+        link = _call("GET", f"{GRAPH}/{mid}", {"fields": "permalink", "access_token": tok}).get("permalink", "")
+    except RuntimeError:
+        pass  # ストーリーは permalink がないことがある
+    return {"id": mid, "url": link}
+
+
+# ---------- Facebook ページ ----------
+def facebook(it):
+    tok = os.environ["META_PAGE_TOKEN"]
+    kind, text = it["kind"], it.get("text") or it.get("caption") or ""
+    if kind == "video":
+        p = {"file_url": media.temp_link(it["media"]), "description": text, "access_token": tok}
+        if it.get("title"):
+            p["title"] = it["title"]
+        vid = _call("POST", f"{GRAPH_VIDEO}/{FB_PAGE_ID}/videos", p)["id"]
+        return {"id": vid, "url": f"https://www.facebook.com/{FB_PAGE_ID}/videos/{vid}"}
+    if kind == "photo":
+        r = _call("POST", f"{GRAPH}/{FB_PAGE_ID}/photos", {"url": media.temp_link(it["media"]), "caption": text, "access_token": tok})
+        pid = r.get("post_id") or r["id"]
+        return {"id": pid, "url": f"https://www.facebook.com/{pid}"}
+    p = {"message": text, "access_token": tok}
+    if it.get("link"):
+        p["link"] = it["link"]
+    pid = _call("POST", f"{GRAPH}/{FB_PAGE_ID}/feed", p)["id"]
+    return {"id": pid, "url": f"https://www.facebook.com/{pid}"}
+
+
+# ---------- Threads ----------
+STORE = "/post-bot/threads_token.json"
+
+
+def threads_token():
+    """Dropbox に保存した新しい方を使い、7日たっていたら更新して保存し直す。"""
+    saved = None
+    try:
+        saved = media.read_json(STORE)
+    except Exception:
+        pass
+    tok = (saved or {}).get("token") or os.environ["THREADS_TOKEN"]
+    last = (saved or {}).get("refreshed_at")
+    age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last)).days if last else 99
+    if age >= 7:
+        try:
+            r = _call("GET", "https://graph.threads.net/refresh_access_token",
+                      {"grant_type": "th_refresh_token", "access_token": tok})
+            tok = r["access_token"]
+            media.write_json(STORE, {"token": tok, "refreshed_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+            print("Threads の鍵を更新しました")
+        except Exception as e:
+            print(f"Threads の鍵の更新に失敗（今の鍵で続けます）: {e}")
+    return tok
+
+
+def threads(it):
+    tok = threads_token()
+    kind, text = it["kind"], it.get("text") or ""
+    p = {"access_token": tok, "text": text}
+    if kind == "text":
+        p["media_type"] = "TEXT"
+    elif kind == "image":
+        p.update(media_type="IMAGE", image_url=media.temp_link(it["media"]))
+    else:
+        p.update(media_type="VIDEO", video_url=media.temp_link(it["media"]))
+    cid = _call("POST", f"{THREADS}/me/threads", p)["id"]
+    _wait(f"{THREADS}/{cid}", tok, "status", "FINISHED", {"ERROR", "EXPIRED"})
+    tid = _call("POST", f"{THREADS}/me/threads_publish", {"creation_id": cid, "access_token": tok})["id"]
+    out = {"id": tid}
+    try:
+        out["url"] = _call("GET", f"{THREADS}/{tid}", {"fields": "permalink", "access_token": tok}).get("permalink", "")
+    except RuntimeError:
+        pass
+    if it.get("reply"):
+        rid = _call("POST", f"{THREADS}/me/threads", {"access_token": tok, "media_type": "TEXT", "text": it["reply"], "reply_to_id": tid})["id"]
+        time.sleep(5)
+        out["reply_id"] = _call("POST", f"{THREADS}/me/threads_publish", {"creation_id": rid, "access_token": tok})["id"]
+    return out

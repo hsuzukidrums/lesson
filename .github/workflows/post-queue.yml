@@ -1,0 +1,50 @@
+# 予約・アップ係（AIは使わない。Claudeの利用枠を使わない）
+# post-queue/items/ に置いたOK済みの投稿を、時刻が来たら1回だけ出す。くわしくは tools/post/README.md
+# 必要な鍵（Settings > Secrets and variables > Actions）:
+#   META_PAGE_TOKEN（インスタ・Facebook）/ THREADS_TOKEN（Threads）
+#   DROPBOX_APP_KEY / DROPBOX_APP_SECRET / DROPBOX_REFRESH_TOKEN（動画の取り出し）
+#   SUZUKI_X_*（本人X。今のものをそのまま使う）
+# 鍵がまだないSNSの投稿は、出さずに置いたまま待つ。
+name: 予約・アップ係（10分おき）
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  push:
+    paths: ["post-queue/items/**"]   # 置いたらすぐ点検
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）"
+        default: "check"
+concurrency: { group: post-queue, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: 点検（決まりに合わないものは赤く出る。そのものだけ出さず、他は出す）
+        continue-on-error: true
+        run: python3 tools/post/run.py --check
+      - name: 投稿
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check')
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
+          SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
+          SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
+          SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
+        run: python3 tools/post/run.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
+      - name: 記録
+        if: always()
+        run: |
+          git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
+          git add -A post-queue
+          git diff --cached --quiet && exit 0
+          git commit -m "予約・アップ係 投稿記録"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase && continue; sleep 5; done

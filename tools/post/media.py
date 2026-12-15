@@ -1,0 +1,69 @@
+"""Dropbox から動画・画像を取り出す（投稿の時だけ。ファイルは消さない・動かさない）。
+鍵: DROPBOX_APP_KEY / DROPBOX_APP_SECRET / DROPBOX_REFRESH_TOKEN（Dropbox全体を読める app。値は表示しない）。"""
+import json, os, urllib.parse, urllib.request
+
+_tok = None
+
+
+def _token():
+    global _tok
+    if _tok:
+        return _tok
+    data = urllib.parse.urlencode({
+        "grant_type": "refresh_token", "refresh_token": os.environ["DROPBOX_REFRESH_TOKEN"],
+        "client_id": os.environ["DROPBOX_APP_KEY"], "client_secret": os.environ["DROPBOX_APP_SECRET"]}).encode()
+    with urllib.request.urlopen("https://api.dropboxapi.com/oauth2/token", data, timeout=60) as r:
+        _tok = json.load(r)["access_token"]
+    return _tok
+
+
+def _rpc(endpoint, args):
+    req = urllib.request.Request("https://api.dropboxapi.com/2/" + endpoint, json.dumps(args).encode(),
+                                 {"Authorization": "Bearer " + _token(), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def temp_link(path):
+    """4時間だけ使える直リンク（SNS側がこのURLから取りにくる）。"""
+    return _rpc("files/get_temporary_link", {"path": path})["link"]
+
+
+def exists(path):
+    try:
+        _rpc("files/get_metadata", {"path": path}); return True
+    except urllib.error.HTTPError:
+        return False
+
+
+def download(path, dest):
+    req = urllib.request.Request("https://content.dropboxapi.com/2/files/download", b"",
+                                 {"Authorization": "Bearer " + _token(),
+                                  "Dropbox-API-Arg": json.dumps({"path": path}, ensure_ascii=True)})
+    with urllib.request.urlopen(req, timeout=600) as r, open(dest, "wb") as f:
+        while True:
+            c = r.read(1 << 20)
+            if not c:
+                break
+            f.write(c)
+    return dest
+
+
+def read_json(path):
+    try:
+        req = urllib.request.Request("https://content.dropboxapi.com/2/files/download", b"",
+                                     {"Authorization": "Bearer " + _token(), "Dropbox-API-Arg": json.dumps({"path": path})})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError:
+        return None
+
+
+def write_json(path, obj):
+    req = urllib.request.Request("https://content.dropboxapi.com/2/files/upload", json.dumps(obj).encode(),
+                                 {"Authorization": "Bearer " + _token(), "Content-Type": "application/octet-stream",
+                                  "Dropbox-API-Arg": json.dumps({"path": path, "mode": "overwrite", "mute": True})})
+    urllib.request.urlopen(req, timeout=60).read()
+
+
+import urllib.error  # noqa: E402

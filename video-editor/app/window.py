@@ -35,6 +35,16 @@ if __name__ == "__main__":
     print(time.strftime("%H:%M:%S"), "窓を開きます", flush=True)
     try:
         ensure_server()
+        import threading
+
+        def keep():  # サーバーが止まっても、窓が開いている間は自動で起動し直す
+            while True:
+                time.sleep(5)
+                try:
+                    ensure_server()
+                except Exception:
+                    traceback.print_exc()
+        threading.Thread(target=keep, daemon=True).start()
         import webview
         webview.create_window("動画編集", URL, width=1320, height=900, min_size=(900, 600), text_select=True)
         webview.start()

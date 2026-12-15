@@ -40,12 +40,19 @@ def find_telop(d):
     return None
 
 
+PROCS = {}
+
+
 def _running(o):
+    pr = PROCS.get(o)
+    if pr is not None:
+        return pr.pid if pr.poll() is None else None  # 終わった子は片付ける
     p = os.path.join(o, "app_pid.txt")
     try:
         pid = int(open(p).read().strip())
         os.kill(pid, 0)
-        return pid
+        r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        return pid if r.stdout.strip() and not r.stdout.strip().startswith("Z") else None
     except (OSError, ValueError):
         return None
 
@@ -109,6 +116,7 @@ def start(d, telop=None, out=None, video=None):
     log = open(os.path.join(o, "app_dub.log"), "a")
     cmd = ["/usr/bin/nohup", "/usr/bin/caffeinate", "-dimsu", "/bin/zsh", os.path.join(SCRIPTS, "run.sh"), d, v, tl or "-", o]
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, cwd=o)
+    PROCS[o] = p
     open(os.path.join(o, "app_pid.txt"), "w").write(str(p.pid))
     time.sleep(0.5)
     return status(d, o)

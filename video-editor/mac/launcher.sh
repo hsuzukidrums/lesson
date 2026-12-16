@@ -32,11 +32,33 @@ if ! up; then
   disown
   for i in {1..40}; do up && break; sleep 0.5; done
 fi
-# 独立した窓で開く（窓の道具が使えないときだけブラウザで開く）
+# Chrome のふつうの窓（タブ1つ）で開く（12/16 鈴木さん：Macを軽くするため。専用の窓はやめた）
 echo "$(date '+%H:%M:%S') 起動" >>"$LOG"
-if "$V/bin/python" -c "import webview" >>"$LOG" 2>&1; then
-  exec "$V/bin/python" "$D/app/window.py" >>"$LOG" 2>&1
+if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
+  osascript >>"$LOG" 2>&1 <<'OSA'
+tell application "Google Chrome"
+  activate
+  set found to false
+  repeat with w in windows
+    set i to 0
+    repeat with t in tabs of w
+      set i to i + 1
+      if URL of t starts with "http://127.0.0.1:8765" then
+        set active tab index of w to i
+        set index of w to 1
+        set found to true
+        exit repeat
+      end if
+    end repeat
+    if found then exit repeat
+  end repeat
+  if not found then
+    if (count of windows) = 0 then make new window
+    tell front window to make new tab with properties {URL:"http://127.0.0.1:8765/"}
+  end if
+end tell
+OSA
+else
+  open http://127.0.0.1:8765/
 fi
-open http://127.0.0.1:8765/
-sleep 3
 exit 0

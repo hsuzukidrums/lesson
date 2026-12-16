@@ -264,8 +264,13 @@ class H(BaseHTTPRequestHandler):
                 if sys.platform == "darwin":
                     subprocess.run(["open", "-R", b["path"]])
                 return self._json({"ok": True})
-            if u.path == "/api/quit":
-                threading.Timer(0.3, lambda: os._exit(0)).start()
+            if u.path == "/api/quit":   # 作り直した部品を読み込むため、サーバーを自分で起動し直す(窓に頼らない。12/16 Chromeで開く形に)
+                def _restart():
+                    try:
+                        os.execv(sys.executable, [sys.executable] + sys.argv)
+                    except Exception:
+                        os._exit(0)
+                threading.Timer(0.3, _restart).start()
                 return self._json({"ok": True})
             if u.path == "/api/first_sound":
                 t = live.first_sound(b["path"], float(b["t"]))

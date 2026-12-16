@@ -122,11 +122,11 @@ def no_flash(caps, limit, min_show=None):
     while changed:
         changed = False
         for i, c in enumerate(caps):
-            if c[1] - c[0] >= m:
+            if c[1] - c[0] >= m - 1e-3:   # 小数の誤差で同じ所を直し続けないように
                 continue
             nxt = caps[i + 1][0] if i + 1 < len(caps) else limit
-            if min(nxt, limit) - c[0] >= m:
-                c[1] = min(nxt, limit, c[0] + max(m, c[1] - c[0]))
+            if min(nxt, limit) - c[0] >= m - 1e-3:
+                c[1] = max(c[1], min(nxt, limit, c[0] + m + 1e-3))
                 changed = True
                 break
             if i > 0 and fits(caps[i - 1][2], c[2]) and c[0] - caps[i - 1][1] < 0.6:

@@ -218,6 +218,9 @@ class H(BaseHTTPRequestHandler):
             b = self._body()
             if u.path == "/api/pick":
                 return self._json({"path": pick_file(b.get("prompt", "動画を選んでください"))})
+            if u.path == "/api/align":   # 切り抜きが元の録画の何秒からかを音で探す
+                from engine import align
+                return self._json(align.find_start(b["clip"], b["src"], float(b["around"]), float(b.get("window", 120))))
             if u.path == "/api/ls":   # フォルダの中身(外付けHDDの録画を探すとき)
                 d = b["path"]
                 try:

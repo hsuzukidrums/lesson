@@ -168,7 +168,43 @@ def job_lesson_short(req, log, progress):
         rep["preview"] = pv
     except Exception as e:
         rep["preview_error"] = str(e)
+    _autocheck(rep, "lesson", log)
     return rep
+
+
+def job_autocheck(req, log, progress):
+    out = req["out"]
+    kind = req.get("kind") or ("live" if "ライブ" in out else "lesson")
+    base = os.path.splitext(out)[0]
+    rep = {"out": out, "audio_check": {"pass": True}, "preview": req.get("preview") or (out if out.endswith(".mp4") else base + "_確認用.mp4")}
+    if os.path.exists(base + ".report.json"):
+        R = json.load(open(base + ".report.json"))
+        rep["audio_check"] = R.get("audio_check") or rep["audio_check"]
+    if os.path.exists(base + ".caps.json"):
+        rep["caps"] = [{"t": c[0], "e": c[1], "text": c[2]} for c in json.load(open(base + ".caps.json"))]
+    if kind == "live":
+        rep["still"] = req.get("still") or "あり"
+        rep["layout"] = req.get("layout", "fit")
+        if "audio_pass" in req:
+            rep["audio_check"] = {"pass": bool(req["audio_pass"])}
+    rep["cap_sync"] = req.get("cap_sync") or []
+    _autocheck(rep, kind, log)
+    return rep
+
+
+def _autocheck(rep, kind, log):
+    """書き出したあとの自動点検。合格は「確認待ち」、不合格は「要直し」フォルダへ(12/16)。"""
+    from engine import autocheck
+    try:
+        log("自動点検をしています")
+        res = autocheck.run(rep, kind, out_dir())
+        rep["autocheck"] = res
+        log("  " + autocheck.summary_text(res) + (f" → {os.path.basename(os.path.dirname(res['placed']))}に置きました" if res.get("placed") else ""))
+        if not res["pass"]:
+            rep["ok"] = False
+    except Exception as e:
+        rep["autocheck_error"] = str(e)
+        log(f"  自動点検ができませんでした: {e}")
 
 
 def job_spec(path, log, progress):
@@ -199,8 +235,11 @@ def job_live(req, log, progress):
     base = safe_name(name)
     out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
     layout = "horizontal" if long_ else req.get("layout", "crop")
-    return live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
-                            auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"), rotate=req.get("rotate", 0))
+    rep = live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
+                           auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"), rotate=req.get("rotate", 0))
+    if not long_:
+        _autocheck(rep, "live", log)
+    return rep
 
 
 def job_check_safe(req, log, progress):
@@ -306,6 +345,8 @@ class H(BaseHTTPRequestHandler):
                 _run([FFMPEG, "-y", "-v", "error", "-ss", str(float(b["t"])), "-i", real_path(b["path"]), "-frames:v", "1",
                       "-vf", vf + "scale=960:-2", o])
                 return self._json({"jpg": o})
+            if u.path == "/api/autocheck":   # 書き出し済みの1本を、あとから自動点検する
+                return self._json({"job": new_job(job_autocheck, b)})
             if u.path == "/api/probe":
                 return self._json(probe(b["path"]))
             if u.path == "/api/transcribe":

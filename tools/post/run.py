@@ -24,6 +24,7 @@ JST = dt.timezone(dt.timedelta(hours=9))
 LATE_LIMIT = dt.timedelta(hours=6)   # 6時間以上遅れたものは自動では出さない（古い告知の誤爆を防ぐ）
 ITEMS = os.path.join(ROOT, "post-queue", "items")
 DONE = os.path.join(ROOT, "post-queue", "done")
+LEDGER = "/post-bot/posted.json"  # Dropbox。出し始めた・出した予約の名前（二重投稿の防止）
 
 
 def now():
@@ -116,6 +117,28 @@ def main():
         miss = missing_keys(it)
         if miss:  # 鍵がまだないSNSは、置いたまま待つ（消さない・出さない）
             print(f"待機 {name}: 鍵が未登録 {miss}"); continue
+        # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
+        #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）
+        try:
+            ledger = media_mod().read_ledger(LEDGER)
+        except Exception as e:  # noqa: BLE001
+            print(f"待機 {name}: 二重投稿防止の台帳を読めない（{type(e).__name__}）。次の回にもう一度見る"); continue
+        if name in ledger:
+            st = ledger[name].get("state")
+            print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
+            it["result"] = {"status": "already_in_ledger", "ledger": ledger[name]}
+            if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
+                print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
+                failed += 1
+            save(path, it); shutil.move(path, os.path.join(DONE, name))
+            continue
+        cut = (t - dt.timedelta(days=60)).isoformat()
+        ledger = {k: v for k, v in ledger.items() if v.get("at", "9") >= cut[:10]}  # 60日より古い記録は落とす
+        ledger[name] = {"state": "posting", "at": t.isoformat(timespec="minutes")}
+        try:
+            media_mod().write_json(LEDGER, ledger)
+        except Exception as e:  # noqa: BLE001
+            print(f"待機 {name}: 台帳に書けない（{type(e).__name__}）。次の回にもう一度見る"); continue
         print(f"投稿 {name} ...", flush=True)
         try:
             res = adapter(it["platform"])(it)
@@ -127,6 +150,11 @@ def main():
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))
+        try:
+            ledger[name] = {"state": "posted", "at": it["result"]["posted_at"], "id": res.get("id")}
+            media_mod().write_json(LEDGER, ledger)
+        except Exception:  # noqa: BLE001
+            pass  # 「出し始めた」の記録は残っているので、二度は出ない
         save(path, it); shutil.move(path, os.path.join(DONE, name))
         print(f"  済み: {res.get('url') or res.get('id')}")
         if it.get("media") and not it.get("keep"):

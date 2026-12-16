@@ -128,3 +128,26 @@ def build(ranges, words, fps=30.0):
         c["e"] = round(min(e_, nxt), 2)
         c["t"] = round(c["t"], 2)
     return out
+
+
+def from_source(ranges, caps_src):
+    """人が直した字幕(元動画の秒で始まりだけ持つ)を、ジェットカット後の時刻に移す(12/16 役割分担)。
+    caps_src: [{"s":元秒,"text":".."}...] 時間順。text が空の所は字幕なし(演奏など)。
+    字幕は次の字幕の始まり(なければ最後)まで出す。切られた所に始まりが落ちたら、次に残っている所から。"""
+    def to_out(x):
+        pos = 0.0
+        for s, e, _k in ranges:
+            if x < e - 1e-3:
+                return pos + max(0.0, x - s)
+            pos += e - s
+        return pos
+    total = sum(e - s for s, e, _k in ranges)
+    pts = sorted(caps_src, key=lambda c: c["s"])
+    out = []
+    for i, c in enumerate(pts):
+        t = to_out(c["s"])
+        e = to_out(pts[i + 1]["s"]) if i + 1 < len(pts) else total
+        txt = (c.get("text") or "").replace("\\N", "\n")
+        if txt.strip() and e - t > 0.05:
+            out.append({"t": round(t, 3), "e": round(e, 3), "text": txt, "src": c["s"]})
+    return out

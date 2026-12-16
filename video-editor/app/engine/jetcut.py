@@ -150,6 +150,10 @@ def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_filler
             res.append([round(a * fps) / fps, round(b * fps) / fps, "play"])
         else:
             ws = [w for w in words if w[1] > a - 0.05 and w[0] < b + 0.05]
+            # 区間の外には広げない。選んだ区間の中の間だけを詰める(12/16 動画編集プロフェッショナルとの役割分担)
+            a_f, b_f = round(a * fps) / fps, round(b * fps) / fps
             for s, e in keep_ranges(src, a, b, ws, strength, fps, remove_fillers, log=log):
-                res.append([s, e, "talk"])
+                s, e = max(s, a_f), min(e, b_f)
+                if e - s >= 1.5 / fps:
+                    res.append([s, e, "talk"])
     return res

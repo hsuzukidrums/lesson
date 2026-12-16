@@ -97,7 +97,10 @@ def job_lesson_short(req, log, progress):
                 jet_warn.append(m.strip())
         R = jetcut.plan_ranges(src, req["parts"], words, req.get("strength", "ふつう"), rules.FPS_SHORT,
                                req.get("fillers", True), log=jlog)
-        caps = captions.build(R, words)
+        if req.get("caps_src"):   # 人が直した字幕(元動画の秒)をそのまま使う。聞き取りからは作らない
+            caps = captions.from_source(R, req["caps_src"])
+        else:
+            caps = captions.build(R, words)
     progress(0.1)
     S = {"vsrc": src, "voff": 0, "asrc": src, "ranges": R, "caps": [{"t": c["t"], "e": c["e"], "text": c["text"]} for c in caps],
          "title1": req.get("title1", ""), "title2": req.get("title2", ""), "promo": rules.PROMO_TEXT,

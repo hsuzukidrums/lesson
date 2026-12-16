@@ -88,6 +88,8 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
     frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
     枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。
     src_crop: [x,y,w,h](ピクセル)。元の映像の一部だけを使う(例: 縦の書き出しの中央に置いた横の映像だけを取り出す)。"""
+    from .common import real_path
+    src = real_path(src)
     info = probe(src)
     on = None
     if auto_head:

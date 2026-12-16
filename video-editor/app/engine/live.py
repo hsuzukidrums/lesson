@@ -83,11 +83,12 @@ def _gain_for(src, start, dur, info):
 
 
 def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None, frame=None,
-                src_crop=None):
+                src_crop=None, rotate=0):
     """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)
     frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
     枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。
-    src_crop: [x,y,w,h](ピクセル)。元の映像の一部だけを使う(例: 縦の書き出しの中央に置いた横の映像だけを取り出す)。"""
+    src_crop: [x,y,w,h](ピクセル)。元の映像の一部だけを使う(例: 縦の書き出しの中央に置いた横の映像だけを取り出す)。
+    rotate: 90(時計回り) / -90(反時計回り) / 180。絵が横に寝ている録画を、床が下に来るよう回す(12/16)。src_crop は回したあとの絵の座標。"""
     from .common import real_path
     src = real_path(src)
     info = probe(src)
@@ -111,9 +112,17 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
             progress(0.15)
         w, h = info["width"], info["height"]
         pre = ""
+        rot = int(rotate or 0) % 360
+        if rot in (90, 270):
+            pre = ("transpose=1," if rot == 90 else "transpose=2,")
+            w, h = h, w
+            log(f"  絵を{'時計回り' if rot == 90 else '反時計回り'}に90度回します（床が下に来るように）")
+        elif rot == 180:
+            pre = "hflip,vflip,"
+            log("  絵を180度回します")
         if src_crop:
             cx0, cy0, cw0, ch0 = [int(v) for v in src_crop]
-            pre = f"crop={cw0 // 2 * 2}:{ch0 // 2 * 2}:{cx0}:{cy0},"
+            pre += f"crop={cw0 // 2 * 2}:{ch0 // 2 * 2}:{cx0}:{cy0},"
             w, h = cw0 // 2 * 2, ch0 // 2 * 2
         if frame and float(frame[2]) < 0.995:
             fx, fy, fw = float(frame[0]), float(frame[1]), float(frame[2])
@@ -159,10 +168,23 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
         vi = probe(out)
         if (vi["width"], vi["height"]) != (1080, 1920):
             raise EditError(f"縦 1080x1920 になっていません（{vi['width']}x{vi['height']}）")
+    # 向きの確認用の静止画(V10。床が下に来ているかを目で見る)と、確認用の mp4(V11)
+    chk = os.path.join(os.path.dirname(out), "確認")
+    os.makedirs(chk, exist_ok=True)
+    still = os.path.join(chk, os.path.splitext(os.path.basename(out))[0] + "_向き.jpg")
+    try:
+        run([FFMPEG, "-y", "-v", "error", "-ss", f"{min(3.0, dur / 2):.2f}", "-i", out, "-frames:v", "1", "-vf", "scale=360:-2", still])
+    except Exception:
+        still = None
+    preview = out
+    if out.endswith(".mov"):
+        preview = os.path.splitext(out)[0] + "_確認用.mp4"
+        run([FFMPEG, "-y", "-v", "error", "-i", out, "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", preview])
     log("元の音と照合しています")
     v = verify_same(out, src, start, dur, gain)
     rep = {"out": out, "start": round(start, 3), "duration": round(dur, 3), "layout": layout, "gain_db": gain,
-           "loudness_before": round(lufs, 1), "audio_check": v, "ok": v["pass"]}
+           "loudness_before": round(lufs, 1), "audio_check": v, "ok": v["pass"],
+           "still": still, "preview": preview, "rotate": rot}
     from . import prefs
     rep["prefs"] = prefs.summary(prefs.check_live(rep, frame if frame and float(frame[2]) < 0.995 else None, layout,
                                                   on if on is not None and abs(on - start - rules.LIVE_HEAD) < 0.05 else None))

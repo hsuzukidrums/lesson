@@ -25,7 +25,7 @@ PREFS = [
     ("L17", "レッスン", "字幕は声と0.3秒以内に出る。書き出し後に仕上がりの音を聞き取って確かめる", "12/16", "auto"),
     ("L14", "レッスン", "口ドラム・歌って見せる所(ザン、ツッツカなど)は演奏と同じで、中の間を詰めない", "12/16", "eye"),
     ("L15", "レッスン", "字幕の文は確認済みの文(指示書)を使い、聞き取りのままにしない。区間の外にはみ出さない", "12/16", "eye"),
-    ("L5", "レッスン", "ドラムの演奏中はBGMを消す(カウントから)", "11/26", "auto"),
+    ("L5", "レッスン", "ドラムを続けて演奏している間だけBGMを消す(カウントから)。短い音・口ドラム・歌って見せる所では切らない", "11/26・12/16", "auto"),
     ("L6", "レッスン", "足元を切らない", "11/26", "eye"),
     ("L7", "レッスン", "冒頭の「ね」などの余分な言葉は切る", "11/26", "auto"),
     ("L8", "レッスン", "話の内容と合わない所は切り、いちばん大事な演奏は残す", "11/26", "eye"),
@@ -44,6 +44,8 @@ PREFS = [
     ("V6", "ライブ", "引きの画は、メンバー全員がちゃんと映る範囲でなるべくアップにする", "12/16", "auto"),
     ("V8", "ライブ", "ライブ切り抜きを「長く」と言われたら、次の大きな区切り(全員が止まる所・フレーズの終わり)まで延ばす。ショートは59秒以内", "12/16", "eye"),
     ("V9", "ライブ", "ライブ切り抜きは短すぎないほうが好み。20秒台より、大きな区切りまでの50秒前後", "12/16", "eye"),
+    ("V10", "ライブ", "絵の向きを確かめる。床が下に来ていない(横に寝ている)ものは回してから縦にする。書き出し後に全ライブで向きを検査", "12/16", "auto"),
+    ("V11", "ライブ", "確認用の動画は mp4 で書き出す", "12/16", "auto"),
     ("V7", "ライブ", "バンド名が人の名前だけ(板谷薫、Erisa など)なら、名前のあとに「Band」を付ける(例: Erisa Band)", "12/16", "eye"),
     # ---- 中国語吹き替え(ビリビリ)
     ("C1", "中国語", "ドラム用語は対訳表(drum_terms.tsv)の訳にそろえる", "12/16", "auto"),
@@ -89,7 +91,10 @@ def check_lesson(S, caps, tail, report):
     spans = S.get("_bgm_spans") or []
     bad = 0
     for k, (a0, b0, kind) in enumerate(R):
-        if kind == "play":
+        if kind == "play" and not S.get("bgm_always"):
+            ks = S.get("_bgm_kept_short") or []
+            if any(min(kb, st[k + 1]) - max(ka, st[k]) > 0.05 for ka, kb in ks):
+                continue   # 短い音・口ドラムは BGM を流したままでよい(L5b)
             for s0, e0 in spans:
                 if min(e0, st[k + 1]) - max(s0, st[k]) > 0.05:
                     bad += 1
@@ -117,6 +122,8 @@ def check_live(report, frame=None, layout="horizontal", head_on=None):
     out.append(_r("V3", True, "目で見る"))
     out.append(_r("V4", True, "目で見る"))
     out.append(_r("V5", True, "文字は重ねない作り"))
+    out.append(_r("V10", bool(report.get("still")), "向きの静止画: " + os.path.basename(report.get("still") or "") + "(床が下か目で見る)"))
+    out.append(_r("V11", str(report.get("preview", "")).endswith(".mp4"), os.path.basename(str(report.get("preview", "")))))
     out.append(_r("V6", bool(frame) or layout != "horizontal", "寄せた" if frame else "寄せていません。引きの画なら「寄せる」で全員が入る所まで寄せてください"))
     return out
 

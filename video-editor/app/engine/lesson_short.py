@@ -31,6 +31,26 @@ def assts(t):
     return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
 
 
+def continuous_play(seg, sr):
+    """ドラムを続けて演奏しているか。3秒未満、または音の鳴っている時間が7割未満なら「短い音」とみなす。"""
+    if len(seg) < rules.BGM_PLAY_MIN * sr:
+        return False
+    x = np.abs(seg).max(axis=1) if seg.ndim > 1 else np.abs(seg)
+    hop = int(sr * 0.1)
+    n = len(x) // hop
+    if n == 0:
+        return False
+    env = x[:n * hop].reshape(n, hop).max(axis=1)
+    thr = max(float(np.percentile(env, 95)) * 10 ** (-30 / 20), 1e-4)
+    # 0.5秒より長い無音があれば、続けて演奏しているとは言わない
+    quiet = env < thr
+    run = best = 0
+    for q in quiet:
+        run = run + 1 if q else 0
+        best = max(best, run)
+    return float((~quiet).mean()) >= rules.BGM_PLAY_ACTIVE and best * 0.1 <= 0.5
+
+
 def normalize(S):
     """spec を整える(区間をコマにそろえ、種類・出力の時刻を決める)。"""
     R = []
@@ -224,11 +244,23 @@ def build_audio(S, log):
             b = np.tile(b, (reps, 1))
         b = b[:len(ref)].astype(np.float32)
         gate = np.ones(len(ref), np.float32)
+        kept_short = []
         for (a, b_, _), r in zip(R, rj):
+            if S.get("bgm_always"):   # 指示書で「最初から最後まで流す」
+                break
             for oa, ob in S["_bgm_off"]:
                 u, v = max(a, oa), min(b_, ob)
                 if v > u:
-                    gate[int(r["out"][0] * SR + (u - a) * SR):int(r["out"][0] * SR + (v - a) * SR)] = 0
+                    i0, i1 = int(r["out"][0] * SR + (u - a) * SR), int(r["out"][0] * SR + (v - a) * SR)
+                    # BGM を消すのは、本当にドラムを続けて演奏している所だけ。
+                    # 短い音・口ドラム・ぽつぽつ鳴らす所では切らない(12/16 鈴木さん「13 17秒・28秒でBGM止まるのやめて」)
+                    if not continuous_play(ref[i0:i1], SR):
+                        kept_short.append([round(i0 / SR, 2), round(i1 / SR, 2)])
+                        continue
+                    gate[i0:i1] = 0
+        if kept_short:
+            log(f"  短い音・口ドラムなので BGM を流したままにした所: {kept_short}")
+        S["_bgm_kept_short"] = kept_short
         on = np.flatnonzero(np.diff(np.concatenate([[0], gate, [0]])))
         for s_, e_ in zip(on[::2], on[1::2]):
             if e_ - s_ < rules.BGM_MIN_GAP * SR and s_ > 0 and e_ < len(gate):

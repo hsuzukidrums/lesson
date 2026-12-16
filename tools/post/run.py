@@ -120,14 +120,20 @@ def main():
         # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
         #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）
         try:
-            ledger = media_mod().read_json(LEDGER) or {}
+            ledger = media_mod().read_ledger(LEDGER)
         except Exception as e:  # noqa: BLE001
             print(f"待機 {name}: 二重投稿防止の台帳を読めない（{type(e).__name__}）。次の回にもう一度見る"); continue
         if name in ledger:
-            print(f"済み扱い {name}: 台帳に {ledger[name].get('state')} の記録がある。もう一度は出さない")
+            st = ledger[name].get("state")
+            print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
             it["result"] = {"status": "already_in_ledger", "ledger": ledger[name]}
+            if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
+                print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
+                failed += 1
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
+        cut = (t - dt.timedelta(days=60)).isoformat()
+        ledger = {k: v for k, v in ledger.items() if v.get("at", "9") >= cut[:10]}  # 60日より古い記録は落とす
         ledger[name] = {"state": "posting", "at": t.isoformat(timespec="minutes")}
         try:
             media_mod().write_json(LEDGER, ledger)

@@ -73,6 +73,19 @@ def read_json(path):
         return None
 
 
+def read_ledger(path):
+    """二重投稿防止の台帳を読む。ファイルがない（409）ときだけ空。ほかのエラーは例外にする（空とみなさない）。"""
+    req = urllib.request.Request("https://content.dropboxapi.com/2/files/download", b"",
+                                 {"Authorization": "Bearer " + _token(), "Dropbox-API-Arg": json.dumps({"path": path})})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 409 and "not_found" in e.read().decode("utf-8", "replace"):
+            return {}
+        raise
+
+
 def write_json(path, obj):
     req = urllib.request.Request("https://content.dropboxapi.com/2/files/upload", json.dumps(obj).encode(),
                                  {"Authorization": "Bearer " + _token(), "Content-Type": "application/octet-stream",

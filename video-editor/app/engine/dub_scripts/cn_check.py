@@ -3,6 +3,7 @@
 # 1) 用語: 日本語にドラム用語があるのに、対訳表の訳が入っていない／使わない訳が入っている行
 # 2) 長さ: 声を置ける長さに対して字が多すぎる行（速く読まれて聞きにくい）。字幕は srt_cards.py が読みやすい長さに分ける
 # 3) 「日本」「日本人」・かなが入っている行、空の行
+# 4) 直訳っぽい言い回し（cn_native.tsv）。ネイティブが読んで違和感のない文にする（12/16 鈴木さん）
 # 結果: work/cn_check.tsv（行・種類・内容）と work/cn_check.json。止めはしない（直すのは訳を書く側）。
 import sys, os, re, json
 D = sys.argv[1].rstrip('/') + '/'; W = D + 'work/'
@@ -35,6 +36,12 @@ for l in open(os.path.join(HERE, 'drum_terms.tsv'), encoding='utf-8'):
 # 長い言葉から先に見る（フロアタム→タム の取り違えを防ぐ）
 terms.sort(key=lambda t: -max(len(x) for x in t['ja']))
 
+# 直訳っぽい言い回し（ネイティブが読んで不自然なもの）。見つけたら言いかえる
+native = []
+for l in open(os.path.join(HERE, 'cn_native.tsv'), encoding='utf-8'):
+    if l.strip() and not l.startswith('#'):
+        c = l.rstrip('\n').split('\t') + ['', '']
+        native.append((c[0], c[1], c[2]))
 ja = [l.rstrip('\n').split('\t') for l in open(W + 'ja.tsv', encoding='utf-8') if l.strip()]
 cn = [l.rstrip('\n') for l in open(W + 'cn_lines.txt', encoding='utf-8') if l.strip()]
 slots = {}
@@ -65,6 +72,9 @@ for i, (j, c) in enumerate(zip(ja, cn)):
         for g in t['ng']:
             if g in c and not any(g in x for x in cns):
                 out.append((i, '用語', f'「{g}」ではなく「{cns[0]}」 | {c}'))
+    for pat, alt, why in native:
+        if re.search(pat, c):
+            out.append((i, '直訳', f'{why}：「{re.search(pat, c).group(0)}」→「{alt}」 | {c}'))
     if '日本' in c:
         out.append((i, '日本', c))
     if re.search(r'[぀-ヿ]', c):

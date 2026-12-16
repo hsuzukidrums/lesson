@@ -1,0 +1,59 @@
+# 予約・アップ係（AIを使わない自動投稿）
+
+鈴木さんのOKが出た投稿を、決めた時刻に1回だけ出す仕組みです。GitHub Actions が10分おきに動きます（`.github/workflows/post-queue.yml`）。
+Claude は「OKが出た時に予約を1件置く」だけで、時刻に起きて投稿する必要がなくなります（利用枠の節約）。
+
+## 対応しているSNS
+| SNS | 種類（kind） | 使う鍵 |
+|---|---|---|
+| インスタ | reel（通常リール）/ trial（トライアル、手動切り替え）/ story / image | META_PAGE_TOKEN + Dropbox |
+| Facebookページ | video / text / photo | META_PAGE_TOKEN + Dropbox |
+| Threads | text / image / video（reply で返信も） | THREADS_TOKEN + Dropbox |
+| 本人X | text / video（reply で返信も） | SUZUKI_X_*（+ 動画は Dropbox） |
+
+まだ対応していないもの: YouTube（公式の仕組みは審査前だと非公開でしか上がらない）、TikTok（審査前は自分だけ見える投稿になる）、ビリビリ（公式の投稿の仕組みがない）。Facebookの**個人ページへのシェア**も公式の仕組みでは不可。
+
+## 予約の置き方（各スレッドのClaude向け）
+1. 動画・画像は Dropbox に置く（いまの `/sns_queue/` でよい）。**ファイルは消さない・動かさない**（この係も読むだけ）。
+2. 鈴木さんのOKを取る（**OK前に置かない**。`ok` にOKの日付やメッセージidを書く。空だと置けない）。
+3. `python3 tools/post/add.py ...` で1件置く（例は add.py の先頭）。決まりに合わなければ置かずに理由を表示。
+4. GitHub に保存（main に入れる）。保存した時点で点検が走り、時刻になったら出る。
+5. 結果は `post-queue/done/` の同じファイルに `result`（投稿のリンク、または失敗の理由）が書き足される。
+
+1件のJSON:
+```json
+{"platform": "instagram", "kind": "reel", "at": "2026-12-16T10:00",
+ "caption": "[Live Archive] ...", "media": "/sns_queue/1216_xxx.mp4",
+ "ok": "鈴木さんOK 2026-12-15 cmsg_..."}
+```
+- `at` は日本時間。10分おきに見るので、出るのは予定の0〜15分後くらい（GitHubの混み具合で遅れることがある）。
+- 予定から6時間以上たったものは自動では出さず「見送り」にする（古い告知が急に出るのを防ぐ）。
+- 失敗しても**自動で出し直さない**（二重投稿を防ぐ）。done/ に理由が残り、GitHubからメールが届く。
+
+## 機械で確かめている決まり（`rules.py`）
+- OKの記録があること
+- インスタは英語だけ（日本語の文字が1つでもあれば出さない）
+- Threads にリンクを載せない
+- 本人Xは280文字以内、ライブ告知（`announce`）は昼12時台だけ
+- @ でのタグ付けをしない
+- 表記: 山田晃道（晃路×）、Koji×、池戸祐太、渡邊修二、Electric BeBoplicity Band (EBBB)
+決まりが増えたら rules.py に足す。
+
+## 鍵（一度だけ）
+GitHub の Settings > Secrets and variables > Actions に登録。値はどこにも表示しない。
+- `META_PAGE_TOKEN`: Facebookページのトークン（期限なしのもの）。Metaの開発者向けアプリ（開発モードのまま・無料）で作る
+- `THREADS_TOKEN`: Threads のトークン（60日。係が週1回自動で更新し、Dropbox の `/post-bot/threads_token.json` に保存し直す）
+- `DROPBOX_REFRESH_TOKEN`: Dropbox のアプリ hsuzuki-post-bot（無料、2026/12/15作成。読む・Threadsの鍵の保存だけ）
+鍵がまだないSNSの予約は、出さずに置いたまま待つ。
+
+## 試し方
+- 点検だけ: Actions の「予約・アップ係」→ Run workflow → mode = check
+- 出す予定の表示だけ: mode = dry-run
+- 手元で: `python3 tools/post/run.py --check`
+
+## Dropboxの容量（無料枠のまま使う）
+投稿が済んだら、その動画・画像を Dropbox から自動で消します（鈴木さんの希望、2026/12/15）。
+- 消すのは `/sns_queue/` と `/post-queue/` の中の、**投稿用に作った写しだけ**。大元の録画・ライブ素材はこの2つに置かない。
+- 同じファイルを使う予約が他のSNSにまだ残っている間は消さない（全部出し終わってから消す）。
+- 投稿に失敗したものは消さない。残したいものは予約に `"keep": true` を付ける。
+- 消したものは Dropbox の「削除済みファイル」に30日残るので、その間は戻せる（容量には数えられない）。

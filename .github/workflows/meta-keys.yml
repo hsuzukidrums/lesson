@@ -1,0 +1,24 @@
+# Meta（インスタ・Facebookページ）の鍵を「期限のないページの鍵」に作り替えて Dropbox に保存する。最初の1回と、鍵を作り直したときだけ。
+# 必要な鍵: META_APP_SECRET / META_USER_TOKEN（グラフAPIエクスプローラの短い鍵）/ DROPBOX_REFRESH_TOKEN
+name: Meta鍵の作り替え
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/post/meta_keys.py", ".github/workflows/meta-keys.yml", "post-queue/.meta-refresh"]
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 鍵があるか確かめる
+        id: k
+        env: { A: "${{ secrets.META_APP_SECRET }}", U: "${{ secrets.META_USER_TOKEN }}" }
+        run: if [ -n "$A" ] && [ -n "$U" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "META_APP_SECRET か META_USER_TOKEN が未登録"; fi
+      - name: 作り替え
+        if: steps.k.outputs.ok == '1'
+        env:
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          META_USER_TOKEN: ${{ secrets.META_USER_TOKEN }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/post/meta_keys.py

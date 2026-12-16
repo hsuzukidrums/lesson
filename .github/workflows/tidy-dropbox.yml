@@ -1,0 +1,31 @@
+# Dropbox の整理係（AIは使わない）。毎朝5:10（日本時間）に投稿用の写しの置き場だけを片付ける。くわしくは tools/tidy/dropbox_tidy.py
+name: Dropboxの整理（毎朝）
+on:
+  schedule:
+    - cron: "10 20 * * *"   # 5:10 JST
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/tidy/**", ".github/workflows/tidy-dropbox.yml"]   # 直したときは試し運転だけ
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "true なら消さずに表示だけ", default: "true" }
+concurrency: { group: repo-write, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 整理
+        env:
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+        run: python3 tools/tidy/dropbox_tidy.py ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false')) && '--dry-run' || '' }}
+      - name: 記録
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == 'false')
+        run: |
+          git config user.name "tidy-bot"; git config user.email "actions@users.noreply.github.com"
+          git add tidy-log
+          git diff --cached --quiet && exit 0
+          git commit -m "Dropboxの整理 $(TZ=Asia/Tokyo date +%F)"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase; sleep 5; done

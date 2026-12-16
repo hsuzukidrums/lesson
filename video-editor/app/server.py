@@ -142,7 +142,10 @@ def job_live(req, log, progress):
     if not long_ and dur > 59.5:
         raise EditError("ショートは59秒までにしてください")
     od = os.path.join(out_dir(), "ライブ_1曲" if long_ else "ライブ切り抜き")
-    base = safe_name(req.get("name") or os.path.splitext(os.path.basename(src))[0])
+    name = req.get("name") or os.path.splitext(os.path.basename(src))[0]
+    if req.get("band"):   # バンド名が人の名前だけなら「Band」を付ける(12/16 鈴木さん)
+        name = "_".join(x for x in [req.get("date", ""), rules.band_name(req["band"]), req.get("venue", "")] if x)
+    base = safe_name(name)
     out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
     layout = "horizontal" if long_ else req.get("layout", "crop")
     return live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),

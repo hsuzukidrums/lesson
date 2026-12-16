@@ -143,6 +143,7 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
         </select>
         <div id="lv-cx-wrap"><label>左右の位置（黄色い枠）</label><input type="range" id="lv-cx" min="0" max="1" step="0.005" value="0.5" style="width:100%" oninput="lvBox()"></div>
         <label>名前（ファイル名に使うだけ）</label><input type="text" id="lv-name" placeholder="例: artifact_GALLON_2026-01-22">
+        <label>バンド名（人の名前だけなら自動で「Band」を付けます。例: Erisa → Erisa Band）</label><input type="text" id="lv-band" placeholder="例: Erisa / 曽根麻央Trio / artifact">
         <small class="hint">文字は重ねません。音は元のまま。</small>
         <div style="margin-top:14px"><button class="main" onclick="makeLive('short')">作る</button></div>
       </div>
@@ -375,7 +376,7 @@ async function lgMarks(){if(!S.lg.path)return alert("先に録画を選んでく
   const tick=async()=>{const j=await api("/api/job?id="+job);if(j.state==="完了"){$("lg-marks").innerHTML=j.result.marks.map(m=>`<button class="sub" onclick="$('lg-v').currentTime=${m[0]}">${fmt(m[0])}〜${fmt(m[1])}</button>`).join("")||"見つかりませんでした"}else if(j.state==="失敗")$("lg-marks").textContent=j.error;else setTimeout(tick,1000)};tick()}
 async function makeLive(mode){
   const k=mode==="long"?"lg":"lv";if(!S[k].path)return alert("先に録画を選んでください");
-  let b={src:S[k].path,mode,name:$(k+"-name").value};
+  let b={src:S[k].path,mode,name:$(k+"-name").value};if(k==="lv"&&$("lv-band").value.trim()){b.band=$("lv-band").value.trim();b.date=$("lv-name").value.trim()}
   if(mode==="long"){if(S.lg.s==null||S.lg.e==null)return alert("曲の始まりと終わりを押してください");b.start=S.lg.s;b.end=S.lg.e;if(S.lg.frame)b.frame=S.lg.frame}
   else{if(S.lv.start==null)return alert("「ここから始める」を押してください");b.start=S.lv.start;b.dur=+$("lv-dur").value;b.layout=$("lv-lay").value;b.cx=+$("lv-cx").value}
   const {job}=await api("/api/live",b);watch(job,$(k+"-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))

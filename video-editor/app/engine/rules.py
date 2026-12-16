@@ -85,3 +85,17 @@ def uniform_gain_db(lufs, true_peak):
         return 0.0
     g = min(STD_LUFS - lufs, PEAK_CEIL - true_peak)
     return round(g, 2) if g >= 0.3 else 0.0
+
+
+# バンド名が人の名前だけ(板谷薫、Erisa など)のときは、名前のあとに「Band」を付ける(12/16 鈴木さんのルール)
+GROUP_WORDS = ("Trio", "Quartet", "Quintet", "Sextet", "Septet", "Octet", "Duo", "Band", "Orchestra", "Unit", "Project",
+               "Ensemble", "artifact", "EBBB", "トリオ", "カルテット", "クインテット", "バンド")
+
+
+def band_name(name):
+    n = (name or "").strip()
+    if not n:
+        return n
+    if any(w.lower() in n.lower() for w in GROUP_WORDS):
+        return n
+    return n + " Band"

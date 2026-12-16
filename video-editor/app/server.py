@@ -218,6 +218,13 @@ class H(BaseHTTPRequestHandler):
             b = self._body()
             if u.path == "/api/pick":
                 return self._json({"path": pick_file(b.get("prompt", "動画を選んでください"))})
+            if u.path == "/api/ls":   # フォルダの中身(外付けHDDの録画を探すとき)
+                d = b["path"]
+                try:
+                    names = sorted(os.listdir(d))
+                except OSError as e:
+                    return self._json({"error": f"{type(e).__name__}: {e}"})
+                return self._json({"path": d, "items": [{"name": n, "dir": os.path.isdir(os.path.join(d, n))} for n in names if not n.startswith(".")]})
             if u.path == "/api/probe":
                 return self._json(probe(b["path"]))
             if u.path == "/api/transcribe":

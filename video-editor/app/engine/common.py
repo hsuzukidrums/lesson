@@ -54,7 +54,20 @@ def has_libass():
         return False
 
 
+def real_path(path):
+    """外付けHDD(exFAT など)では、濁点などの文字の形(NFC/NFD)が違うと見つからないことがある。両方ためす。"""
+    import unicodedata
+    if os.path.exists(path):
+        return path
+    for form in ("NFD", "NFC"):
+        p2 = unicodedata.normalize(form, path)
+        if os.path.exists(p2):
+            return p2
+    return path
+
+
 def probe(path):
+    path = real_path(path)
     if not os.path.isfile(path):
         raise EditError(f"ファイルが見つかりません: {path}")
     r = subprocess.run([FFPROBE, "-v", "error", "-show_streams", "-show_format", "-of", "json", path],

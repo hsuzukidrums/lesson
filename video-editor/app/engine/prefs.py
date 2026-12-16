@@ -16,7 +16,7 @@ PREFS = [
     ("A2", "音", "音量が標準より小さいときだけ、全体を一律に上げる(割れない範囲)", "11/28", "auto"),
     ("A3", "音", "書き出し後、元の音と比べて音量以外に違いがないか確かめる", "11/28", "auto"),
     # ---- レッスン切り抜きショート
-    ("L1", "レッスン", "生徒募集の文は最後の演奏の頭から終わりまで(短いときは最後の5秒以上)。映像は止めない。生徒募集が出てからはセリフの字幕を出さない", "11/26・12/16", "auto"),
+    ("L1", "レッスン", "生徒募集は終わりの5秒前が基準。基準で出ている字幕は2秒以上見えるなら切り、足りなければその頭から。直前が字幕のない演奏ならその頭から。映像は止めない。募集中はセリフの字幕なし", "11/26・12/16", "auto"),
     ("L2", "レッスン", "生徒募集の文は「レッスン生徒募集中」を大きく、下に「詳細はプロフィールから」「↓本編はこちら」", "12/16", "auto"),
     ("L3", "レッスン", "字幕は話したとおり。抜け・聞き間違いなし。色は青", "11/26", "eye"),
     ("L4", "レッスン", "一瞬だけ映る字幕は出さない(1.2秒以上)", "12/16", "auto"),
@@ -70,14 +70,7 @@ def check_lesson(S, caps, tail, report):
     out.append(_r("A2", (report.get("gain_db") or 0) >= 0, f"全体 {report.get('gain_db') or 0:+.1f}dB"))
     out.append(_r("A3", bool(a.get("pass"))))
     # L1 生徒募集
-    plays = [k for k, r in enumerate(R) if r[2] == "play"]
-    want = 0
-    if plays:
-        i = plays[-1]
-        while i > 0 and R[i - 1][2] == "play":
-            i -= 1
-        want = dur - st[i]
-    okp = tail >= min(dur, rules.PROMO_TAIL) - 0.01 and tail >= want - 0.05
+    okp = tail >= min(dur, rules.PROMO_TAIL) - 0.01   # 出し始めの決め方は lesson_short.promo_tail
     capin = [c for c in caps if c[1] > dur - tail + 0.01]
     out.append(_r("L1", okp and not capin, f"{dur - tail:.1f}秒から終わりまで" + (f"／募集中にセリフの字幕 {len(capin)}枚" if capin else "")))
     promo = S.get("promo", rules.PROMO_TEXT)

@@ -109,6 +109,12 @@ def job_lesson_short(req, log, progress):
          "bgm_db": float(req.get("bgm_db", rules.BGM_DB)), "out": out}
     if not req.get("ranges"):
         S["jet_warn"] = jet_warn
+    if req.get("promo_at") not in (None, ""):
+        S["promo_at"] = float(req["promo_at"])
+    if req.get("bgm_always"):
+        S["bgm_always"] = True
+    if req.get("bgm_off") is not None:
+        S["bgm_off"] = req["bgm_off"]
     if req.get("src_gain_db") not in (None, ""):
         S["src_gain_db"] = float(req["src_gain_db"])
     rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=lambda p: progress(0.1 + p * 0.8))

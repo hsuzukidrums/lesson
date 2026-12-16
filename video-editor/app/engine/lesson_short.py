@@ -86,6 +86,8 @@ def promo_tail(S, caps=None):
     if not S.get("promo", rules.PROMO_TEXT):
         return 0
     R, st, dur = S["_R"], S["_st"], S["_dur"]
+    if S.get("promo_at") is not None:   # 確認係が秒を決めた時はそのとおり(例: 07は24.95から最後まで)
+        return max(0.0, dur - float(S["promo_at"]))
     start = max(0.0, dur - float(S.get("promo_tail", rules.PROMO_TAIL)))
     for c in caps or []:
         if c[0] < start < (c[1] if c[1] is not None else dur):

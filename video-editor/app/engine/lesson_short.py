@@ -105,8 +105,8 @@ def caption_times(S):
     tail = promo_tail(S)
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
-        c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur)   # 生徒募集は字幕の下に出すので、字幕は隠さない(12/16)
-    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur)
+        c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur - tail)   # 生徒募集が出てからはセリフの字幕を出さない(12/16 鈴木さん)
+    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur - tail)
     return caps, tail
 
 

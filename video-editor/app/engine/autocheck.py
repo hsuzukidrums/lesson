@@ -78,7 +78,8 @@ def run(rep, kind, out_root):
         p = probe(pv)
         ok8 = abs(float(p.get("duration") or 0) - dur) < 0.5 and p.get("vcodec") == "h264" and p.get("acodec") == "aac"
     items.append(_item("K8", ok8, os.path.basename(pv)))
-    if kind == "lesson" or rep.get("layout") in ("crop", "vertical"):
+    # レッスンは横の映像を真ん中に置き、上下に題名・字幕を出す作りなので黒い所があって正しい。縦に切ったライブだけ見る
+    if kind == "live" and rep.get("layout") in ("crop", "vertical"):
         bars = [b for b in (_black_bars(out, t) for t in (1.0, dur / 2)) if b]
         big = [b for b in bars if max(b.values()) > 24]
         items.append(_item("K9", not big, "" if not big else f"黒い帯 {big[0]}", warn=(kind == "live")))

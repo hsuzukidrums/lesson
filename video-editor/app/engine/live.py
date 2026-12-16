@@ -137,8 +137,10 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
         else:
             raise EditError("置き方が不明です")
         vtmp = os.path.join(td, "v.mp4")
-        cmd = [FFMPEG, "-y", "-v", "error", "-ss", f"{start:.6f}", "-i", src, "-t", f"{dur:.6f}", "-map", "0:v:0", "-an"]
-        if layout == "fit":
+        cmd = [FFMPEG, "-y", "-v", "error", "-ss", f"{start:.6f}", "-i", src, "-t", f"{dur:.6f}", "-an"]
+        if layout != "fit":
+            cmd += ["-map", "0:v:0"]
+        if layout == "fit":   # 元の映像を一緒に出さない(12/16 横のまま出ていた不具合)
             cmd += ["-filter_complex", f"[0:v]{pre}split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3[bg];[b]scale=1080:-2:flags=lanczos[fg];[bg][fg]overlay=0:(H-h)/2,format=yuv420p[v]", "-map", "[v]"]
         else:
             cmd += ["-vf", pre + vf + ",format=yuv420p"]
@@ -153,6 +155,10 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
         run([FFMPEG, "-y", "-v", "error", "-i", vtmp, "-i", a_path, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-shortest", "-movflags", "+faststart", out])
     finally:
         shutil.rmtree(td, ignore_errors=True)
+    if layout != "horizontal":
+        vi = probe(out)
+        if (vi["width"], vi["height"]) != (1080, 1920):
+            raise EditError(f"縦 1080x1920 になっていません（{vi['width']}x{vi['height']}）")
     log("元の音と照合しています")
     v = verify_same(out, src, start, dur, gain)
     rep = {"out": out, "start": round(start, 3), "duration": round(dur, 3), "layout": layout, "gain_db": gain,

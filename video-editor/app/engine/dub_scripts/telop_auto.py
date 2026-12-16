@@ -166,11 +166,29 @@ def dedupe(evs):
         for o in out:
             ox, oy, ow, oh = o['box']
             ix = max(0, min(x + w, ox + ow) - max(x, ox)); iy = max(0, min(y + h, oy + oh) - max(y, oy))
-            if ix * iy > 0.5 * w * h and min(e['t1'], o['t1']) - max(e['t0'], o['t0']) > -0.6:
+            a, b2 = norm(e['text']), norm(o['text'])
+            same = a in b2 or b2 in a or difflib.SequenceMatcher(None, a, b2).ratio() > 0.6
+            if same and ix * iy > 0.5 * w * h and min(e['t1'], o['t1']) - max(e['t0'], o['t0']) > -0.6:
                 o['t0'] = min(o['t0'], e['t0']); o['t1'] = max(o['t1'], e['t1']); drop = True; break
         if not drop:
             out.append(e)
     return out
+
+
+def drop_scene(evs):
+    """同じ場所・同じ文字が何度も出たり消えたりするもの＝部屋の張り紙・服の文字など（後から入れた文字ではない）"""
+    groups = []
+    for e in evs:
+        for g in groups:
+            o = g[0]
+            if iou(e['box'], o['box']) > 0.4 and difflib.SequenceMatcher(None, norm(e['text']), norm(o['text'])).ratio() > 0.5:
+                g.append(e); break
+        else:
+            groups.append([e])
+    keep_, scene = [], []
+    for g in groups:
+        (scene if len(g) >= 5 else keep_).extend(g)
+    return sorted(keep_, key=lambda e: e['t0']), scene
 
 
 # ---------- 3. 時刻を細かく測る ----------
@@ -187,6 +205,13 @@ def refine_overlay(ff, v, W, H, ev, fps=20):
     crop = (px, py, cw - cw % 2, ch - ch % 2)
     mid = (ev['t0'] + ev['t1']) / 2
     ref = edges(grab(ff, v, mid, w=None, crop=crop))
+    # 文字のない時のコマ（前後）にもある線（背景の模様）は除く
+    for tb in (ev['t0'] - 1.5, ev['t1'] + 1.5):
+        off = grab(ff, v, tb, w=None, crop=crop)
+        if off is not None and off.shape == grab(ff, v, mid, w=None, crop=crop).shape:
+            eo = edges(off)
+            if (eo & ref).sum() < 0.6 * ref.sum():  # そのコマに同じ文字がまだ出ていなければ
+                ref = ref & ~eo
     nref = ref.sum() or 1
 
     def present(a):
@@ -245,8 +270,21 @@ def text_color(ff, v, crop, t):
 
 def scan(v, d, ff, ocr, ocr_tsv=None):
     W, H, dur = probe(ff, v)
-    rows = read_ocr_tsv(ocr_tsv) if ocr_tsv else scan_ocr(ff, ocr, v)
+    raw = os.path.join(d, 'work', 'telop_ocr.tsv')
+    if not ocr_tsv and os.path.exists(raw):
+        ocr_tsv = raw  # 読み取りは済んでいる（まとめ方だけやり直す）
+    if ocr_tsv:
+        rows = read_ocr_tsv(ocr_tsv)
+    else:
+        rows = scan_ocr(ff, ocr, v)
+        os.makedirs(os.path.dirname(raw), exist_ok=True)
+        with open(raw, 'w', encoding='utf-8') as f:
+            for t, b, txt in rows:
+                f.write(f"{t}\t{' '.join(f'{z:.4f}' for z in b)}\t{txt}\n")
     evs = dedupe([e for e in track(rows) if keep(e, dur)])
+    evs, scene = drop_scene(evs)
+    if scene:
+        print('映り込み（部屋の張り紙など）として外したもの:', sorted({e['text'] for e in scene}))
     out = []
     for e in evs:
         mid = (e['t0'] + e['t1']) / 2

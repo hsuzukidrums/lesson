@@ -120,3 +120,21 @@ def start(d, telop=None, out=None, video=None):
     open(os.path.join(o, "app_pid.txt"), "w").write(str(p.pid))
     time.sleep(0.5)
     return status(d, o)
+
+
+def telop_scan(d, video=None):
+    """画面の文字の一覧だけを作り直す（読み取り済みなら、まとめ方だけ）。別に動かすのでアプリを閉じても止まらない"""
+    d = d.rstrip("/")
+    v = video or find_video(d)
+    if not v:
+        raise EditError("元動画（src/〜.mp4）が見つかりません")
+    py = os.path.expanduser("~/Library/Application Support/動画編集/venv/bin/python")
+    ff = os.path.join(DS, "bin", "ffmpeg")
+    if not os.path.exists(ff):
+        ff = os.path.join(HERE, "..", "..", "bin", "ffmpeg")
+    ocr = os.path.join(HERE, "..", "..", "bin", "ocr")
+    log = open(os.path.join(d, "telop.log"), "a")
+    p = subprocess.Popen(["/usr/bin/nohup", "/usr/bin/caffeinate", "-dimsu", py, os.path.join(SCRIPTS, "telop_auto.py"), "scan", v, d, ff, ocr],
+                         stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, cwd=d)
+    PROCS[d + "#telop"] = p
+    return {"started": True, "pid": p.pid}

@@ -88,6 +88,13 @@ else
 fi
 mv -f $O/_new.mp4 $O/cn_dub_sub.mp4
 
+# 表紙（簡体字の4段）。背景と言葉がそろっていれば作る
+ID=${D:t}; ID=${ID#*_}; TW=$DS/thumbwork
+if [ ! -f $D/cn_thumb.jpg ] && [ -f $TW/clean/$ID.png ] && [ -f $W/thumb_words.txt ]; then
+  step "表紙を作っています"
+  TPY=$TW/venv/bin/python; [ -x $TPY ] || TPY="$PYV"
+  $TPY $S/thumb_zh.py $TW $ID $W/thumb_words.txt $D/cn_thumb.jpg >> $O/thumb.log 2>&1 || step "表紙は作れませんでした（thumb.log）"
+fi
 step "仕上がりを確かめています"
 $PY $S/check.py "$D" "$V" "$O" "$FF" "$DS/telop/ocr" > $O/check.log 2>&1 || fail "確認で問題が見つかりました（check.log）"
 step "完成"

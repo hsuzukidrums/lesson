@@ -325,7 +325,7 @@ def scan(v, d, ff, ocr, ocr_tsv=None):
         for i, r in enumerate(out, 1):
             x, y, w, h = r['crop']
             style = 'Card' if r['kind'] == 'card' else ('Color' if r['colored'] else 'Label')
-            fs = int(round(h * 1.0))
+            fs = int(round(h * (0.85 if r['colored'] else 0.74)))  # 読み取りの枠の高さ→文字の大きさ
             f.write('\t'.join(str(z) for z in [i, r['start'], r['end'], r['kind'], style, x, y, w, h, fs, r['color'], r['group'], r['ja'], old.get(r['ja'], '')]) + '\n')
     print(f'{len(out)} 件 → {p}')
     return p
@@ -366,8 +366,11 @@ def build(v, d, ff):
         x, y, w, h, fs = (int(r[k]) for k in ('x', 'y', 'w', 'h', 'fs'))
         a, b = float(r['start']), float(r['end'])
         cx, cy = x + w // 2, y + h // 2
+        skip = r['cn'].strip() == '-'  # 誤認識など：消すだけで文字は置かない
         if r['kind'] == 'card':
             a, b = cards[r['group']]
+            if skip:
+                continue
             ev.append((a, b, 'Card', f"{{\\pos({cx},{cy})}}{r['cn']}"))
             continue
         if r['kind'] == 'en':
@@ -378,10 +381,12 @@ def build(v, d, ff):
         dx, dy = max(1, x - 4), max(1, y - 4)
         dw, dh = min(W - dx - 1, w + 8), min(H - dy - 1, h + 8)
         fc.append(f"delogo=x={dx}:y={dy}:w={dw}:h={dh}:enable='between(t,{a},{b})'")
-        if h > 70:
+        if h > 110:  # 大きい文字だけ周りもぼかす
             bx, by = max(0, x - 30), max(0, y - 20); bw, bh = min(W - bx, w + 60), min(H - by, h + 40)
             bw -= bw % 2; bh -= bh % 2
             fc.append(f"split=2[m{len(fc)}][p{len(fc)}];[p{len(fc)}]crop={bw}:{bh}:{bx}:{by},gblur=sigma=12[b{len(fc)}];[m{len(fc)}][b{len(fc)}]overlay={bx}:{by}:enable='between(t,{a},{b})'")
+        if skip:
+            continue
         left = x < W * 0.12
         tag = f"\\an4\\pos({x},{cy})" if left else f"\\an5\\pos({cx},{cy})"
         if r['style'] == 'Color':

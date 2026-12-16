@@ -89,14 +89,22 @@ def job_lesson_short(req, log, progress):
         except EditError as e:
             log(str(e) + "（字幕なしで続けます）")
         log("ジェットカットの位置を決めています")
+        jet_warn = []
+
+        def jlog(m):
+            log(m)
+            if "注意" in m:
+                jet_warn.append(m.strip())
         R = jetcut.plan_ranges(src, req["parts"], words, req.get("strength", "ふつう"), rules.FPS_SHORT,
-                               req.get("fillers", True), log=log)
+                               req.get("fillers", True), log=jlog)
         caps = captions.build(R, words)
     progress(0.1)
     S = {"vsrc": src, "voff": 0, "asrc": src, "ranges": R, "caps": [{"t": c["t"], "e": c["e"], "text": c["text"]} for c in caps],
          "title1": req.get("title1", ""), "title2": req.get("title2", ""), "promo": rules.PROMO_TEXT,
          "promo_tail": rules.PROMO_TAIL, "bgm": BGM_DEFAULT if req.get("bgm", True) and os.path.exists(BGM_DEFAULT) else None,
          "bgm_db": float(req.get("bgm_db", rules.BGM_DB)), "out": out}
+    if not req.get("ranges"):
+        S["jet_warn"] = jet_warn
     if req.get("src_gain_db") not in (None, ""):
         S["src_gain_db"] = float(req["src_gain_db"])
     rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=lambda p: progress(0.1 + p * 0.8))
@@ -299,6 +307,11 @@ def main():
         webbrowser.open(f"http://127.0.0.1:{PORT}/")
         return
     print(f"動画編集アプリ: http://127.0.0.1:{PORT}/")
+    try:  # 鈴木さんの好みの一覧を、アプリのフォルダに書き出しておく
+        from engine import prefs
+        prefs.write_md(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "鈴木さんの好み.md"))
+    except Exception as e:
+        print("好みの一覧を書き出せません", e)
     if os.environ.get("VE_NO_BROWSER") != "1":
         threading.Timer(0.8, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}/")).start()
     srv.serve_forever()

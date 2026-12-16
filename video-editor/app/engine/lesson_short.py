@@ -348,6 +348,10 @@ def render(S, log=print, progress=None):
     report = {"out": out, "duration": round(dur, 2), "pieces": len(S["_R"]), "captions": len(caps),
               "loudness_before": round(A["lufs"], 1), "gain_db": A["SG"], "bgm_db": S.get("bgm_db_used"),
               "audio_check": v, "safe_check": sc, "ok": bool(v["pass"] and sc["pass"])}
+    # 鈴木さんの好みを全部確かめる(一度出た直しを二度言わせない)
+    from . import prefs
+    report["prefs"] = prefs.summary(prefs.check_lesson(S, caps, tail, report))
+    report["ok"] = report["ok"] and report["prefs"]["all_ok"]
     json.dump(report, open(base + ".report.json", "w"), ensure_ascii=False, indent=1)
     spec_out = {k: v_ for k, v_ in S.items() if not k.startswith("_")}
     json.dump(spec_out, open(base + ".spec.json", "w"), ensure_ascii=False, indent=1)

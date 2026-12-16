@@ -87,6 +87,7 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
     frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
     枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。"""
     info = probe(src)
+    on = None
     if auto_head:
         on = first_sound(src, start)
         if on is None:
@@ -148,4 +149,8 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
     v = verify_same(out, src, start, dur, gain)
     rep = {"out": out, "start": round(start, 3), "duration": round(dur, 3), "layout": layout, "gain_db": gain,
            "loudness_before": round(lufs, 1), "audio_check": v, "ok": v["pass"]}
+    from . import prefs
+    rep["prefs"] = prefs.summary(prefs.check_live(rep, frame if frame and float(frame[2]) < 0.995 else None, layout,
+                                                  on if on is not None and abs(on - start - rules.LIVE_HEAD) < 0.05 else None))
+    rep["ok"] = rep["ok"] and rep["prefs"]["all_ok"]
     return rep

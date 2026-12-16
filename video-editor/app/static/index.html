@@ -282,6 +282,8 @@ function resultHTML(r){
   h+=`<p class="muted">音の照合: ${a.pass?'元と同じ':'違いあり'}${r.gain_db?`（全体を一律に ${r.gain_db>0?'+':''}${r.gain_db}dB）`:''}`;
   if(s)h+=` ／ 被りチェック: ${s.pass?'合格':'はみ出しあり '+s.bad.map(b=>b.t+'秒').join(',')}`;
   if(r.duration)h+=` ／ 長さ ${r.duration}秒`;
+  if(r.prefs){const P=r.prefs;h+=`</p><p>${P.all_ok?'<span class="ok">✓ 鈴木さんの好み：自動で確かめる所は全部合格</span>':'<span class="ng">✕ 鈴木さんの好みに合わない所：'+P.bad.map(c=>esc(c.id+' '+c.text+(c.note?'（'+c.note+'）':''))).join('／')+'</span>'}`;
+    if(P.eye.length)h+=`<br><span class="muted">目で見る所：${P.eye.map(c=>esc(c.id+' '+c.text)).join('／')}</span>`}
   h+=`</p><p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button> `;
   if(r.fcpxml)h+=`<button class="sub" onclick='reveal(${JSON.stringify(r.fcpxml)})'>Final Cut用のファイル</button>`;
   h+=`</p><div class="path">${esc(r.out)}</div>`;

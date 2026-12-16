@@ -54,7 +54,7 @@ def split_promo(text):
 
 def promo_rest_dy(L):
     """2行目からを、1行目の下に少し間をあけて置く。"""
-    return int(L["promo_head_size"] + 14)
+    return int(L["promo_head_size"] + 4)
 
 
 def promo_tail(S):
@@ -64,10 +64,11 @@ def promo_tail(S):
         return 0
     tail = float(S.get("promo_tail", rules.PROMO_TAIL))
     R, st, dur = S["_R"], S["_st"], S["_dur"]
-    i = len(R)
-    while i > 0 and R[i - 1][2] == "play":
-        i -= 1
-    if i < len(R) and S.get("promo_from_play", True):
+    plays = [k for k, r in enumerate(R) if r[2] == "play"]
+    if plays and S.get("promo_from_play", True):
+        i = plays[-1]                       # 最後の演奏(続けて並ぶ演奏はまとめて1つ)
+        while i > 0 and R[i - 1][2] == "play":
+            i -= 1
         tail = max(tail, dur - st[i])
     return min(tail, dur)
 
@@ -98,11 +99,14 @@ def caption_times(S):
         caps.append([t, e, c.get("text", "")])
         last_r, last_t = r, t
     caps.sort(key=lambda c: c[0])
+    from .captions import fix_text
+    for c in caps:
+        c[2] = fix_text(c[2])   # 表記の直し(「ボー」→「ボウ」など)
     tail = promo_tail(S)
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
-        c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur - tail)
-    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur - tail)
+        c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur)   # 生徒募集は字幕の下に出すので、字幕は隠さない(12/16)
+    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur)
     return caps, tail
 
 
@@ -237,7 +241,7 @@ def write_ass(path, S, caps, tail):
           f"Style: T1,Noto Sans JP Black,{L['t1_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_T1},&H00000000,0,0,0,0,100,100,0,0,1,8,0,8,60,60,{L['t1y']},1",
           f"Style: T2,Noto Sans JP Black,{L['t2_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_T2},&H00000000,0,0,0,0,100,100,0,0,1,8,0,8,60,60,{L['t2y']},1",
           f"Style: Cap,Noto Sans JP Black,{L['cap_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,9,0,8,55,185,{L['capy']},1",
-          f"Style: PromoHead,Noto Sans JP Black,{L['promo_head_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,9,0,8,55,185,{L['capy']},1",
+          f"Style: PromoHead,Noto Sans JP Black,{L['promo_head_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,9,0,8,55,185,{L['promo_y']},1",
           f"Style: Promo,Noto Sans JP Black,{L['promo_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,7,0,8,55,185,{L['capy']},1",
           "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     dur = S["_dur"]
@@ -251,7 +255,7 @@ def write_ass(path, S, caps, tail):
         head, rest = split_promo(promo)
         st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},PromoHead,,0,0,0,,{head}")
         if rest:
-            st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},Promo,,0,0,{L['capy'] + promo_rest_dy(L)},,{rest.replace(chr(10), nl)}")
+            st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},Promo,,0,0,{L['promo_y'] + promo_rest_dy(L)},,{rest.replace(chr(10), nl)}")
     for t, e, tx in caps:
         st.append(f"Dialogue: 0,{assts(t)},{assts(e)},Cap,,0,0,0,,{tx.replace(chr(10), nl)}")
     open(path, "w", encoding="utf-8").write("\n".join(st) + "\n")
@@ -274,9 +278,9 @@ def _overlay_pngs(td, S, caps, tail, L):
         pngs.append((p, t, e))
     if tail:
         head, rest = split_promo(S.get("promo", rules.PROMO_TEXT))
-        it = [dict(text=head, size_ass=L["promo_head_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["capy"], margin_l=55, margin_r=185)]
+        it = [dict(text=head, size_ass=L["promo_head_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["promo_y"], margin_l=55, margin_r=185)]
         if rest:
-            it.append(dict(text=rest, size_ass=L["promo_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=7, top=L["capy"] + promo_rest_dy(L), margin_l=55, margin_r=185))
+            it.append(dict(text=rest, size_ass=L["promo_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=7, top=L["promo_y"] + promo_rest_dy(L), margin_l=55, margin_r=185))
         p = make_png(os.path.join(td, "promo.png"), it)
         pngs.append((p, dur - tail, dur))
     return pngs

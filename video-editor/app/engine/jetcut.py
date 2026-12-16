@@ -116,7 +116,7 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
         e_ = min(b + 0.25, r1 + P["pad1"])
         s_ = round(s_ * fps) / fps
         e_ = round(e_ * fps) / fps
-        if out and s_ <= out[-1][1] + rules.JET_MIN_CUT:   # ほんの少しだけ切るのは無意味でつっかえて聞こえるのでつなぐ
+        if out and s_ <= out[-1][1] + max(rules.JET_MIN_CUT, rules.JET_KEEP_SIL - P["pad0"] - P["pad1"]):   # ほんの少しだけ切るのは無意味でつっかえて聞こえるのでつなぐ
             out[-1][1] = max(out[-1][1], e_)
         elif e_ > s_:
             out.append([s_, e_])
@@ -133,13 +133,13 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
     return out
 
 
-def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_fillers=True, log=None):
+def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_fillers=True, log=None, drop_tail_talk=False):
     """parts: [{"s":..,"e":..,"kind":"talk"|"play"}...] 出す順。
     返り値: 区間 [[s,e,kind],...]。演奏(play)はそのまま、話(talk)はジェットカット。"""
     res = []
-    # 最後は演奏で終える: 最後の演奏のあとの話は入れない(12/16 2番の直し)
+    # 最後の演奏のあとの話を入れない(drop_tail_talk=True のときだけ。12/16 2番の直し)
     kinds = [p.get("kind") for p in parts]
-    if "play" in kinds:
+    if "play" in kinds and drop_tail_talk:
         last = max(i for i, k in enumerate(kinds) if k == "play")
         if last < len(parts) - 1 and log:
             log(f"  最後の演奏のあとの話（{len(parts) - 1 - last}か所）は入れません。演奏で終えます")

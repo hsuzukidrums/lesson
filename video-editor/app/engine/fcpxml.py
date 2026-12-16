@@ -200,9 +200,9 @@ def export_short(S, caps, tail, path):
         t0 = seq_t(float(total) - tail)
         from .lesson_short import split_promo, promo_rest_dy
         head, rest = split_promo(S.get("promo", rules.PROMO_TEXT))
-        title(1, t0, total, head, L["promo_head_size"], rules.COLOR_CAP, 9, L["capy"], 55, 185, "生徒募集")
+        title(1, t0, total, head, L["promo_head_size"], rules.COLOR_CAP, 9, L["promo_y"], 55, 185, "生徒募集")
         if rest:
-            title(4, t0, total, rest, L["promo_size"], rules.COLOR_CAP, 7, L["capy"] + promo_rest_dy(L), 55, 185, "生徒募集2")
+            title(4, t0, total, rest, L["promo_size"], rules.COLOR_CAP, 7, L["promo_y"] + promo_rest_dy(L), 55, 185, "生徒募集2")
 
     sp = ""
     for (o, s, d, kind), ch in zip(clips, children):

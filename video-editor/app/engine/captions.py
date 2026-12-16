@@ -3,11 +3,20 @@
 - 区切りは文節(BudouX)の切れ目だけ。言葉の途中では切らない。
 - 1枚は 1行10文字前後・2行まで。話の間(0.35秒以上)では必ず次の字幕にする。
 - 1枚は最短0.7秒。切り替わりが速すぎないようにする。"""
+import re
+
+from . import rules
 from .jetcut import is_filler
+
+
+def fix_text(t):
+    for a, b in rules.CAP_FIX:
+        t = re.sub(a, b, t)
+    return t
 
 LINE = 10
 MAX_LINES = 2
-MIN_DUR = 0.7
+MIN_DUR = rules.CAP_MIN_SHOW
 PAUSE = 0.35
 
 try:

@@ -16,16 +16,17 @@ PREFS = [
     ("A2", "音", "音量が標準より小さいときだけ、全体を一律に上げる(割れない範囲)", "11/28", "auto"),
     ("A3", "音", "書き出し後、元の音と比べて音量以外に違いがないか確かめる", "11/28", "auto"),
     # ---- レッスン切り抜きショート
-    ("L1", "レッスン", "生徒募集の文は最後の演奏の頭から終わりまで(短いときは最後の5秒以上)。映像は止めない。その間は字幕を消す", "11/26・12/16", "auto"),
+    ("L1", "レッスン", "生徒募集の文は最後の演奏の頭から終わりまで(短いときは最後の5秒以上)。映像は止めない。字幕の下に出し、字幕は隠さない", "11/26・12/16", "auto"),
     ("L2", "レッスン", "生徒募集の文は「レッスン生徒募集中」を大きく、下に「詳細はプロフィールから」「↓本編はこちら」", "12/16", "auto"),
     ("L3", "レッスン", "字幕は話したとおり。抜け・聞き間違いなし。色は青", "11/26", "eye"),
-    ("L4", "レッスン", "一瞬だけ映る字幕は出さない(0.8秒以上)", "12/16", "auto"),
+    ("L4", "レッスン", "一瞬だけ映る字幕は出さない(1.2秒以上)", "12/16", "auto"),
+    ("L13", "レッスン", "「ボー」ではなく「ボウ」", "12/16", "auto"),
     ("L5", "レッスン", "ドラムの演奏中はBGMを消す(カウントから)", "11/26", "auto"),
     ("L6", "レッスン", "足元を切らない", "11/26", "eye"),
     ("L7", "レッスン", "冒頭の「ね」などの余分な言葉は切る", "11/26", "auto"),
     ("L8", "レッスン", "話の内容と合わない所は切り、いちばん大事な演奏は残す", "11/26", "eye"),
-    ("L9", "レッスン", "ジェットカットを丁寧に。小さい「っ」の間・言葉の頭とおしりは詰めない", "12/15・12/16", "auto"),
-    ("L10", "レッスン", "最後の演奏は長くしすぎない。悪い例で終わらせず、良い例で終える。演奏のあとに話を続けない", "12/15・12/16", "auto"),
+    ("L9", "レッスン", "ジェットカットを丁寧に。小さい「っ」の間・言葉の頭とおしりは詰めない。文の中の0.3秒未満の無音は切らず、切る所は0.2秒残す", "12/15・12/16", "auto"),
+    ("L10", "レッスン", "最後の演奏は長くしすぎない。悪い例で終わらせず、良い例で終える", "12/15", "eye"),
     ("L11", "レッスン", "60秒以内", "11/26", "auto"),
     ("L12", "レッスン", "被りチェック: 題名・字幕・大事な画が型の黒い範囲に収まる", "12/11", "auto"),
     ("T1", "トーク", "最初の3秒に、本編で言っているキラーワードを先に出す(本編でも残す)", "11/27", "eye"),
@@ -65,18 +66,22 @@ def check_lesson(S, caps, tail, report):
     out.append(_r("A2", (report.get("gain_db") or 0) >= 0, f"全体 {report.get('gain_db') or 0:+.1f}dB"))
     out.append(_r("A3", bool(a.get("pass"))))
     # L1 生徒募集
-    i = len(R)
-    while i > 0 and R[i - 1][2] == "play":
-        i -= 1
-    want = dur - st[i] if i < len(R) else 0
+    plays = [k for k, r in enumerate(R) if r[2] == "play"]
+    want = 0
+    if plays:
+        i = plays[-1]
+        while i > 0 and R[i - 1][2] == "play":
+            i -= 1
+        want = dur - st[i]
     okp = tail >= min(dur, rules.PROMO_TAIL) - 0.01 and tail >= want - 0.05
-    capin = [c for c in caps if c[1] > dur - tail + 0.01]
-    out.append(_r("L1", okp and not capin, f"{dur - tail:.1f}秒から終わりまで" + (f"／募集中に字幕 {len(capin)}枚" if capin else "")))
+    out.append(_r("L1", okp, f"{dur - tail:.1f}秒から終わりまで"))
     promo = S.get("promo", rules.PROMO_TEXT)
     out.append(_r("L2", promo.split("\n")[0] == "レッスン生徒募集中" and len(promo.split("\n")) <= 3))
     out.append(_r("L3", True, "目で見る"))
     short = [c for c in caps if c[1] - c[0] < rules.CAP_MIN_SHOW - 0.01]
     out.append(_r("L4", not short, f"短い字幕 {len(short)}枚" if short else ""))
+    bow = [c[2] for c in caps if re.search(rules.CAP_FIX[0][0], c[2])]
+    out.append(_r("L13", not bow, "／".join(bow[:2])))
     # L5 BGM: 演奏中に鳴っていないか
     spans = S.get("_bgm_spans") or []
     bad = 0
@@ -92,7 +97,7 @@ def check_lesson(S, caps, tail, report):
     out.append(_r("L8", True, "目で見る"))
     warn = S.get("jet_warn", [])
     out.append(_r("L9", not warn, "；".join(warn[:3])))
-    out.append(_r("L10", bool(R) and R[-1][2] == "play", "最後は演奏" if R and R[-1][2] == "play" else "最後が話です"))
+    out.append(_r("L10", True, "最後は演奏" if R and R[-1][2] == "play" else "最後が話です。良い例の演奏で終わっているか目で見る"))
     out.append(_r("L11", dur <= rules.MAX_SHORT, f"{dur:.1f}秒"))
     sc = report.get("safe_check") or {}
     out.append(_r("L12", bool(sc.get("pass"))))

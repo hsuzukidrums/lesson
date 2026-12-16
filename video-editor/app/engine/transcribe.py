@@ -44,16 +44,22 @@ def transcribe(path, start=None, end=None, model_name=None, log=print, progress=
     log("聞き取りの順番を待っています（重い作業は1つずつ）")
     p = subprocess.Popen(cmd, cwd=app, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     _c.RUNNING["proc"] = p
-    t_end = time.time() + 6 * 3600
+    import threading
+    timed_out = []
+
+    def _tmo():   # 黙ったまま固まっても切れるよう、別のタイマーで止める(点検係 12/16)
+        if p.poll() is None:
+            timed_out.append(1)
+            p.terminate()
+    timer = threading.Timer(6 * 3600, _tmo)
+    timer.daemon = True
+    timer.start()
     try:
         for line in p.stdout:
             line = line.rstrip("\n")
             if _c.RUNNING["cancel"]:
                 p.terminate()
                 break
-            if time.time() > t_end:
-                p.terminate()
-                raise EditError("聞き取りが6時間たっても終わらないので止めました")
             if line.startswith("P "):
                 if progress:
                     progress(float(line[2:]))
@@ -66,7 +72,10 @@ def transcribe(path, start=None, end=None, model_name=None, log=print, progress=
                 log(line[2:])
         p.wait()
     finally:
+        timer.cancel()
         _c.RUNNING["proc"] = None
+    if timed_out:
+        raise EditError("聞き取りが6時間たっても終わらないので止めました")
     if _c.RUNNING["cancel"]:
         raise _c.Cancelled("止めました")
     if p.returncode != 0 or not os.path.exists(ck):

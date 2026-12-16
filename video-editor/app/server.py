@@ -157,7 +157,9 @@ def note_out(out):
                 Q = {}
             if jid in Q:
                 Q[jid]["out"] = out
-                json.dump(Q, open(QFILE, "w"), ensure_ascii=False)
+                tmp = QFILE + ".tmp"
+                json.dump(Q, open(tmp, "w"), ensure_ascii=False)
+                os.replace(tmp, QFILE)
 
 
 def remove_partial_of(out):

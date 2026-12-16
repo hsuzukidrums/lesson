@@ -7,6 +7,8 @@ t0=time.time(); m=ChatterboxMultilingualTTS.from_pretrained(device=dev); print('
 rows=[l.rstrip('\n').split('\t') for l in open(D+'script.tsv',encoding='utf-8') if l.strip()]
 os.makedirs(D+'gen',exist_ok=True)
 m.prepare_conditionals(D+'ref_voice.wav', exaggeration=0.5)
+CHUNK=int(os.environ.get('DUB_CHUNK','0') or 0)  # この行数だけ作ったら一度終わる(重い作業の順番待ちでほかの作業に順番を回すため)
+made=0
 def nchar(s): return sum(1 for c in s if '一'<=c<='鿿') + sum(1 for w in s.split() if w.isascii())*1.5
 for r in rows:
     k=int(r[0]); p=D+f'gen/l{k:03d}.wav'
@@ -19,4 +21,6 @@ for r in rows:
         if best is None or abs(cps-4.5)<abs(best[1]-4.5): best=(w,cps)
         if 3.2<=cps<=6.5: break
     ta.save(p, best[0].cpu(), m.sr)
+    made+=1
+    if CHUNK and made>=CHUNK: print('chunk done',made,flush=True); break
 print('total',round(time.time()-t0),flush=True)

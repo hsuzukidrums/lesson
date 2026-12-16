@@ -40,7 +40,13 @@ class EditError(Exception):
 def run(cmd, log=None, check=True):
     if log:
         log("  $ " + " ".join(str(c) for c in cmd[:12]) + (" …" if len(cmd) > 12 else ""))
-    r = subprocess.run([str(c) for c in cmd], capture_output=True)
+    cmd = [str(c) for c in cmd]
+    # 書き出し(映像の作り直し)は Mac の順番待ちを通して1つずつ動かす(12/16 フリーズ対策、鈴木さんOK)
+    hv = os.path.expanduser("~/.claude-tools/heavy")
+    if os.path.basename(cmd[0]).startswith("ffmpeg") and any(x in cmd for x in ("libx264", "prores_ks", "hevc_videotoolbox", "h264_videotoolbox")) \
+            and os.access(hv, os.X_OK):
+        cmd = [hv, "動画編集_書き出し"] + cmd
+    r = subprocess.run(cmd, capture_output=True)
     if check and r.returncode != 0:
         raise EditError("ffmpeg が失敗しました:\n" + r.stderr.decode("utf-8", "replace")[-1500:])
     return r

@@ -10,6 +10,9 @@ CB=$DS/chatterbox
 FF=${DUB_FF:-$DS/bin/ffmpeg}; [ -x "$FF" ] || FF=${0:A:h}/../../../bin/ffmpeg
 export DUB_FF=$FF DUB_OUT=$O
 PY=/usr/bin/python3
+# 重い作業は Mac の順番待ち（~/.claude-tools/heavy）を通して1つずつ動かす（12/16 フリーズ対策、鈴木さんOK）
+HV=$HOME/.claude-tools/heavy
+hv(){ local n=$1; shift; if [ -x "$HV" ]; then "$HV" "$n" "$@"; else "$@"; fi }
 PYV="$HOME/Library/Application Support/動画編集/venv/bin/python"; [ -x "$PYV" ] || PYV=$PY  # 画像を扱う所はアプリの Python
 W=$D/work; ST=$O/app_status.txt
 mkdir -p $O
@@ -37,7 +40,7 @@ if [ ! -f $W/sep/no_vocals.npy ]; then
   step "声と声以外を分けています（10〜20分）"
   mkdir -p $W/sep
   $FF -loglevel error -y -i "$V" -vn -ac 2 -ar 44100 -c:a pcm_s16le $W/orig.wav || fail "音声を取り出せません"
-  $PY $S/sep.py $W/orig.wav $W/sep || fail "声の分離に失敗しました"
+  hv 吹き替え_声の分離 $PY $S/sep.py $W/orig.wav $W/sep || fail "声の分離に失敗しました"
 fi
 if [ ! -f $W/script.tsv ]; then
   step "声を置く位置を決めています"
@@ -47,18 +50,19 @@ $PY $S/cn_check.py $D > $W/cn_check.log 2>&1 && step "訳の見直し: $(tail -1
 N=$(grep -c . $W/script.tsv); mkdir -p $W/gen
 # Mac 1台で声づくりは同時に1本だけ（ほかの声づくりが終わるまで待つ）
 if pgrep -f "03_gen.py" >/dev/null; then step "ほかの動画の声づくりが終わるのを待っています"; while pgrep -f "03_gen.py" >/dev/null; do sleep 60; done; fi
-for i in {1..30}; do
+for i in {1..300}; do
   G=$(ls $W/gen | grep -c '^l.*\.wav$')
   [ $G -ge $N ] && break
   step "声を作っています $G/$N 行"
-  (cd $CB && HF_HOME=$CB/hf PYTORCH_ENABLE_MPS_FALLBACK=1 venv/bin/python $S/03_gen.py $D) >> $W/run.log 2>&1
+  # 15行ずつ順番待ちを通す（ほかの書き出しを何時間も待たせない）
+  (cd $CB && hv 吹き替え_声づくり env HF_HOME=$CB/hf PYTORCH_ENABLE_MPS_FALLBACK=1 DUB_CHUNK=15 venv/bin/python $S/03_gen.py $D) >> $W/run.log 2>&1
   sleep 5
 done
 G=$(ls $W/gen | grep -c '^l.*\.wav$'); [ $G -ge $N ] || fail "声が $G/$N 行で止まりました"
 step "声を作り終えました $N/$N 行"
 
 step "声以外の音と新しい声を重ねています"
-$PY $S/04_mix.py $D "$V" > $O/mix.log 2>&1 || fail "合成に失敗しました"
+hv 吹き替え_合成 $PY $S/04_mix.py $D "$V" > $O/mix.log 2>&1 || fail "合成に失敗しました"
 
 if [ -n "$AUTO_TL" ]; then
   "$PYV" $S/telop_auto.py build "$V" $D $FF >> $O/telop.log 2>&1 || fail "$(tail -1 $O/telop.log)"
@@ -72,10 +76,10 @@ if [ -n "$TL" ] && [ "$TL" != "-" ]; then
   cp $O/cn_wrapped.srt $TL/_app_wrapped.srt
   B="drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill"
   FC=$(sed "s/\${B}/$B/g" $FCF | tr -d '\n'); FC=${FC%\[v\]}
-  (cd $TL && $FF -loglevel error -y -i $O/cn_dub.mp4 -filter_complex "${FC},subtitles=_app_wrapped.srt:force_style='${STY}'[v]" -map '[v]' -map 0:a -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart $O/_new.mp4) || fail "焼き込みに失敗しました"
+  (cd $TL && hv 吹き替え_焼き込み $FF -loglevel error -y -i $O/cn_dub.mp4 -filter_complex "${FC},subtitles=_app_wrapped.srt:force_style='${STY}'[v]" -map '[v]' -map 0:a -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart $O/_new.mp4) || fail "焼き込みに失敗しました"
   rm -f $TL/_app_wrapped.srt
 else
-  (cd $O && $FF -loglevel error -y -i cn_dub.mp4 -vf "subtitles=cn_wrapped.srt:force_style='${STY}'" -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart _new.mp4) || fail "焼き込みに失敗しました"
+  (cd $O && hv 吹き替え_焼き込み $FF -loglevel error -y -i cn_dub.mp4 -vf "subtitles=cn_wrapped.srt:force_style='${STY}'" -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart _new.mp4) || fail "焼き込みに失敗しました"
 fi
 mv -f $O/_new.mp4 $O/cn_dub_sub.mp4
 

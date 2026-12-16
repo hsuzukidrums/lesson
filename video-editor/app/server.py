@@ -98,7 +98,8 @@ def job_lesson_short(req, log, progress):
         R = jetcut.plan_ranges(src, req["parts"], words, req.get("strength", "ふつう"), rules.FPS_SHORT,
                                req.get("fillers", True), log=jlog)
         if req.get("caps_src"):   # 人が直した字幕(元動画の秒)をそのまま使う。聞き取りからは作らない
-            caps = captions.from_source(R, req["caps_src"])
+            # 字幕の出る時刻は、実際に声が出た時刻に合わせてから移す(12/16 位置が合っていなかった)
+            caps = captions.from_source(R, captions.snap_starts(req["caps_src"], words))
         else:
             caps = captions.build(R, words)
     progress(0.1)
@@ -116,6 +117,18 @@ def job_lesson_short(req, log, progress):
     rep["fcpxml"] = fp
     rep["ranges"] = R
     rep["caps"] = [{"t": t, "e": e, "text": x} for t, e, x in caps2]
+    # 書き出したあと、仕上がりの音を聞き取って字幕の時刻が声と0.3秒以内か確かめる(12/16)
+    try:
+        log("仕上がりの音を聞き取って、字幕と声の時刻を照らしています")
+        ow = tr.transcribe(rep.get("out") or out, log=log)["words"]
+        rep["cap_sync"] = captions.sync_check(caps2, ow)
+        if rep["cap_sync"]:
+            rep["ok"] = False
+            log(f"  ✕ 声とずれている字幕 {len(rep['cap_sync'])}枚: " + "／".join(f"{b['text']}({b['at']}→{b['voice']})" for b in rep["cap_sync"][:4]))
+        else:
+            log("  ✓ 字幕の時刻は全部、声と0.3秒以内です")
+    except Exception as e:
+        rep["cap_sync_error"] = str(e)
     rep["src_info"] = {"w": info["width"], "h": info["height"]}
     return rep
 

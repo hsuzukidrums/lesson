@@ -151,3 +151,61 @@ def from_source(ranges, caps_src):
         if txt.strip() and e - t > 0.05:
             out.append({"t": round(t, 3), "e": round(e, 3), "text": txt, "src": c["s"]})
     return out
+
+
+def _kana(t):
+    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in t)
+
+
+def _nz(t):
+    t = (t or "").replace("\\N", "").replace("\n", "")
+    return _kana(re.sub(r"[\s、。，,.？?！!「」『』（）()…・ー〜~]", "", t))
+
+
+def _best_start(text, words, around, lo=1.5, hi=4.0):
+    """字幕の文の頭が、聞き取った言葉のどこから始まるか(いちばん似ている所)を探す。見つからなければ None"""
+    import difflib
+    head = _nz(text)[:5]
+    if len(head) < 2:
+        return None
+    best = None
+    for i, w in enumerate(words):
+        if not (around - lo <= w[0] <= around + hi):
+            continue
+        cat = ""
+        for w2 in words[i:i + 6]:
+            cat += _nz(w2[2])
+            if len(cat) >= len(head) + 2:
+                break
+        r = difflib.SequenceMatcher(None, head, cat[:len(head) + 1]).ratio()
+        score = r - 0.03 * abs(w[0] - around)
+        if r >= 0.55 and (best is None or score > best[0]):
+            best = (score, w[0])
+    return best[1] if best else None
+
+
+def snap_starts(caps_src, words):
+    """人が直した字幕(元の秒)の出る時刻を、実際に声が出た時刻に合わせる(12/16 鈴木さん「位置が合ってない」)。
+    文は変えない。見つからない字幕は元の秒のまま。"""
+    out = []
+    for c in caps_src:
+        s = c["s"]
+        if (c.get("text") or "").strip() and words:
+            t = _best_start(c["text"], words, s)
+            if t is not None:
+                s = round(t, 3)
+        out.append(dict(c, s=s))
+    return out
+
+
+def sync_check(caps, words, tol=0.3):
+    """書き出した動画の音を聞き取り、各字幕の出る時刻が声と tol 秒以内に合っているか。
+    caps: [[t,e,text],...](仕上がりの秒)。返り値: 合っていない字幕の一覧"""
+    bad = []
+    for t, e, x in caps:
+        v = _best_start(x, words, t, lo=3.0, hi=3.0)
+        if v is None:
+            bad.append({"text": x.replace("\n", "／"), "at": round(t, 2), "voice": None})
+        elif abs(v - t) > tol:
+            bad.append({"text": x.replace("\n", "／"), "at": round(t, 2), "voice": round(v, 2)})
+    return bad

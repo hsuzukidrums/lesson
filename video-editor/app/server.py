@@ -143,7 +143,7 @@ def job_live(req, log, progress):
     out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
     layout = "horizontal" if long_ else req.get("layout", "crop")
     return live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
-                            auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"))
+                            auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"))
 
 
 def job_check_safe(req, log, progress):

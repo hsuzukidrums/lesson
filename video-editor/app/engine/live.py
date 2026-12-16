@@ -82,10 +82,12 @@ def _gain_for(src, start, dur, info):
     return rules.uniform_gain_db(lufs, tp), lufs, tp
 
 
-def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None, frame=None):
+def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None, frame=None,
+                src_crop=None):
     """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)
     frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
-    枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。"""
+    枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。
+    src_crop: [x,y,w,h](ピクセル)。元の映像の一部だけを使う(例: 縦の書き出しの中央に置いた横の映像だけを取り出す)。"""
     info = probe(src)
     on = None
     if auto_head:
@@ -107,12 +109,16 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
             progress(0.15)
         w, h = info["width"], info["height"]
         pre = ""
+        if src_crop:
+            cx0, cy0, cw0, ch0 = [int(v) for v in src_crop]
+            pre = f"crop={cw0 // 2 * 2}:{ch0 // 2 * 2}:{cx0}:{cy0},"
+            w, h = cw0 // 2 * 2, ch0 // 2 * 2
         if frame and float(frame[2]) < 0.995:
             fx, fy, fw = float(frame[0]), float(frame[1]), float(frame[2])
             fw = max(fw, rules.LIVE_FRAME_MIN)
             cw_, ch2 = int(w * fw) // 2 * 2, int(h * fw) // 2 * 2
             x_, y_ = int(min(max(0, fx * w), w - cw_)), int(min(max(0, fy * h), h - ch2))
-            pre = f"crop={cw_}:{ch2}:{x_}:{y_},scale={w}:{h}:flags=lanczos,"
+            pre += f"crop={cw_}:{ch2}:{x_}:{y_},scale={w}:{h}:flags=lanczos,"
             log(f"  引きの画を寄せます（元の{fw * 100:.0f}%の範囲）")
         if layout == "horizontal":
             vf = "null"

@@ -30,13 +30,14 @@ CAP_MIN_SHOW = 0.8          # 字幕はこれより短く出さない(一瞬だ�
 CAP_LINE = 10               # 字幕1行の文字数の目安
 CAP_MAX_CHARS = 22          # 字幕1枚の文字数の上限(2行)
 PROMO_TAIL = 5.0            # 生徒募集の文を出す秒数
-PROMO_TEXT = "レッスン生徒募集中\n詳細はプロフィール\nページのリンクから\n↓動画本編はこちら"
+PROMO_TEXT = "レッスン生徒募集中\n詳細はプロフィールから\n↓本編はこちら"   # 12/16 短く読みやすく
 BGM_DB = -20.0              # BGM の音量(足すだけ。最近の標準)
 BGM_MIN_GAP = 1.5           # これより短い BGM の合間はつながない(切ったまま)
 
 # 置き方(12/12 確定。被りチェック合格の型)
 LAYOUT = dict(vx=120, vy=434, vw=840, t1y=205, t2y=318, capy=933,
-              t1_size=100, t2_size=100, cap_size=98, promo_size=66)
+              t1_size=100, t2_size=100, cap_size=98, promo_size=84, promo_head_size=116)
+# 生徒募集の文の1行目(「レッスン生徒募集中」)は大きく見やすく(12/16)。2行目からは promo_size。
 # 色(ASS の &HBBGGRR)。題名1行目=緑フチ、2行目=赤フチ、字幕と募集=青フチ。文字は白。
 COLOR_T1 = "&H0028AA00"
 COLOR_T2 = "&H001E14DC"

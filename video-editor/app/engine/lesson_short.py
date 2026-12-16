@@ -46,6 +46,17 @@ def normalize(S):
     return S
 
 
+def split_promo(text):
+    """生徒募集の文を、大きく出す1行目と残りに分ける。"""
+    lines = text.replace("\\N", "\n").split("\n")
+    return lines[0], "\n".join(lines[1:])
+
+
+def promo_rest_dy(L):
+    """2行目からを、1行目の下に少し間をあけて置く。"""
+    return int(L["promo_head_size"] + 14)
+
+
 def promo_tail(S):
     """生徒募集の文を出す秒数。最後が演奏なら、その演奏の頭から終わりまで(12/16 2番の直し)。
     演奏が短いときや最後が話のときは、これまでどおり最後の5秒以上。"""
@@ -226,6 +237,7 @@ def write_ass(path, S, caps, tail):
           f"Style: T1,Noto Sans JP Black,{L['t1_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_T1},&H00000000,0,0,0,0,100,100,0,0,1,8,0,8,60,60,{L['t1y']},1",
           f"Style: T2,Noto Sans JP Black,{L['t2_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_T2},&H00000000,0,0,0,0,100,100,0,0,1,8,0,8,60,60,{L['t2y']},1",
           f"Style: Cap,Noto Sans JP Black,{L['cap_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,9,0,8,55,185,{L['capy']},1",
+          f"Style: PromoHead,Noto Sans JP Black,{L['promo_head_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,9,0,8,55,185,{L['capy']},1",
           f"Style: Promo,Noto Sans JP Black,{L['promo_size']},&H00FFFFFF,&H00FFFFFF,{rules.COLOR_CAP},&H00000000,0,0,0,0,100,100,0,0,1,7,0,8,55,185,{L['capy']},1",
           "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     dur = S["_dur"]
@@ -236,7 +248,10 @@ def write_ass(path, S, caps, tail):
         st.append(f"Dialogue: 1,{assts(0)},{assts(dur)},T2,,0,0,0,,{S['title2']}")
     promo = S.get("promo", rules.PROMO_TEXT)
     if tail:
-        st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},Promo,,0,0,0,,{promo.replace(chr(10), nl)}")
+        head, rest = split_promo(promo)
+        st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},PromoHead,,0,0,0,,{head}")
+        if rest:
+            st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},Promo,,0,0,{L['capy'] + promo_rest_dy(L)},,{rest.replace(chr(10), nl)}")
     for t, e, tx in caps:
         st.append(f"Dialogue: 0,{assts(t)},{assts(e)},Cap,,0,0,0,,{tx.replace(chr(10), nl)}")
     open(path, "w", encoding="utf-8").write("\n".join(st) + "\n")
@@ -258,7 +273,11 @@ def _overlay_pngs(td, S, caps, tail, L):
         p = make_png(os.path.join(td, f"c{i:03d}.png"), [dict(text=tx, size_ass=L["cap_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["capy"], margin_l=55, margin_r=185)])
         pngs.append((p, t, e))
     if tail:
-        p = make_png(os.path.join(td, "promo.png"), [dict(text=S.get("promo", rules.PROMO_TEXT), size_ass=L["promo_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=7, top=L["capy"], margin_l=55, margin_r=185)])
+        head, rest = split_promo(S.get("promo", rules.PROMO_TEXT))
+        it = [dict(text=head, size_ass=L["promo_head_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["capy"], margin_l=55, margin_r=185)]
+        if rest:
+            it.append(dict(text=rest, size_ass=L["promo_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=7, top=L["capy"] + promo_rest_dy(L), margin_l=55, margin_r=185))
+        p = make_png(os.path.join(td, "promo.png"), it)
         pngs.append((p, dur - tail, dur))
     return pngs
 

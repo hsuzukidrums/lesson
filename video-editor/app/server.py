@@ -78,6 +78,8 @@ def resume_queue():
     again = []
     for old_id, e in sorted(Q.items(), key=lambda kv: kv[1].get("t", 0)):
         _qsave(old_id, None)
+        if e.get("out"):   # 入れ直しで途中になった1本の作りかけを消してから並べ直す
+            remove_partial_of(e["out"])
         fn = RESUMABLE.get(e.get("fn"))
         if fn:
             again.append(new_job(fn, *e.get("a", []), _resumed=old_id))
@@ -111,6 +113,8 @@ def new_job(fn, *a, _resumed=None, **k):
                 _qsave(jid, None)
                 return
             _c.RUNNING["cancel"] = False
+            _c.RUNNING["out"] = None
+            _c.RUNNING["jid"] = jid
             J["state"] = "作業中"
             J["started"] = time.time()
             try:
@@ -123,7 +127,7 @@ def new_job(fn, *a, _resumed=None, **k):
                 J["progress"] = 1.0
             except _c.Cancelled:
                 J["state"] = "止めた"
-                n = _remove_partial(J["started"])
+                n = remove_partial_of(_c.RUNNING.get("out"))
                 log(f"止めるボタンで止めました（作りかけ {n}個を消しました）")
             except EditError as e:
                 J["error"] = str(e)
@@ -140,21 +144,38 @@ def new_job(fn, *a, _resumed=None, **k):
     return jid
 
 
-def _remove_partial(since):
-    """止めた1本の作りかけを消す。書き出しは1本ずつなので、始めた時刻より後にアプリの書き出し先にできたファイルがその1本の物。"""
-    n = 0
-    for sub in ("レッスンショート", "ライブ切り抜き", "ライブ_1曲", "レッスンロング", "確認", "指示書から"):
-        d = os.path.join(out_dir(), sub)
-        if not os.path.isdir(d):
-            continue
-        for name in os.listdir(d):
-            f = os.path.join(d, name)
+def note_out(out):
+    """いま書き出している1本の名前を覚える(止めたとき・入れ直したときに、その1本の作りかけだけを消すため)。"""
+    from engine import common as _c
+    _c.RUNNING["out"] = out
+    jid = _c.RUNNING.get("jid")
+    if jid:
+        with QLOCK:
             try:
-                if os.path.isfile(f) and os.path.getmtime(f) >= since - 1:
-                    os.remove(f)
+                Q = json.load(open(QFILE))
+            except (OSError, ValueError):
+                Q = {}
+            if jid in Q:
+                Q[jid]["out"] = out
+                json.dump(Q, open(QFILE, "w"), ensure_ascii=False)
+
+
+def remove_partial_of(out):
+    """その1本の作りかけ(同じ名前で始まるファイル)だけを消す。"""
+    if not out:
+        return 0
+    n = 0
+    d, stem = os.path.dirname(out), os.path.splitext(os.path.basename(out))[0]
+    for dd in (d, os.path.join(d, "確認")):
+        if not os.path.isdir(dd):
+            continue
+        for name in os.listdir(dd):
+            if name.startswith(stem):
+                try:
+                    os.remove(os.path.join(dd, name))
                     n += 1
-            except OSError:
-                pass
+                except OSError:
+                    pass
     return n
 
 
@@ -194,6 +215,7 @@ def job_lesson_short(req, log, progress):
     title = (req.get("title1", "") + "_" + req.get("title2", "")).strip("_")
     od = os.path.join(out_dir(), "レッスンショート")
     out = os.path.join(od, f"{_stamp()}_{safe_name(title or os.path.basename(src))}.mov")
+    note_out(out)
     if req.get("ranges"):   # 字幕を直して作り直すとき: 区間はそのまま
         R = req["ranges"]
         caps = req["caps"]
@@ -335,6 +357,7 @@ def job_live(req, log, progress):
         name = "_".join(x for x in [req.get("date", ""), rules.band_name(req["band"]), req.get("venue", "")] if x)
     base = safe_name(name)
     out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
+    note_out(out)
     layout = "horizontal" if long_ else req.get("layout", "crop")
     rep = live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
                            auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"), rotate=req.get("rotate", 0))
@@ -390,7 +413,23 @@ class H(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def _foreign(self, post=False):
+        """ほかのサイトから送られた命令を断る(点検係 12/16)。Host は自分だけ、POST は Origin も自分だけ。"""
+        okh = (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+        if self.headers.get("Host") not in okh:
+            return True
+        o = self.headers.get("Origin")
+        if post and o and o not in tuple("http://" + h for h in okh):
+            return True
+        if post and not o:
+            ref = self.headers.get("Referer") or ""
+            if ref and not ref.startswith(tuple("http://" + h + "/" for h in okh)):
+                return True
+        return False
+
     def do_GET(self):
+        if self._foreign():
+            return self.send_error(403)
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path in ("/", "/index.html"):
@@ -405,28 +444,19 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/jobs":   # 作業の一覧(新しい順)
             L = sorted(JOBS.values(), key=lambda J: -J["t0"])[:30]
             return self._json({"jobs": [{"id": J["id"], "state": J["state"], "progress": J["progress"], "last": (J["log"] or [""])[-1][:120]} for J in L]})
-        if u.path == "/api/cancel":   # ?id= で1本、なしで全部止める
-            return self._json({"stopped": cancel((q.get("id") or [None])[0])})
         if u.path == "/api/dub/list":
             return self._json({"folders": dub.folders()})
-        if u.path == "/api/heavy":   # 重い作業の順番待ちを見る。?clean=1 で止まった札を片付ける
+        if u.path == "/api/heavy":   # 重い作業の順番待ちを見る(heavy-status)
             from engine import common as _c
-            q = parse_qs(u.query)
-            gone = _c.heavy_clean() if q.get("clean") else []
-            for pid in q.get("drop", []):   # 再起動前のアプリの書き出し待ち(取り残し)だけを止める
-                if any(n.split("_", 2)[1:2] == [pid] and n.endswith("動画編集_書き出し") for n in _c.heavy_status()["queue"]):
-                    try:
-                        os.kill(int(pid), 15)
-                        gone.append(pid)
-                    except OSError:
-                        pass
-            return self._json({"cleaned": gone, **_c.heavy_status()})
+            return self._json(_c.heavy_status())
         if u.path == "/api/env":
             return self._json({"whisper": tr.available(), "libass": has_libass(), "out": out_dir(), "bgm": os.path.exists(BGM_DEFAULT),
                                "rules": {"promo": rules.PROMO_TEXT, "bgm_db": rules.BGM_DB, "live_len": rules.LIVE_SHORT_LEN}})
         self.send_error(404)
 
     def do_POST(self):
+        if self._foreign(post=True):
+            return self.send_error(403)
         u = urlparse(self.path)
         try:
             b = self._body()
@@ -483,7 +513,13 @@ class H(BaseHTTPRequestHandler):
                 if sys.platform == "darwin":
                     subprocess.run(["open", "-R", b["path"]])
                 return self._json({"ok": True})
-            if u.path == "/api/quit":   # 作り直した部品を読み込むため、サーバーを自分で起動し直す(窓に頼らない。12/16 Chromeで開く形に)
+            if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
+                return self._json({"stopped": cancel(b.get("id"))})
+            if u.path == "/api/quit":
+                # 作業中に入れ直すと ffmpeg が取り残されて二重に書き出すので断る(点検係 12/16)
+                busy = [J["id"] for J in JOBS.values() if J["state"] == "作業中"]
+                if busy and not b.get("after_stop"):
+                    return self._json({"ok": False, "error": "作業中なので入れ直せません。止めるボタンで止めるか、終わるのを待ってください"}, 409)   # 作り直した部品を読み込むため、サーバーを自分で起動し直す(窓に頼らない。12/16 Chromeで開く形に)
                 def _restart():
                     try:
                         os.execv(sys.executable, [sys.executable] + sys.argv)

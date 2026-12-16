@@ -266,8 +266,8 @@ async function pick(k){
 function watch(jid,box,done){
   box.style.display="block";
   box.innerHTML='<h2>作業中…</h2><div class="bar"><i></i></div><p><button class="sub stop1">この作業を止める</button> <button class="sub stopall">全部止める（待っている作業も）</button></p><div class="log"></div>';
-  box.querySelector(".stop1").onclick=()=>api("/api/cancel?id="+jid);
-  box.querySelector(".stopall").onclick=()=>api("/api/cancel");
+  box.querySelector(".stop1").onclick=()=>api("/api/cancel",{id:jid});
+  box.querySelector(".stopall").onclick=()=>api("/api/cancel",{all:true});
   const tick=async()=>{
     const j=await api("/api/job?id="+jid);
     box.querySelector(".bar i").style.width=(j.progress*100).toFixed(0)+"%";

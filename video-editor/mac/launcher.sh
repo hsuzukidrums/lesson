@@ -16,7 +16,7 @@ if [ "$(cat "$V/.ok" 2>/dev/null)" != "$DEPS" ]; then
   osascript -e 'display notification "初回の準備をしています（5分ほど）。終わると画面が開きます。" with title "動画編集"'
   {
     { [ -x "$V/bin/python" ] || "$D/bin/uv" venv --python 3.11 "$V"; } &&
-    "$D/bin/uv" pip install --python "$V/bin/python" numpy pillow faster-whisper budoux pywebview && echo "$DEPS" > "$V/.ok"
+    "$D/bin/uv" pip install --python "$V/bin/python" numpy pillow faster-whisper budoux && echo "$DEPS" > "$V/.ok"
   } >"$LOG" 2>&1
   if [ "$(cat "$V/.ok" 2>/dev/null)" != "$DEPS" ]; then
     osascript -e 'display dialog "初回の準備がうまくいきませんでした。ネットにつながっているか確かめて、もう一度開いてください。" buttons {"OK"} with title "動画編集"'

@@ -38,7 +38,7 @@ class EditError(Exception):
     """鈴木さんに見せる言葉で書いたエラー。"""
 
 
-RUNNING = {"proc": None, "cancel": False}   # いま動いている重い作業(止めるボタン用)
+RUNNING = {"proc": None, "cancel": False, "out": None}   # いま動いている重い作業(止めるボタン用)
 
 
 class Cancelled(EditError):
@@ -57,7 +57,6 @@ def run(cmd, log=None, check=True, timeout=None):
     heavy = os.path.basename(cmd[0]).startswith("ffmpeg") and any(x in cmd for x in ("libx264", "prores_ks", "hevc_videotoolbox", "h264_videotoolbox")) \
         and os.access(hv, os.X_OK)
     if heavy:
-        heavy_clean()
         cmd = [hv, "動画編集_書き出し"] + cmd
     tmo = timeout or (3 * 3600 if heavy else 1800)
     tries = 3 if heavy else 1
@@ -76,10 +75,8 @@ def run(cmd, log=None, check=True, timeout=None):
             except subprocess.TimeoutExpired:
                 p.kill()
                 out, err = p.communicate()
-            last = f"{tmo // 60}分たっても終わらないので止めました"
-            if log:
-                log(f"  {last}（{k + 1}回目）")
-            continue
+            # 時間切れは同じ条件でやり直さない(点検係 12/16)。やり直すのは失敗のときだけ
+            raise EditError(f"{tmo // 60}分たっても終わらないので止めました")
         finally:
             RUNNING["proc"] = None
         r = subprocess.CompletedProcess(cmd, p.returncode, out, err)
@@ -114,44 +111,14 @@ def _alive(pid):
         return False
 
 
-def heavy_clean():
-    """順番待ちに残った「もう動いていない作業」の札を片付ける。
-    (12/16 声づくりが途中で止まった後、その札が先頭に残り、書き出しが永遠に待たされた)"""
-    q, lk = "/tmp/heavy.queue", "/tmp/heavy.lock"
-    gone = []
-    try:
-        for n in os.listdir(q):
-            parts = n.split("_", 2)
-            if len(parts) >= 2 and not _alive(parts[1]):
-                try:
-                    os.remove(os.path.join(q, n))
-                    gone.append(n)
-                except OSError:
-                    pass
-    except OSError:
-        pass
-    try:
-        pid = open(os.path.join(lk, "pid")).read().strip()
-        if pid and not _alive(pid):
-            shutil.rmtree(lk, ignore_errors=True)
-            gone.append("lock")
-    except OSError:
-        pass
-    return gone
-
-
 def heavy_status():
-    q, lk = "/tmp/heavy.queue", "/tmp/heavy.lock"
-    st = {"queue": [], "lock": None}
+    """順番待ちの様子(heavy-status の表示をそのまま)。鍵や札はアプリから消さない(heavy 自身が10秒ごとに掃除する)。"""
+    hs = os.path.expanduser("~/.claude-tools/heavy-status")
     try:
-        st["queue"] = sorted(os.listdir(q))
-    except OSError:
-        pass
-    try:
-        st["lock"] = {"pid": open(os.path.join(lk, "pid")).read().strip(), "name": open(os.path.join(lk, "name")).read().strip()}
-    except OSError:
-        pass
-    return st
+        r = subprocess.run([hs], capture_output=True, text=True, timeout=20)
+        return {"text": r.stdout.strip() or r.stderr.strip()}
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"text": f"見られません: {e}"}
 
 
 def has_libass():

@@ -6,6 +6,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -32,6 +33,21 @@ JOBS = {}
 LOCK = threading.Lock()   # 重い仕事は1つずつ
 
 
+LOGF = os.path.expanduser("~/Library/Logs/動画編集/作業.log")
+
+
+def _filelog(line):
+    """作業の記録をファイルにも残す(アプリの決まり E1)。5MBを超えたら1つ前の版に回す。"""
+    try:
+        os.makedirs(os.path.dirname(LOGF), exist_ok=True)
+        if os.path.exists(LOGF) and os.path.getsize(LOGF) > 5_000_000:
+            os.replace(LOGF, LOGF + ".1")
+        with open(LOGF, "a") as f:
+            f.write(time.strftime("%m/%d %H:%M:%S ") + str(line).replace("\n", " / ") + "\n")
+    except OSError:
+        pass
+
+
 def new_job(fn, *a, **k):
     jid = uuid.uuid4().hex[:10]
     J = {"id": jid, "state": "待ち", "log": [], "progress": 0.0, "result": None, "error": None, "t0": time.time()}
@@ -39,6 +55,7 @@ def new_job(fn, *a, **k):
 
     def log(s):
         J["log"].append(str(s))
+        _filelog(f"{jid} {s}")
 
     def prog(p):
         J["progress"] = float(p)
@@ -50,12 +67,17 @@ def new_job(fn, *a, **k):
         with LOCK:
             J["state"] = "作業中"
             try:
+                # 空き容量が足りないときは始めない(アプリの決まり C5)
+                free = shutil.disk_usage(out_dir()).free / 1e9
+                if free < 5:
+                    raise EditError(f"Macの空きが {free:.1f}GB しかありません。5GB以上空けてから、もう一度押してください")
                 J["result"] = fn(*a, log=log, progress=prog, **k)
                 J["state"] = "完了"
                 J["progress"] = 1.0
             except EditError as e:
                 J["error"] = str(e)
                 J["state"] = "失敗"
+                _filelog(f"{jid} 失敗: {e}")
             except Exception as e:  # 想定外
                 J["error"] = f"想定外のエラー: {e}\n" + traceback.format_exc()[-1500:]
                 J["state"] = "失敗"
@@ -136,6 +158,16 @@ def job_lesson_short(req, log, progress):
     except Exception as e:
         rep["cap_sync_error"] = str(e)
     rep["src_info"] = {"w": info["width"], "h": info["height"]}
+    # 確認用は mp4(H.264+AAC)。仕上がりの .mov(音は元のまま)とは別に作る(アプリの決まり C4)
+    try:
+        from engine.common import FFMPEG, run as _run
+        mo = rep.get("out") or out
+        pv = os.path.splitext(mo)[0] + "_確認用.mp4"
+        _run([FFMPEG, "-y", "-v", "error", "-i", mo, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
+              "-movflags", "+faststart", pv])
+        rep["preview"] = pv
+    except Exception as e:
+        rep["preview_error"] = str(e)
     return rep
 
 
@@ -236,6 +268,13 @@ class H(BaseHTTPRequestHandler):
             from engine import common as _c
             q = parse_qs(u.query)
             gone = _c.heavy_clean() if q.get("clean") else []
+            for pid in q.get("drop", []):   # 再起動前のアプリの書き出し待ち(取り残し)だけを止める
+                if any(n.split("_", 2)[1:2] == [pid] and n.endswith("動画編集_書き出し") for n in _c.heavy_status()["queue"]):
+                    try:
+                        os.kill(int(pid), 15)
+                        gone.append(pid)
+                    except OSError:
+                        pass
             return self._json({"cleaned": gone, **_c.heavy_status()})
         if u.path == "/api/env":
             return self._json({"whisper": tr.available(), "libass": has_libass(), "out": out_dir(), "bgm": os.path.exists(BGM_DEFAULT),
@@ -258,6 +297,15 @@ class H(BaseHTTPRequestHandler):
                 except OSError as e:
                     return self._json({"error": f"{type(e).__name__}: {e}"})
                 return self._json({"path": d, "items": [{"name": n, "dir": os.path.isdir(os.path.join(d, n))} for n in names if not n.startswith(".")]})
+            if u.path == "/api/still":   # 元の録画の1コマを静止画に(寄せる枠・向きを決めるため)
+                from engine.common import FFMPEG, real_path, run as _run
+                d = os.path.join(out_dir(), "確認", "静止画")
+                os.makedirs(d, exist_ok=True)
+                o = os.path.join(d, safe_name(f"{os.path.splitext(os.path.basename(b['path']))[0]}_{float(b['t']):.1f}") + ".jpg")
+                vf = {"90": "transpose=1,", "-90": "transpose=2,", "180": "hflip,vflip,"}.get(str(b.get("rotate", "")), "")
+                _run([FFMPEG, "-y", "-v", "error", "-ss", str(float(b["t"])), "-i", real_path(b["path"]), "-frames:v", "1",
+                      "-vf", vf + "scale=960:-2", o])
+                return self._json({"jpg": o})
             if u.path == "/api/probe":
                 return self._json(probe(b["path"]))
             if u.path == "/api/transcribe":

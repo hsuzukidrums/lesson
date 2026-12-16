@@ -104,7 +104,7 @@ def job_lesson_short(req, log, progress):
     progress(0.1)
     S = {"vsrc": src, "voff": 0, "asrc": src, "ranges": R, "caps": [{"t": c["t"], "e": c["e"], "text": c["text"]} for c in caps],
          "title1": req.get("title1", ""), "title2": req.get("title2", ""), "promo": rules.PROMO_TEXT,
-         "promo_tail": rules.PROMO_TAIL, "bgm": BGM_DEFAULT if req.get("bgm", True) and os.path.exists(BGM_DEFAULT) else None,
+         "promo_tail": float(req.get("promo_tail") or rules.PROMO_TAIL), "bgm": BGM_DEFAULT if req.get("bgm", True) and os.path.exists(BGM_DEFAULT) else None,
          "bgm_db": float(req.get("bgm_db", rules.BGM_DB)), "out": out}
     if not req.get("ranges"):
         S["jet_warn"] = jet_warn

@@ -45,11 +45,60 @@ def run(cmd, log=None, check=True):
     hv = os.path.expanduser("~/.claude-tools/heavy")
     if os.path.basename(cmd[0]).startswith("ffmpeg") and any(x in cmd for x in ("libx264", "prores_ks", "hevc_videotoolbox", "h264_videotoolbox")) \
             and os.access(hv, os.X_OK):
+        heavy_clean()
         cmd = [hv, "動画編集_書き出し"] + cmd
     r = subprocess.run(cmd, capture_output=True)
     if check and r.returncode != 0:
         raise EditError("ffmpeg が失敗しました:\n" + r.stderr.decode("utf-8", "replace")[-1500:])
     return r
+
+
+def _alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def heavy_clean():
+    """順番待ちに残った「もう動いていない作業」の札を片付ける。
+    (12/16 声づくりが途中で止まった後、その札が先頭に残り、書き出しが永遠に待たされた)"""
+    q, lk = "/tmp/heavy.queue", "/tmp/heavy.lock"
+    gone = []
+    try:
+        for n in os.listdir(q):
+            parts = n.split("_", 2)
+            if len(parts) >= 2 and not _alive(parts[1]):
+                try:
+                    os.remove(os.path.join(q, n))
+                    gone.append(n)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    try:
+        pid = open(os.path.join(lk, "pid")).read().strip()
+        if pid and not _alive(pid):
+            shutil.rmtree(lk, ignore_errors=True)
+            gone.append("lock")
+    except OSError:
+        pass
+    return gone
+
+
+def heavy_status():
+    q, lk = "/tmp/heavy.queue", "/tmp/heavy.lock"
+    st = {"queue": [], "lock": None}
+    try:
+        st["queue"] = sorted(os.listdir(q))
+    except OSError:
+        pass
+    try:
+        st["lock"] = {"pid": open(os.path.join(lk, "pid")).read().strip(), "name": open(os.path.join(lk, "name")).read().strip()}
+    except OSError:
+        pass
+    return st
 
 
 def has_libass():

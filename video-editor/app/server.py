@@ -232,6 +232,11 @@ class H(BaseHTTPRequestHandler):
             return self._json(J or {"state": "なし"})
         if u.path == "/api/dub/list":
             return self._json({"folders": dub.folders()})
+        if u.path == "/api/heavy":   # 重い作業の順番待ちを見る。?clean=1 で止まった札を片付ける
+            from engine import common as _c
+            q = parse_qs(u.query)
+            gone = _c.heavy_clean() if q.get("clean") else []
+            return self._json({"cleaned": gone, **_c.heavy_status()})
         if u.path == "/api/env":
             return self._json({"whisper": tr.available(), "libass": has_libass(), "out": out_dir(), "bgm": os.path.exists(BGM_DEFAULT),
                                "rules": {"promo": rules.PROMO_TEXT, "bgm_db": rules.BGM_DB, "live_len": rules.LIVE_SHORT_LEN}})

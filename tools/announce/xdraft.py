@@ -158,8 +158,8 @@ def choose(gigs, history, today):
     def last(g):
         ds = [e["day"] for e in history if e["gig"] == g["id"]]
         return max(ds) if ds else "0000"
-    # リーダーライブを多めに。その中でしばらく出していないもの、近いもの
-    pool.sort(key=lambda g: (not g["leader"], g["id"] in last3 and not g["leader"], last(g), g["_d"]))
+    # リーダーライブを多めに。日程の近いもの（3週間以内）を先に、その中でしばらく出していないもの
+    pool.sort(key=lambda g: (not g["leader"], (g["_d"] - today).days > 21, g["id"] in last3 and not g["leader"], last(g), g["_d"]))
     g = pool[0]
     return g, f"目安の日に当たるものがない日。前日と違うライブで、{'リーダーライブを優先し、' if g['leader'] else ''}しばらく出していないもの（{(g['_d'] - today).days}日前）"
 

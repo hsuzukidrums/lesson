@@ -91,7 +91,67 @@ def caption_times(S):
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
         c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur - tail)
-    return [c for c in caps if c[1] - c[0] >= 0.12 and c[2]], tail
+    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur - tail)
+    return caps, tail
+
+
+def no_flash(caps, limit, min_show=None):
+    """一瞬だけ映る字幕を作らない(12/16 鈴木さん「一瞬だけ映る字幕なくして」)。
+    短い字幕は ①次の字幕(または生徒募集)まで伸ばす ②前の字幕とまとめる ③次の字幕とまとめる
+    の順で直し、それでも読めない長さなら出さない。"""
+    m = rules.CAP_MIN_SHOW if min_show is None else min_show
+    caps = [list(c) for c in caps]
+    def fits(a, b):
+        return _join(a, b) is not None
+    changed = True
+    while changed:
+        changed = False
+        for i, c in enumerate(caps):
+            if c[1] - c[0] >= m:
+                continue
+            nxt = caps[i + 1][0] if i + 1 < len(caps) else limit
+            if min(nxt, limit) - c[0] >= m:
+                c[1] = min(nxt, limit, c[0] + max(m, c[1] - c[0]))
+                changed = True
+                break
+            if i > 0 and fits(caps[i - 1][2], c[2]) and c[0] - caps[i - 1][1] < 0.6:
+                p = caps[i - 1]
+                p[2] = _join(p[2], c[2])
+                p[1] = max(p[1], c[1])
+                del caps[i]
+                changed = True
+                break
+            # 前の字幕が長く出ているなら、その分を少し早めに切り替えて時間をもらう
+            if i > 0 and c[0] - caps[i - 1][1] < 0.05 and caps[i - 1][1] - caps[i - 1][0] - m >= m - (c[1] - c[0]):
+                need = m - (c[1] - c[0])
+                caps[i - 1][1] -= need
+                c[0] -= need
+                changed = True
+                break
+            if i + 1 < len(caps) and fits(c[2], caps[i + 1][2]):
+                q = caps[i + 1]
+                q[2] = _join(c[2], q[2])
+                q[0] = c[0]
+                del caps[i]
+                changed = True
+                break
+            del caps[i]
+            changed = True
+            break
+    return caps
+
+
+def _join(a, b):
+    """2枚の字幕を1枚(2行まで)にまとめる。収まらなければ None。"""
+    from .captions import _pack, phrases
+    t = a.replace("\n", "") + b.replace("\n", "")
+    pk = _pack(phrases(t))
+    if len(pk) == 1:
+        return pk[0][1]
+    a1, b1 = a.replace("\n", ""), b.replace("\n", "")
+    if len(a1) <= rules.CAP_LINE + 2 and len(b1) <= rules.CAP_LINE + 2:
+        return a1 + "\n" + b1
+    return None
 
 
 def build_audio(S, log):

@@ -8,6 +8,7 @@
  vx, vy, vw, t1y, t2y, capy, t2_size, cap_size, out
 音は元動画のサンプルをそのままつなぐ(PCM 24bit .mov)。BGM は足すだけで、演奏中は消す。
 """
+import re
 import json
 import os
 import shutil
@@ -57,20 +58,36 @@ def promo_rest_dy(L):
     return int(L["promo_head_size"] + 4)
 
 
-def promo_tail(S):
-    """生徒募集の文を出す秒数。最後が演奏なら、その演奏の頭から終わりまで(12/16 2番の直し)。
-    演奏が短いときや最後が話のときは、これまでどおり最後の5秒以上。"""
+def promo_tail(S, caps=None):
+    """生徒募集の文を出す秒数(12/16 動画編集プロフェッショナルの決まり)。
+    ①基準は終わりの5秒前。基準より後に始まる字幕は出さない。
+    ②基準で出ている字幕は、基準まで2秒以上見えるならそこで切る。足りなければその字幕は出さず、その頭から生徒募集。
+    ③決めた出し始めの直前が字幕のない演奏なら、その演奏の頭まで前に伸ばす(演奏の中に出し始めがある時も)。"""
     if not S.get("promo", rules.PROMO_TEXT):
         return 0
-    tail = float(S.get("promo_tail", rules.PROMO_TAIL))
     R, st, dur = S["_R"], S["_st"], S["_dur"]
-    plays = [k for k, r in enumerate(R) if r[2] == "play"]
-    if plays and S.get("promo_from_play", True):
-        i = plays[-1]                       # 最後の演奏(続けて並ぶ演奏はまとめて1つ)
-        while i > 0 and R[i - 1][2] == "play":
-            i -= 1
-        tail = max(tail, dur - st[i])
-    return min(tail, dur)
+    start = max(0.0, dur - float(S.get("promo_tail", rules.PROMO_TAIL)))
+    for c in caps or []:
+        if c[0] < start < (c[1] if c[1] is not None else dur):
+            if start - c[0] < 2.0:
+                start = c[0]
+            break
+    if S.get("promo_from_play", True):
+        # 出し始めの直前(または出し始めの所)の区間
+        k = None
+        for idx in range(len(R)):
+            if st[idx] - 1e-3 <= start - 1e-3 < st[idx + 1] - 1e-3:
+                k = idx
+                break
+        if k is not None and R[k][2] != "play" and abs(start - st[k]) < 1e-3 and k > 0:
+            k = k - 1   # ちょうど区間の頭なら、その前の区間を見る
+        if k is not None and R[k][2] == "play":
+            while k > 0 and R[k - 1][2] == "play":
+                k -= 1
+            covered = any(c[0] < start - 1e-3 and (c[1] or dur) > st[k] + 1e-3 and c[0] >= st[k] - 1e-3 for c in caps or [])
+            if not covered:
+                start = min(start, st[k])
+    return min(dur - start, dur)
 
 
 def caption_times(S):
@@ -102,58 +119,60 @@ def caption_times(S):
     from .captions import fix_text
     for c in caps:
         c[2] = fix_text(c[2])   # 表記の直し(「ボー」→「ボウ」など)
-    tail = promo_tail(S)
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
-        c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur - tail)   # 生徒募集が出てからはセリフの字幕を出さない(12/16 鈴木さん)
-    caps = no_flash([c for c in caps if c[2] and c[1] > c[0]], dur - tail)
+        c[1] = min(c[1] if c[1] is not None else nxt, nxt)
+    caps = [c for c in caps if c[2] and c[1] > c[0]]
+    tail = promo_tail(S, caps)
+    for c in caps:
+        c[1] = min(c[1], dur - tail)   # 生徒募集が出てからはセリフの字幕を出さない(12/16 鈴木さん)
+    caps = no_flash([c for c in caps if c[1] > c[0] + 1e-3], dur - tail, plays=_play_spans(S))
     return caps, tail
 
 
-def no_flash(caps, limit, min_show=None):
-    """一瞬だけ映る字幕を作らない(12/16 鈴木さん「一瞬だけ映る字幕なくして」)。
-    短い字幕は ①次の字幕(または生徒募集)まで伸ばす ②前の字幕とまとめる ③次の字幕とまとめる
-    の順で直し、それでも読めない長さなら出さない。"""
+FILLER_CAP = re.compile(r"^(みたいな|みたいに|例えば|えー+|あの+|まあ|で|それで|なんか|ね|はい)[、。…]*$")
+
+
+def _play_spans(S):
+    R, st = S["_R"], S["_st"]
+    return [(st[k], st[k + 1]) for k, r in enumerate(R) if r[2] == "play"]
+
+
+def no_flash(caps, limit, min_show=None, plays=()):
+    """一瞬だけ映る字幕を作らない(12/16 鈴木さん「一瞬だけ映る字幕なくして」、動画編集プロフェッショナルの決まり)。
+    違う文を1枚につなげない。1.2秒に足りない字幕は
+    ①次の字幕まで間があればそこまで伸ばす(次が演奏ならその上に伸ばして1.5秒見せる)
+    ②次が別の字幕で、短い方が相づち・つなぎ言葉(みたいな、例えば、えー)なら、その文字を消して次の字幕をその頭から出す
+    ③どちらでもなければそのまま残し、report の cap_ask に入れて人に聞く。"""
     m = rules.CAP_MIN_SHOW if min_show is None else min_show
     caps = [list(c) for c in caps]
-    def fits(a, b):
-        return _join(a, b) is not None
-    changed = True
-    while changed:
-        changed = False
-        for i, c in enumerate(caps):
-            if c[1] - c[0] >= m - 1e-3:   # 小数の誤差で同じ所を直し続けないように
-                continue
-            nxt = caps[i + 1][0] if i + 1 < len(caps) else limit
-            if min(nxt, limit) - c[0] >= m - 1e-3:
-                c[1] = max(c[1], min(nxt, limit, c[0] + m + 1e-3))
-                changed = True
-                break
-            if i > 0 and fits(caps[i - 1][2], c[2]) and c[0] - caps[i - 1][1] < 0.6:
-                p = caps[i - 1]
-                p[2] = _join(p[2], c[2])
-                p[1] = max(p[1], c[1])
-                del caps[i]
-                changed = True
-                break
-            # 前の字幕が長く出ているなら、その分を少し早めに切り替えて時間をもらう
-            if i > 0 and c[0] - caps[i - 1][1] < 0.05 and caps[i - 1][1] - caps[i - 1][0] - m >= m - (c[1] - c[0]):
-                need = m - (c[1] - c[0])
-                caps[i - 1][1] -= need
-                c[0] -= need
-                changed = True
-                break
-            if i + 1 < len(caps) and fits(c[2], caps[i + 1][2]):
-                q = caps[i + 1]
-                q[2] = _join(c[2], q[2])
-                q[0] = c[0]
-                del caps[i]
-                changed = True
-                break
-            del caps[i]
-            changed = True
-            break
-    return caps
+    ask = []
+    out = []
+    i = 0
+    while i < len(caps):
+        c = caps[i]
+        if c[1] - c[0] >= m - 1e-3:
+            out.append(c)
+            i += 1
+            continue
+        nxt = caps[i + 1][0] if i + 1 < len(caps) else limit
+        room = min(nxt, limit)
+        over_play = any(a - 0.05 <= c[1] < b for a, b in plays)
+        want = 1.5 if over_play else m
+        if room - c[0] >= m - 1e-3:
+            c[1] = max(c[1], min(room, c[0] + want))
+            out.append(c)
+        elif i + 1 < len(caps) and FILLER_CAP.match(c[2].replace("\n", "").replace("\\N", "").strip()):
+            caps[i + 1][0] = c[0]     # つなぎ言葉は消して、次の字幕をその頭から
+        else:
+            ask.append(c[2])
+            out.append(c)
+        i += 1
+    no_flash.ask = ask
+    return out
+
+
+no_flash.ask = []
 
 
 def _join(a, b):
@@ -303,6 +322,7 @@ def render(S, log=print, progress=None):
                "bgm_off": S["_bgm_off"], "peak": A["peak"], "src": S["asrc"]},
               open(base + ".audio.json", "w"), ensure_ascii=False, indent=1)
     caps, tail = caption_times(S)
+    cap_ask = list(no_flash.ask)   # 短いまま残した字幕(人に聞く)
     if progress:
         progress(0.2)
     td = tempfile.mkdtemp(prefix="ve_")
@@ -349,7 +369,7 @@ def render(S, log=print, progress=None):
             os.remove(p)
         except OSError:
             pass
-    report = {"out": out, "duration": round(dur, 2), "pieces": len(S["_R"]), "captions": len(caps),
+    report = {"out": out, "duration": round(dur, 2), "pieces": len(S["_R"]), "captions": len(caps), "cap_ask": cap_ask,
               "loudness_before": round(A["lufs"], 1), "gain_db": A["SG"], "bgm_db": S.get("bgm_db_used"),
               "audio_check": v, "safe_check": sc, "ok": bool(v["pass"] and sc["pass"])}
     # 鈴木さんの好みを全部確かめる(一度出た直しを二度言わせない)

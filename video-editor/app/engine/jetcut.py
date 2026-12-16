@@ -144,8 +144,11 @@ def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_filler
         if last < len(parts) - 1 and log:
             log(f"  最後の演奏のあとの話（{len(parts) - 1 - last}か所）は入れません。演奏で終えます")
         parts = parts[:last + 1]
-    for p in parts:
+    for pi, p in enumerate(parts):
         a, b = float(p["s"]), float(p["e"])
+        # 前後の区間とつながっている境目は1コマも抜かない(12/16 H9 1039.87/1039.90)
+        join_prev = pi > 0 and abs(float(parts[pi - 1]["e"]) - a) < 0.05
+        join_next = pi + 1 < len(parts) and abs(float(parts[pi + 1]["s"]) - b) < 0.05
         if p.get("keep"):   # 口ドラムなど、中の間を詰めない話(12/16 S9「ザン、ザン」の間)
             res.append([round(a * fps) / fps, round(b * fps) / fps, "talk"])
         elif p.get("kind") == "play":
@@ -154,8 +157,14 @@ def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_filler
             ws = [w for w in words if w[1] > a - 0.05 and w[0] < b + 0.05]
             # 区間の外には広げない。選んだ区間の中の間だけを詰める(12/16 動画編集プロフェッショナルとの役割分担)
             a_f, b_f = round(a * fps) / fps, round(b * fps) / fps
+            kept = []
             for s, e in keep_ranges(src, a, b, ws, strength, fps, remove_fillers, log=log):
                 s, e = max(s, a_f), min(e, b_f)
                 if e - s >= 1.5 / fps:
-                    res.append([s, e, "talk"])
+                    kept.append([s, e, "talk"])
+            if kept and join_prev:
+                kept[0][0] = a_f
+            if kept and join_next:
+                kept[-1][1] = b_f
+            res += kept
     return res

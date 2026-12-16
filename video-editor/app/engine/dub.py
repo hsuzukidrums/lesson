@@ -122,6 +122,28 @@ def start(d, telop=None, out=None, video=None):
     return status(d, o)
 
 
+def stop(d, out=None):
+    """作っている途中の吹き替えを止める(訳を直して作り直すときなど)。できている声は残る。"""
+    import signal
+    d = d.rstrip("/")
+    o = (out or d).rstrip("/")
+    pid = _running(o)
+    if not pid:
+        return {"stopped": False, "note": "動いていません"}
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        os.kill(pid, signal.SIGTERM)
+    for _ in range(20):
+        time.sleep(0.5)
+        if not _running(o):
+            break
+    PROCS.pop(o, None)
+    with open(os.path.join(o, "app_status.txt"), "a") as f:
+        f.write(time.strftime("%H:%M:%S") + "\t止めました（作り直しのため）\n")
+    return {"stopped": True, "pid": pid}
+
+
 def telop_scan(d, video=None):
     """画面の文字の一覧だけを作り直す（読み取り済みなら、まとめ方だけ）。別に動かすのでアプリを閉じても止まらない"""
     d = d.rstrip("/")

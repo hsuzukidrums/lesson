@@ -80,6 +80,11 @@ lines = [l for bl in blocks for l in bl[2:]]
 wr = [bl.split('\n')[2:] for bl in open(O + 'cn_wrapped.srt', encoding='utf-8').read().strip().split('\n\n')]
 R["sub_max_line_chars"] = max((len(x) for b in wr for x in b), default=0)
 R["sub_3row_blocks"] = sum(1 for b in wr if len(b) > 2)
+wb = [bl.split('\n') for bl in open(O + 'cn_wrapped.srt', encoding='utf-8').read().strip().split('\n\n')]
+R["sub_cards"] = len(wb)
+R["sub_flash_cards"] = sum(1 for b in wb if ts(b[1].split(' --> ')[1]) - ts(b[1].split(' --> ')[0]) < 0.7)   # 一瞬だけ映る字幕
+if os.path.exists(W + 'cn_check.json'):
+    R["translation_check"] = json.load(open(W + 'cn_check.json'))
 if any('日本' in l for l in lines):
     bad("字幕に「日本」が入っています")
 kana = re.compile(r'[぀-ヿ]')

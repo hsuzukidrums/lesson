@@ -230,6 +230,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"job": new_job(job_check_audio, b)})
             if u.path == "/api/dub/start":
                 return self._json(dub.start(b["dir"], b.get("telop"), b.get("out"), b.get("video")))
+            if u.path == "/api/dub/stop":
+                return self._json(dub.stop(b["dir"], b.get("out")))
             if u.path == "/api/dub/telop_scan":
                 return self._json(dub.telop_scan(b["dir"], b.get("video")))
             if u.path == "/api/dub/status":

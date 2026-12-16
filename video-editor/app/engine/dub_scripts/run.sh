@@ -43,6 +43,7 @@ if [ ! -f $W/script.tsv ]; then
   step "声を置く位置を決めています"
   $PY $S/02_timing.py $D || fail "置く位置を決められません"
 fi
+$PY $S/cn_check.py $D > $W/cn_check.log 2>&1 && step "訳の見直し: $(tail -1 $W/cn_check.log)（くわしくは work/cn_check.tsv）"
 N=$(grep -c . $W/script.tsv); mkdir -p $W/gen
 # Mac 1台で声づくりは同時に1本だけ（ほかの声づくりが終わるまで待つ）
 if pgrep -f "03_gen.py" >/dev/null; then step "ほかの動画の声づくりが終わるのを待っています"; while pgrep -f "03_gen.py" >/dev/null; do sleep 60; done; fi
@@ -64,17 +65,7 @@ if [ -n "$AUTO_TL" ]; then
   TL=$W/telop
 fi
 step "字幕と画面の文字を焼き込んでいます（20〜40分）"
-$PY - "$O" <<'PY'
-import sys;O=sys.argv[1]+'/';MAX=22
-def wrap(t):
-    if len(t)<=MAX: return t
-    mid=len(t)/2; c=[i+1 for i,ch in enumerate(t[:-1]) if ch in '，、；：。？！）」”']; c=[i for i in c if 4<=i<=len(t)-4]
-    i=min(c,key=lambda i:abs(i-mid)) if c else int(mid)
-    if abs(i-mid)>len(t)*0.3: i=int(round(mid))
-    return t[:i]+'\n'+t[i:]
-bl=open(O+'cn.srt',encoding='utf-8').read().strip().split('\n\n')
-open(O+'cn_wrapped.srt','w',encoding='utf-8').write('\n\n'.join('\n'.join(b.split('\n')[:2]+[wrap(''.join(b.split('\n')[2:]))]) for b in bl)+'\n')
-PY
+$PY $S/srt_cards.py $O/cn.srt $O/cn_wrapped.srt || fail "字幕を分けられませんでした"
 STY="FontName=Hiragino Sans GB,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=1.6,Shadow=0.6,MarginV=18,MarginL=30,MarginR=30"
 if [ -n "$TL" ] && [ "$TL" != "-" ]; then
   FCF=$(ls $TL/*_fc.txt 2>/dev/null | head -1); [ -n "$FCF" ] || fail "画面の文字の指定（*_fc.txt）が見つかりません"

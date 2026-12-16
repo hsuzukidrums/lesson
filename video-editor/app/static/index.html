@@ -159,7 +159,10 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
         <h2><span class="step">1</span>ライブ録画（横長）を選ぶ</h2>
         <button class="main" onclick="pick('lg')">録画を選ぶ</button>
         <div class="path" id="lg-path"></div>
-        <div class="vwrap" style="margin-top:10px"><video id="lg-v" controls preload="metadata"></video></div>
+        <div class="vwrap" id="lg-wrap" style="margin-top:10px;position:relative"><video id="lg-v" controls preload="metadata"></video><div class="cropbox" id="lg-box" style="display:none;cursor:move;pointer-events:auto"></div></div>
+        <div style="margin-top:8px"><label>寄せる（メンバー全員が枠に入る所まで）</label>
+          <input type="range" id="lg-zoom" min="50" max="100" value="100" oninput="lgBox()"> <span class="muted" id="lg-zoomv">寄せない</span>
+          <small class="hint">枠をドラッグして位置を合わせます。全員がちゃんと入る範囲で、なるべく寄せてください。</small></div>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="sub" onclick="lgSet('s')">曲の始まり</button><span class="muted" id="lg-s">—</span>
           <button class="sub" onclick="lgSet('e')">曲の終わり（拍手が始まった後）</button><span class="muted" id="lg-e">—</span>
@@ -176,7 +179,7 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
       <div class="card">
         <h2><span class="step">2</span>書き出し</h2>
         <label>名前（ファイル名に使うだけ）</label><input type="text" id="lg-name" placeholder="例: EBBB_2025-01-07_Milestones">
-        <small class="hint">横長のまま1アングルで切ります。頭は0.5秒で最初の音。音は元のまま。文字は重ねません。</small>
+        <small class="hint">横長のまま1アングルで切ります。引きの画は、メンバー全員が映る範囲でなるべく寄せます（左の「寄せる」）。頭は0.5秒で最初の音。音は元のまま。文字は重ねません。</small>
         <div style="margin-top:14px"><button class="main" onclick="makeLive('long')">作る</button></div>
       </div>
       <div class="card" id="lg-job" style="display:none"></div>
@@ -354,6 +357,16 @@ function lvBox(){
 }
 window.addEventListener("resize",lvBox);$("lv-v").addEventListener("loadedmetadata",lvBox);
 function lvStart(){S.lv.start=$("lv-v").currentTime;$("lv-st").textContent="始まり "+fmt(S.lv.start)}
+S.lg=S.lg||{};S.lg.fx=0;S.lg.fy=0;
+function lgGeom(){const v=$("lg-v"),r=v.getBoundingClientRect(),wr=$("lg-wrap").getBoundingClientRect(),ar=(v.videoWidth||16)/(v.videoHeight||9);let w=r.width,h=r.width/ar;if(h>r.height){h=r.height;w=h*ar}return{ox:r.left-wr.left+(r.width-w)/2,oy:r.top-wr.top+(r.height-h)/2,w,h}}
+function lgBox(){const z=+$("lg-zoom").value/100,box=$("lg-box");$("lg-zoomv").textContent=z>=0.995?"寄せない":`元の${Math.round(z*100)}%`;
+  if(z>=0.995||!$("lg-v").videoWidth){box.style.display="none";S.lg.frame=null;return}
+  const g=lgGeom();S.lg.fx=Math.min(Math.max(0,S.lg.fx||0),1-z);S.lg.fy=Math.min(Math.max(0,S.lg.fy||0),1-z);
+  Object.assign(box.style,{display:"block",left:(g.ox+S.lg.fx*g.w)+"px",top:(g.oy+S.lg.fy*g.h)+"px",width:(z*g.w)+"px",height:(z*g.h)+"px"});
+  S.lg.frame=[S.lg.fx,S.lg.fy,z,z]}
+(function(){const box=$("lg-box");let d=null;box.addEventListener("pointerdown",e=>{d={x:e.clientX,y:e.clientY,fx:S.lg.fx||0,fy:S.lg.fy||0};box.setPointerCapture(e.pointerId)});
+  box.addEventListener("pointermove",e=>{if(!d)return;const g=lgGeom();S.lg.fx=d.fx+(e.clientX-d.x)/g.w;S.lg.fy=d.fy+(e.clientY-d.y)/g.h;lgBox()});
+  box.addEventListener("pointerup",()=>d=null);window.addEventListener("resize",lgBox);$("lg-v").addEventListener("loadedmetadata",lgBox)})();
 function lgSet(w){S.lg[w]=$("lg-v").currentTime;$("lg-"+w).textContent=fmt(S.lg[w])}
 async function lgMarks(){if(!S.lg.path)return alert("先に録画を選んでください");$("lg-marks").textContent="探しています…";
   const {job}=await api("/api/marks",{path:S.lg.path});
@@ -361,7 +374,7 @@ async function lgMarks(){if(!S.lg.path)return alert("先に録画を選んでく
 async function makeLive(mode){
   const k=mode==="long"?"lg":"lv";if(!S[k].path)return alert("先に録画を選んでください");
   let b={src:S[k].path,mode,name:$(k+"-name").value};
-  if(mode==="long"){if(S.lg.s==null||S.lg.e==null)return alert("曲の始まりと終わりを押してください");b.start=S.lg.s;b.end=S.lg.e}
+  if(mode==="long"){if(S.lg.s==null||S.lg.e==null)return alert("曲の始まりと終わりを押してください");b.start=S.lg.s;b.end=S.lg.e;if(S.lg.frame)b.frame=S.lg.frame}
   else{if(S.lv.start==null)return alert("「ここから始める」を押してください");b.start=S.lv.start;b.dur=+$("lv-dur").value;b.layout=$("lv-lay").value;b.cx=+$("lv-cx").value}
   const {job}=await api("/api/live",b);watch(job,$(k+"-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))
 }

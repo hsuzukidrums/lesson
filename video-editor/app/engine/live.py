@@ -82,8 +82,10 @@ def _gain_for(src, start, dur, info):
     return rules.uniform_gain_db(lufs, tp), lufs, tp
 
 
-def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None):
-    """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)"""
+def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None, frame=None):
+    """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)
+    frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
+    枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。"""
     info = probe(src)
     if auto_head:
         on = first_sound(src, start)
@@ -103,6 +105,14 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
         if progress:
             progress(0.15)
         w, h = info["width"], info["height"]
+        pre = ""
+        if frame and float(frame[2]) < 0.995:
+            fx, fy, fw = float(frame[0]), float(frame[1]), float(frame[2])
+            fw = max(fw, rules.LIVE_FRAME_MIN)
+            cw_, ch2 = int(w * fw) // 2 * 2, int(h * fw) // 2 * 2
+            x_, y_ = int(min(max(0, fx * w), w - cw_)), int(min(max(0, fy * h), h - ch2))
+            pre = f"crop={cw_}:{ch2}:{x_}:{y_},scale={w}:{h}:flags=lanczos,"
+            log(f"  引きの画を寄せます（元の{fw * 100:.0f}%の範囲）")
         if layout == "horizontal":
             vf = "null"
         elif layout == "vertical":
@@ -120,9 +130,9 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
         vtmp = os.path.join(td, "v.mp4")
         cmd = [FFMPEG, "-y", "-v", "error", "-ss", f"{start:.6f}", "-i", src, "-t", f"{dur:.6f}", "-map", "0:v:0", "-an"]
         if layout == "fit":
-            cmd += ["-filter_complex", "[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3[bg];[b]scale=1080:-2:flags=lanczos[fg];[bg][fg]overlay=0:(H-h)/2,format=yuv420p[v]", "-map", "[v]"]
+            cmd += ["-filter_complex", f"[0:v]{pre}split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3[bg];[b]scale=1080:-2:flags=lanczos[fg];[bg][fg]overlay=0:(H-h)/2,format=yuv420p[v]", "-map", "[v]"]
         else:
-            cmd += ["-vf", vf + ",format=yuv420p"]
+            cmd += ["-vf", pre + vf + ",format=yuv420p"]
         cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "17", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", vtmp]
         log("映像を書き出しています")
         run(cmd)

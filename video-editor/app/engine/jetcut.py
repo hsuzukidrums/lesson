@@ -5,6 +5,9 @@
 2. 聞き取った言葉は、途中で切らないよう必ず丸ごと残す(セリフが途中で切れる失敗を防ぐ)。
 3. 口ぐせ(えー・えっと・あのー…)は、前後が静かで切っても言葉が欠けない時だけ切る。
 4. 切れ目は前後に少し余白をつけ、映像のコマの境目にそろえる。
+5. 小さい「っ」(促音)の無音は言葉の一部。「振っ|て」のように聞き取りが分かれても、
+   その間は絶対に詰めない(12/16 3番「振って」が「ふてて」に聞こえた失敗)。
+6. 言葉の頭・おしりの小さな音(子音の立ち上がり・息)は、声の基準より低くても残す。
 """
 import numpy as np
 
@@ -14,6 +17,9 @@ from .common import frames_db, load_pcm
 
 def _norm(w):
     return w.replace("、", "").replace("。", "").replace("…", "").replace("ー", "ー").strip()
+
+
+SOKUON = "っッ"
 
 
 def is_filler(w):
@@ -51,6 +57,9 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
         i0, i1 = max(0, i0), min(n, i1)
         if i1 <= i0:
             continue
+        if not (remove_fillers and is_filler(w)):
+            m = int(rules.JET_WORD_MARGIN / hop)
+            i0, i1 = max(0, i0 - m), min(n, i1 + m)
         if remove_fillers and is_filler(w):
             # 前後 60ms が静かなときだけ切る(言葉の頭やおしりを削らない)
             pre = db[max(0, i0 - 6):i0]
@@ -59,7 +68,33 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
                 kill[i0:i1] = True
                 continue
         fill[i0:i1] = True
+    # 小さい「っ」で終わる言葉(または「っ」をふくむ言葉)と次の言葉の間は詰めない
+    ws = sorted(words)
+    for (s0, e0, w0), (s1, e1, w1) in zip(ws, ws[1:]):
+        t, u = _norm(w0), _norm(w1)
+        if ((t and t[-1] in SOKUON) or (u and u[0] in SOKUON)) and 0 <= s1 - e0 <= 0.8:
+            i0, i1 = max(0, int((e0 - t0) / hop) - 2), min(n, int(np.ceil((s1 - t0) / hop)) + 2)
+            fill[i0:i1] = True
+            kill[i0:i1] = False
     keep = (on | fill) & ~kill
+    # 言葉の頭・おしりの小さな音まで広げる(子音の立ち上がりや息の音を削らない)
+    soft = db > (thr - rules.JET_SOFT_DB)
+    mx = int(rules.JET_EDGE_MAX / hop)
+    k2 = keep.copy()
+    i = 0
+    while i < n:
+        if keep[i] and (i == 0 or not keep[i - 1]):
+            j = i - 1
+            while j >= 0 and i - j <= mx and soft[j] and not kill[j]:
+                k2[j] = True
+                j -= 1
+        if keep[i] and (i == n - 1 or not keep[i + 1]):
+            j = i + 1
+            while j < n and j - i <= mx and soft[j] and not kill[j]:
+                k2[j] = True
+                j += 1
+        i += 1
+    keep = k2
     # 区間にする
     rs, s = [], None
     for i, k in enumerate(list(keep) + [False]):
@@ -81,10 +116,17 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
         e_ = min(b + 0.25, r1 + P["pad1"])
         s_ = round(s_ * fps) / fps
         e_ = round(e_ * fps) / fps
-        if out and s_ <= out[-1][1]:
+        if out and s_ <= out[-1][1] + rules.JET_MIN_CUT:   # ほんの少しだけ切るのは無意味でつっかえて聞こえるのでつなぐ
             out[-1][1] = max(out[-1][1], e_)
         elif e_ > s_:
             out.append([s_, e_])
+    # 念のため: 小さい「っ」の後ろで切れていないかを見る
+    for s0, e0, w0 in words:
+        t = _norm(w0)
+        if t and t[-1] in SOKUON:
+            if any(abs(r[1] - e0) < 0.25 for r in out) and not any(r[0] <= e0 + 0.15 <= r[1] for r in out):
+                if log:
+                    log(f"  注意: 「{w0}」({e0:.2f}秒)の「っ」の後ろで切れています")
     if log:
         tot = sum(e - s for s, e in out)
         log(f"  ジェットカット {a:.1f}〜{b:.1f}秒: {b - a:.1f}秒 → {tot:.1f}秒（{len(out)}か所）基準 {thr:.0f}dB")
@@ -95,6 +137,13 @@ def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_filler
     """parts: [{"s":..,"e":..,"kind":"talk"|"play"}...] 出す順。
     返り値: 区間 [[s,e,kind],...]。演奏(play)はそのまま、話(talk)はジェットカット。"""
     res = []
+    # 最後は演奏で終える: 最後の演奏のあとの話は入れない(12/16 2番の直し)
+    kinds = [p.get("kind") for p in parts]
+    if "play" in kinds:
+        last = max(i for i, k in enumerate(kinds) if k == "play")
+        if last < len(parts) - 1 and log:
+            log(f"  最後の演奏のあとの話（{len(parts) - 1 - last}か所）は入れません。演奏で終えます")
+        parts = parts[:last + 1]
     for p in parts:
         a, b = float(p["s"]), float(p["e"])
         if p.get("kind") == "play":

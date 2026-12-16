@@ -46,6 +46,21 @@ def normalize(S):
     return S
 
 
+def promo_tail(S):
+    """生徒募集の文を出す秒数。最後が演奏なら、その演奏の頭から終わりまで(12/16 2番の直し)。
+    演奏が短いときや最後が話のときは、これまでどおり最後の5秒以上。"""
+    if not S.get("promo", rules.PROMO_TEXT):
+        return 0
+    tail = float(S.get("promo_tail", rules.PROMO_TAIL))
+    R, st, dur = S["_R"], S["_st"], S["_dur"]
+    i = len(R)
+    while i > 0 and R[i - 1][2] == "play":
+        i -= 1
+    if i < len(R) and S.get("promo_from_play", True):
+        tail = max(tail, dur - st[i])
+    return min(tail, dur)
+
+
 def caption_times(S):
     R, st, dur = S["_R"], S["_st"], S["_dur"]
     caps = []
@@ -72,7 +87,7 @@ def caption_times(S):
         caps.append([t, e, c.get("text", "")])
         last_r, last_t = r, t
     caps.sort(key=lambda c: c[0])
-    tail = float(S.get("promo_tail", rules.PROMO_TAIL)) if S.get("promo", rules.PROMO_TEXT) else 0
+    tail = promo_tail(S)
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
         c[1] = min(c[1] if c[1] is not None else nxt, nxt, dur - tail)

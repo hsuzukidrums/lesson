@@ -8,6 +8,9 @@
 import sys, os, re, json
 D = sys.argv[1].rstrip('/') + '/'; W = D + 'work/'
 HERE = os.path.dirname(os.path.abspath(__file__))
+VOICE_CPS = 4.2       # 声の速さ（実測 4.2字/秒）
+MIN_TEMPO = 0.85      # 04_mix.py がゆっくりにできる下限
+GAP_MAX = 1.5         # 元より空いてよい秒数
 MAX_CPS = 5.5          # 1秒あたりの字数の上限（普通話の話す速さの目安は 4〜5字/秒）
 
 
@@ -85,6 +88,15 @@ for i, (j, c) in enumerate(zip(ja, cn)):
         s, e = ts(j[1]), ts(j[2])
     d = max(0.3, e - s)
     n = cn_len(c)
+    # 短すぎ: 声が早く終わってセリフの間が空きすぎる（12/16 鈴木さん「セリフの間が空きすぎないように」）
+    if i + 1 < len(ja) and (i + 1) in slots:
+        nxt = slots[i + 1][0]
+    else:
+        nxt = e
+    gap_more = (nxt - s - (n / VOICE_CPS) / MIN_TEMPO) - max(0, nxt - e)
+    if gap_more > GAP_MAX and not re.search(r'聞いて|見て|こうやって|こう|こんな感じ', jt):
+        want = int((e - s) * VOICE_CPS * 0.9)
+        out.append((i, '短い', f'声が{gap_more:.1f}秒早く終わります → {n:.0f}字を{want}字くらいに（日本語の中身を省かず、自然に） | {jt} | {c}'))
     if n / d > MAX_CPS:
         keep = int(MAX_CPS * d)
         out.append((i, '長い', f'{n:.0f}字 / {d:.1f}秒（{n / d:.1f}字/秒）→ {keep}字くらいに | {c}'))

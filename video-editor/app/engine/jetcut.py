@@ -146,7 +146,9 @@ def plan_ranges(src, parts, words, strength="ふつう", fps=30.0, remove_filler
         parts = parts[:last + 1]
     for p in parts:
         a, b = float(p["s"]), float(p["e"])
-        if p.get("kind") == "play":
+        if p.get("keep"):   # 口ドラムなど、中の間を詰めない話(12/16 S9「ザン、ザン」の間)
+            res.append([round(a * fps) / fps, round(b * fps) / fps, "talk"])
+        elif p.get("kind") == "play":
             res.append([round(a * fps) / fps, round(b * fps) / fps, "play"])
         else:
             ws = [w for w in words if w[1] > a - 0.05 and w[0] < b + 0.05]

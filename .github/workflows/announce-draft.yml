@@ -8,10 +8,11 @@ on:
     paths: ["tools/announce/**", "announce/**", ".github/workflows/announce-draft.yml"]
 permissions:
   contents: write
-concurrency: { group: post-queue, cancel-in-progress: false }
+concurrency: { group: announce, cancel-in-progress: false }
 jobs:
   draft:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: 下書きを作る（投稿はしない）

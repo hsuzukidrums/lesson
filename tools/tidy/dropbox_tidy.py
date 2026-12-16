@@ -5,7 +5,7 @@ Dropbox を無料枠のまま使い続けるためのルール（鈴木さん 20
 消してよい場所: /sns_queue/ と /post-queue/ の中だけ（投稿のために作った写しの置き場。大元の録画・ライブ素材は置かない）。
 消すもの:
   - 確認用_* フォルダ（鈴木さんに見せるための写し）で、7日以上たったもの
-  - それ以外のファイルで、最後に更新してから30日以上たったもの
+  - それ以外のファイルは消さない。30日以上使われていないものは記録に一覧で出すだけ（大元の録画などに触れないため）
 消さないもの:
   - 予約・アップ係（post-queue/items）でまだ使う予定のファイル
   - 上の2つの置き場の外のものすべて（共有フォルダ・大元の素材など）
@@ -59,7 +59,7 @@ def main():
     dry = "--dry-run" in sys.argv
     now = dt.datetime.now(dt.timezone.utc)
     keep = pending_media()
-    targets, freed = [], 0
+    targets, freed, old_files = [], 0, []
     for root in ROOTS:
         entries = list_all(root)
         # 確認用_* フォルダ：フォルダごと（中の一番新しいファイルが7日以上前なら）
@@ -79,7 +79,8 @@ def main():
             if e["path_lower"] in keep:
                 continue
             if age_days(e, now) >= FILE_DAYS:
-                targets.append((e["path_display"], e.get("size", 0), f"{age_days(e, now)}日前の写し"))
+                # 消さない：大元の録画や、まだ使うかもしれない物の可能性がある。一覧に出して人が決める
+                old_files.append((e["path_display"], e.get("size", 0), age_days(e, now)))
 
     lines = []
     for path, size, why in targets:
@@ -105,6 +106,9 @@ def main():
             f"空けた {freed/1e6:.1f}MB / 使用 {used/1e9:.2f}GB / {alloc/1e9:.1f}GB（{pct}）")
     if alloc and used / alloc > 0.8:
         head += " ⚠ 8割を超えています"
+    if old_files:
+        lines.append(f"- 30日以上使われていないファイル {len(old_files)}件（消していません。いらなければ鈴木さんの確認後に消す）")
+        lines += [f"  - {p}（{sz/1e6:.1f}MB、{d}日）" for p, sz, d in old_files[:30]]
     print(head)
     print("\n".join(lines) or "消すものはありませんでした")
     if not dry:

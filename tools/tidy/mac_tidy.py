@@ -223,6 +223,14 @@ def main():
     home = os.path.expanduser("~")
     if "--home" in sys.argv:
         home = sys.argv[sys.argv.index("--home") + 1]
+    # 記録が大きくなりすぎないように（1MBを超えたら後ろ半分だけ残す）
+    lp = os.path.join(home, "Library", "Logs", "整理係.log")
+    try:
+        if os.path.getsize(lp) > 1_000_000:
+            tail = open(lp, "rb").read()[-500_000:]
+            open(lp, "wb").write(tail)
+    except OSError:
+        pass
     now = time.time()
     delete, move, trashbox = plan(home, now)
     lines, freed, moved, failed = [], 0, 0, []

@@ -48,10 +48,48 @@ def _filelog(line):
         pass
 
 
-def new_job(fn, *a, **k):
+QFILE = os.path.expanduser("~/Library/Application Support/動画編集/待ち.json")
+QLOCK = threading.Lock()
+RESUMABLE = {}   # 名前 → 仕事。アプリを入れ直しても続きから(アプリの決まり A1)
+
+
+def _qsave(jid, entry):
+    with QLOCK:
+        try:
+            Q = json.load(open(QFILE))
+        except (OSError, ValueError):
+            Q = {}
+        if entry is None:
+            Q.pop(jid, None)
+        else:
+            Q[jid] = entry
+        os.makedirs(os.path.dirname(QFILE), exist_ok=True)
+        tmp = QFILE + ".tmp"
+        json.dump(Q, open(tmp, "w"), ensure_ascii=False)
+        os.replace(tmp, QFILE)
+
+
+def resume_queue():
+    """前回の終わらなかった書き出しを、同じ順番でもう一度並べる。"""
+    try:
+        Q = json.load(open(QFILE))
+    except (OSError, ValueError):
+        return []
+    again = []
+    for old_id, e in sorted(Q.items(), key=lambda kv: kv[1].get("t", 0)):
+        _qsave(old_id, None)
+        fn = RESUMABLE.get(e.get("fn"))
+        if fn:
+            again.append(new_job(fn, *e.get("a", []), _resumed=old_id))
+    return again
+
+
+def new_job(fn, *a, _resumed=None, **k):
     jid = uuid.uuid4().hex[:10]
-    J = {"id": jid, "state": "待ち", "log": [], "progress": 0.0, "result": None, "error": None, "t0": time.time()}
+    J = {"id": jid, "state": "待ち", "log": [], "progress": 0.0, "result": None, "error": None, "t0": time.time(), "cancel": False}
     JOBS[jid] = J
+    if fn.__name__ in RESUMABLE:
+        _qsave(jid, {"fn": fn.__name__, "a": list(a), "t": time.time()})
 
     def log(s):
         J["log"].append(str(s))
@@ -62,10 +100,19 @@ def new_job(fn, *a, **k):
 
     if fn is job_transcribe:
         k["job"] = J
+    if _resumed:
+        log(f"アプリを入れ直す前の続きです（前の番号 {_resumed}）")
 
     def work():
+        from engine import common as _c
         with LOCK:
+            if J["cancel"]:
+                J["state"] = "止めた"
+                _qsave(jid, None)
+                return
+            _c.RUNNING["cancel"] = False
             J["state"] = "作業中"
+            J["started"] = time.time()
             try:
                 # 空き容量が足りないときは始めない(アプリの決まり C5)
                 free = shutil.disk_usage(out_dir()).free / 1e9
@@ -74,6 +121,10 @@ def new_job(fn, *a, **k):
                 J["result"] = fn(*a, log=log, progress=prog, **k)
                 J["state"] = "完了"
                 J["progress"] = 1.0
+            except _c.Cancelled:
+                J["state"] = "止めた"
+                n = _remove_partial(J["started"])
+                log(f"止めるボタンで止めました（作りかけ {n}個を消しました）")
             except EditError as e:
                 J["error"] = str(e)
                 J["state"] = "失敗"
@@ -81,8 +132,50 @@ def new_job(fn, *a, **k):
             except Exception as e:  # 想定外
                 J["error"] = f"想定外のエラー: {e}\n" + traceback.format_exc()[-1500:]
                 J["state"] = "失敗"
+                _filelog(f"{jid} 失敗: {e}")
+            finally:
+                _c.RUNNING["cancel"] = False
+                _qsave(jid, None)
     threading.Thread(target=work, daemon=True).start()
     return jid
+
+
+def _remove_partial(since):
+    """止めた1本の作りかけを消す。書き出しは1本ずつなので、始めた時刻より後にアプリの書き出し先にできたファイルがその1本の物。"""
+    n = 0
+    for sub in ("レッスンショート", "ライブ切り抜き", "ライブ_1曲", "レッスンロング", "確認", "指示書から"):
+        d = os.path.join(out_dir(), sub)
+        if not os.path.isdir(d):
+            continue
+        for name in os.listdir(d):
+            f = os.path.join(d, name)
+            try:
+                if os.path.isfile(f) and os.path.getmtime(f) >= since - 1:
+                    os.remove(f)
+                    n += 1
+            except OSError:
+                pass
+    return n
+
+
+def cancel(jid=None):
+    """jid を止める。jid なしなら全部止める(待ち中も)。いま動いている1本は heavy に TERM を送って止める(B5)。"""
+    from engine import common as _c
+    hit = []
+    for i, J in list(JOBS.items()):
+        if jid and i != jid:
+            continue
+        if J["state"] == "待ち":
+            J["cancel"] = True
+            J["state"] = "止めた"
+            _qsave(i, None)
+            hit.append(i)
+        elif J["state"] == "作業中":
+            J["cancel"] = True
+            _c.RUNNING["cancel"] = True
+            _c.cancel_current()
+            hit.append(i)
+    return hit
 
 
 # ---------- 仕事 ----------
@@ -202,6 +295,14 @@ def _autocheck(rep, kind, log):
         log("  " + autocheck.summary_text(res) + (f" → {os.path.basename(os.path.dirname(res['placed']))}に置きました" if res.get("placed") else ""))
         if not res["pass"]:
             rep["ok"] = False
+        elif kind == "lesson" and rep.get("out"):
+            # 合格したら途中のファイル(字幕の下書き・音の照合用)を消す。指示書・報告・Final Cut用は作り直しに使うので残す(C1)
+            base = os.path.splitext(rep["out"])[0]
+            for ext in (".ass", ".bgm.f32", ".audio.json"):
+                try:
+                    os.remove(base + ext)
+                except OSError:
+                    pass
     except Exception as e:
         rep["autocheck_error"] = str(e)
         log(f"  自動点検ができませんでした: {e}")
@@ -301,6 +402,11 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/job":
             J = JOBS.get(q["id"][0])
             return self._json(J or {"state": "なし"})
+        if u.path == "/api/jobs":   # 作業の一覧(新しい順)
+            L = sorted(JOBS.values(), key=lambda J: -J["t0"])[:30]
+            return self._json({"jobs": [{"id": J["id"], "state": J["state"], "progress": J["progress"], "last": (J["log"] or [""])[-1][:120]} for J in L]})
+        if u.path == "/api/cancel":   # ?id= で1本、なしで全部止める
+            return self._json({"stopped": cancel((q.get("id") or [None])[0])})
         if u.path == "/api/dub/list":
             return self._json({"folders": dub.folders()})
         if u.path == "/api/heavy":   # 重い作業の順番待ちを見る。?clean=1 で止まった札を片付ける
@@ -433,6 +539,9 @@ class H(BaseHTTPRequestHandler):
                 pass
 
 
+RESUMABLE.update({"job_lesson_short": job_lesson_short, "job_live": job_live, "job_autocheck": job_autocheck})
+
+
 def main():
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
@@ -441,6 +550,12 @@ def main():
         webbrowser.open(f"http://127.0.0.1:{PORT}/")
         return
     print(f"動画編集アプリ: http://127.0.0.1:{PORT}/")
+    try:
+        again = resume_queue()
+        if again:
+            print("前回の続きを並べ直しました", again)
+    except Exception as e:
+        print("前回の続きを並べられません", e)
     try:  # 鈴木さんの好みの一覧を、アプリのフォルダに書き出しておく
         from engine import prefs
         prefs.write_md(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "鈴木さんの好み.md"))

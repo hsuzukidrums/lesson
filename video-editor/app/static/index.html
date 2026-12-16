@@ -265,13 +265,16 @@ async function pick(k){
 // ---------- ジョブ表示 ----------
 function watch(jid,box,done){
   box.style.display="block";
-  box.innerHTML='<h2>作業中…</h2><div class="bar"><i></i></div><div class="log"></div>';
+  box.innerHTML='<h2>作業中…</h2><div class="bar"><i></i></div><p><button class="sub stop1">この作業を止める</button> <button class="sub stopall">全部止める（待っている作業も）</button></p><div class="log"></div>';
+  box.querySelector(".stop1").onclick=()=>api("/api/cancel?id="+jid);
+  box.querySelector(".stopall").onclick=()=>api("/api/cancel");
   const tick=async()=>{
     const j=await api("/api/job?id="+jid);
     box.querySelector(".bar i").style.width=(j.progress*100).toFixed(0)+"%";
     box.querySelector(".log").textContent=j.log.join("\n");
     box.querySelector(".log").scrollTop=1e9;
-    if(j.state==="完了"){box.querySelector("h2").textContent="できました";done&&done(j.result,box)}
+    if(j.state==="完了"){box.querySelector("h2").textContent="できました";box.querySelectorAll(".stop1,.stopall").forEach(b=>b.remove());done&&done(j.result,box)}
+    else if(j.state==="止めた"){box.querySelector("h2").textContent="止めました";box.querySelectorAll(".stop1,.stopall").forEach(b=>b.remove())}
     else if(j.state==="失敗"){box.querySelector("h2").innerHTML='<span class="ng">できませんでした</span>';box.insertAdjacentHTML("beforeend",'<div class="log" style="background:#3a1010">'+esc(j.error)+'</div>')}
     else setTimeout(tick,800)
   };tick()
@@ -285,6 +288,8 @@ function resultHTML(r){
   if(r.duration)h+=` ／ 長さ ${r.duration}秒`;
   if(r.prefs){const P=r.prefs;h+=`</p><p>${P.all_ok?'<span class="ok">✓ 鈴木さんの好み：自動で確かめる所は全部合格</span>':'<span class="ng">✕ 鈴木さんの好みに合わない所：'+P.bad.map(c=>esc(c.id+' '+c.text+(c.note?'（'+c.note+'）':''))).join('／')+'</span>'}`;
     if(P.eye.length)h+=`<br><span class="muted">目で見る所：${P.eye.map(c=>esc(c.id+' '+c.text)).join('／')}</span>`}
+  if(r.autocheck){const A=r.autocheck,bad=A.items.filter(i=>!i.ok);h+=`</p><p>${A.pass?'<span class="ok">✓ 自動点検 合格（「確認待ち」に置きました）</span>':'<span class="ng">✕ 自動点検 不合格（「要直し」に置きました）：'+bad.filter(i=>!i.warn).map(i=>esc(i.id+' '+i.note)).join('／')+'</span>'}`;
+    const w=bad.filter(i=>i.warn);if(w.length)h+=`<br><span class="muted">注意：${w.map(i=>esc(i.id+' '+i.note)).join('／')}</span>`}
   h+=`</p><p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button> `;
   if(r.fcpxml)h+=`<button class="sub" onclick='reveal(${JSON.stringify(r.fcpxml)})'>Final Cut用のファイル</button>`;
   h+=`</p><div class="path">${esc(r.out)}</div>`;

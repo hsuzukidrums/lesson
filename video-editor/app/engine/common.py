@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import tempfile
 
 import numpy as np
@@ -37,20 +38,72 @@ class EditError(Exception):
     """鈴木さんに見せる言葉で書いたエラー。"""
 
 
-def run(cmd, log=None, check=True):
+RUNNING = {"proc": None, "cancel": False}   # いま動いている重い作業(止めるボタン用)
+
+
+class Cancelled(EditError):
+    """止めるボタンで止めた。"""
+
+
+def run(cmd, log=None, check=True, timeout=None):
+    """外の道具(ffmpeg など)を動かす。
+    - 書き出しは Mac の順番待ち(heavy)を通して1つずつ(12/16 フリーズ対策、鈴木さんOK)
+    - 時間切れあり(順番待ちを含めて、書き出しは3時間、ほかは30分)。失敗・時間切れは間をあけて3回まで(アプリの決まり A3)
+    - 止めるボタンが押されたら、heavy に止める合図(TERM)を送る。heavy が中の作業ごと止めて鍵も外す(B5)"""
     if log:
         log("  $ " + " ".join(str(c) for c in cmd[:12]) + (" …" if len(cmd) > 12 else ""))
     cmd = [str(c) for c in cmd]
-    # 書き出し(映像の作り直し)は Mac の順番待ちを通して1つずつ動かす(12/16 フリーズ対策、鈴木さんOK)
     hv = os.path.expanduser("~/.claude-tools/heavy")
-    if os.path.basename(cmd[0]).startswith("ffmpeg") and any(x in cmd for x in ("libx264", "prores_ks", "hevc_videotoolbox", "h264_videotoolbox")) \
-            and os.access(hv, os.X_OK):
+    heavy = os.path.basename(cmd[0]).startswith("ffmpeg") and any(x in cmd for x in ("libx264", "prores_ks", "hevc_videotoolbox", "h264_videotoolbox")) \
+        and os.access(hv, os.X_OK)
+    if heavy:
         heavy_clean()
         cmd = [hv, "動画編集_書き出し"] + cmd
-    r = subprocess.run(cmd, capture_output=True)
-    if check and r.returncode != 0:
-        raise EditError("ffmpeg が失敗しました:\n" + r.stderr.decode("utf-8", "replace")[-1500:])
-    return r
+    tmo = timeout or (3 * 3600 if heavy else 1800)
+    tries = 3 if heavy else 1
+    last = None
+    for k in range(tries):
+        if RUNNING["cancel"]:
+            raise Cancelled("止めました")
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        RUNNING["proc"] = p
+        try:
+            out, err = p.communicate(timeout=tmo)
+        except subprocess.TimeoutExpired:
+            p.terminate()
+            try:
+                out, err = p.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                out, err = p.communicate()
+            last = f"{tmo // 60}分たっても終わらないので止めました"
+            if log:
+                log(f"  {last}（{k + 1}回目）")
+            continue
+        finally:
+            RUNNING["proc"] = None
+        r = subprocess.CompletedProcess(cmd, p.returncode, out, err)
+        if RUNNING["cancel"]:
+            raise Cancelled("止めました")
+        if r.returncode == 0 or not check:
+            return r
+        last = "ffmpeg が失敗しました:\n" + err.decode("utf-8", "replace")[-1500:]
+        if k + 1 < tries:
+            if log:
+                log(f"  失敗したので少し待ってやり直します（{k + 1}回目）")
+            time.sleep(10 * (k + 1))
+    raise EditError(last or "失敗しました")
+
+
+def cancel_current():
+    p = RUNNING.get("proc")
+    if p and p.poll() is None:
+        try:
+            p.terminate()   # heavy には TERM だけを送る(KILL は送らない。点検係 12/16)
+            return True
+        except OSError:
+            return False
+    return False
 
 
 def _alive(pid):

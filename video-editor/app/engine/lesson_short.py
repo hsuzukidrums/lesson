@@ -285,6 +285,15 @@ def build_audio(S, log):
     return dict(SR=SR, ch=ch, mix=mix, bg=bg, rj=rj, SG=SG, lufs=lufs, tp=tp, peak=peak)
 
 
+def cap_fit_size(tx, base):
+    """字幕の1行が見える範囲(左右の余白の内側)からはみ出さない文字の大きさ。
+    基準の大きさで全角12文字まで入る。長い行だけ小さくする(12/16 HC「そのハイハットなんですけど」がはみ出た)。"""
+    def width(line):
+        return sum(0.5 if ord(ch) < 0x2E80 else 1.0 for ch in line)
+    w = max((width(x) for x in tx.split("\n")), default=0)
+    return base if w <= rules.CAP_FIT_CHARS else int(base * rules.CAP_FIT_CHARS / w)
+
+
 def write_ass(path, S, caps, tail):
     L = dict(rules.LAYOUT)
     L.update({k: S[k] for k in L if k in S})
@@ -310,7 +319,9 @@ def write_ass(path, S, caps, tail):
         if rest:
             st.append(f"Dialogue: 2,{assts(dur - tail)},{assts(dur)},Promo,,0,0,{L['promo_y'] + promo_rest_dy(L)},,{rest.replace(chr(10), nl)}")
     for t, e, tx in caps:
-        st.append(f"Dialogue: 0,{assts(t)},{assts(e)},Cap,,0,0,0,,{tx.replace(chr(10), nl)}")
+        fs = cap_fit_size(tx, L["cap_size"])
+        ov = "" if fs == L["cap_size"] else "{\\fs%d}" % fs
+        st.append(f"Dialogue: 0,{assts(t)},{assts(e)},Cap,,0,0,0,,{ov}{tx.replace(chr(10), nl)}")
     open(path, "w", encoding="utf-8").write("\n".join(st) + "\n")
     return L
 
@@ -327,7 +338,7 @@ def _overlay_pngs(td, S, caps, tail, L):
     if base:
         pngs.append((make_png(os.path.join(td, "titles.png"), base), 0, dur))
     for i, (t, e, tx) in enumerate(caps):
-        p = make_png(os.path.join(td, f"c{i:03d}.png"), [dict(text=tx, size_ass=L["cap_size"], outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["capy"], margin_l=55, margin_r=185)])
+        p = make_png(os.path.join(td, f"c{i:03d}.png"), [dict(text=tx, size_ass=cap_fit_size(tx, L["cap_size"]), outline_color=ass_color(rules.COLOR_CAP), outline_px=9, top=L["capy"], margin_l=55, margin_r=185)])
         pngs.append((p, t, e))
     if tail:
         head, rest = split_promo(S.get("promo", rules.PROMO_TEXT))

@@ -89,6 +89,14 @@ def run(rep, kind, out_root):
     dst = os.path.join(out_root, "確認待ち" if res["pass"] else "要直し")
     os.makedirs(dst, exist_ok=True)
     src = pv if ok8 else out
+    # 前の点検でもう一方のフォルダに置いた同じ動画は片付ける(アプリが置いたものだけ)
+    other = os.path.join(out_root, "要直し" if res["pass"] else "確認待ち")
+    stem = os.path.splitext(os.path.basename(src))[0]
+    for n in (os.path.basename(src), stem + "_点検.txt"):
+        try:
+            os.remove(os.path.join(other, n))
+        except OSError:
+            pass
     try:
         target = os.path.join(dst, os.path.basename(src))
         if os.path.exists(target):

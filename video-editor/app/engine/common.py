@@ -249,7 +249,7 @@ def safe_name(s):
 def xfade_plan(R, src_dur=None):
     """話のカットのつなぎ目ごとのクロスフェードの計画。R=[[a,b,kind],...](元の秒)。
     戻り値は各区間の (頭をフェードするか, おしりをフェードするか, 頭に伸ばす秒, おしりに伸ばす秒)。
-    つなぎ目 = 前後とも話で、元の動画で続いていない所。伸ばす余地がなければ伸ばさない(12/17)。"""
+    つなぎ目 = 元の動画で続いていない所(話・演奏とも。12/17 鈴木さんの編集3本は演奏とのつなぎ目にも入っていた)。伸ばす余地がなければ伸ばさない(12/17)。"""
     from . import rules
     h = rules.XFADE_EXT
     n = len(R)
@@ -257,7 +257,7 @@ def xfade_plan(R, src_dur=None):
     for i in range(n - 1):
         a0, b0, k0 = R[i][:3]
         a1, b1, k1 = R[i + 1][:3]
-        if k0 != "talk" or k1 != "talk" or abs(a1 - b0) < 1e-3:
+        if abs(a1 - b0) < 1e-3:     # 元で続いている所はつなぎ目ではない
             continue
         plan[i][1] = plan[i + 1][0] = True
         near = 0 <= a1 - b0 < 2 * h      # 切った所が短く、伸ばすと同じ音が二重になる

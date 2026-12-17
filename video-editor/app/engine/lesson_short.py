@@ -184,6 +184,8 @@ def no_flash(caps, limit, min_show=None, plays=()):
         if room - c[0] >= m - 1e-3:
             c[1] = max(c[1], min(room, c[0] + want))
             out.append(c)
+        elif nxt >= limit - 1e-3 and limit - c[0] < m - 1e-3:
+            ask.append(c[2].replace("\n", "") + "（生徒募集で切れて短くなるので外しました）")   # 12/17 R2
         elif i + 1 < len(caps) and FILLER_CAP.match(c[2].replace("\n", "").replace("\\N", "").strip()):
             caps[i + 1][0] = c[0]     # つなぎ言葉は消して、次の字幕をその頭から
         else:

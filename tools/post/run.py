@@ -13,7 +13,7 @@ post-queue/items/*.json に置いた「鈴木さんのOK済みの投稿」を、
   {"platform": "instagram", "kind": "reel", "at": "2026-12-16T10:00",
    "caption": "...", "media": "/sns_queue/xxx.mp4", "ok": "鈴木さんOKのメッセージid など"}
 """
-import datetime as dt, glob, json, os, re, shutil, sys, traceback
+import datetime as dt, glob, json, os, re, shutil, sys, time, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -94,6 +94,16 @@ def main():
     if check:
         print(f"{len(items)}件中 NG {problems}件")
         sys.exit(1 if problems else 0)
+    # GitHub の定期実行は10分おきの予定でも40分ほどあくことがある。
+    # --wait N のときは、N分以内に時刻が来る予約があれば、その時刻まで待ってから出す（遅れを防ぐ）
+    if "--wait" in sys.argv and not dry:
+        lim = int(sys.argv[sys.argv.index("--wait") + 1])
+        soon = [parse_at(it["at"]) for _, it in items if not rules.check(it)
+                and now() < parse_at(it["at"]) <= now() + dt.timedelta(minutes=lim)]
+        if soon:
+            wait = (min(soon) - now()).total_seconds()
+            print(f"{min(soon):%H:%M} の予約まで {int(wait // 60)}分待ちます", flush=True)
+            time.sleep(max(0, wait) + 5)
 
     t = now()
     failed = 0

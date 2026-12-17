@@ -167,6 +167,8 @@ def approve(out_root, name, seen_hash, log=print):
             (rec["placed"] if code in (200, 201) else rec["errors"]).append(fn if code in (200, 201) else f"{fn}: {code}")
             log(f"  予約 {fn} → {code}")
     rec["others"] = [x for x in item["drafts"] if x.get("platform") not in QUEUE_PLATFORMS]
+    if rec["late"]:
+        rec["redo"] = "置かなかった下書きがあります。担当が日時や形を直して出し直します"
     rec["media"] = media
     if not rec["errors"]:
         json.dump(rec, open(rec_path, "w"), ensure_ascii=False, indent=1)

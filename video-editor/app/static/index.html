@@ -313,7 +313,7 @@ async function okList(){
   const r=await api("/api/pending");const box=$("ok-list");
   if(!r.items.length){box.innerHTML='<p class="muted">確認待ちの動画はありません</p>';return}
   box.innerHTML=r.items.map((it,i)=>{
-    const dr=(it.drafts||[]).map(d=>`<li>${esc(d.at||'')} ${esc(d.platform||'')} ${esc(d.kind||'')}<br><span style="white-space:pre-wrap">${esc(d.caption||d.text||d.title||'')}</span></li>`).join('')||'<li class="muted">予約の下書きはまだありません（OKの記録だけ残します）</li>';
+    const dr=(it.drafts||[]).map(d=>`<li>${esc(d.at||'')} ${esc(d.platform||'')} ${esc(d.kind||'')}<br>${Object.keys(d).filter(k=>!['platform','kind','at','media','ok'].includes(k)).map(k=>`<div><span class="muted">${esc(k)}：</span><span style="white-space:pre-wrap">${esc(typeof d[k]==='string'?d[k]:JSON.stringify(d[k]))}</span></div>`).join('')}</li>`).join('')||'<li class="muted">予約の下書きはまだありません（OKの記録だけ残します）</li>';
     const done=it.ok?`<span class="ok">✓ OK済み（${esc(it.ok.ok||'')}）予約 ${it.ok.placed.length}件</span>`:`<button class="main" id="okb${i}" onclick='okGo(${JSON.stringify(it.name)},${JSON.stringify(it.hash)},${i})'>OK</button>`;
     return `<div class="card" style="margin:14px 0;padding:12px;border:1px solid #333;border-radius:10px"><b>${esc(it.name)}</b> <span class="muted">${it.duration||''}秒</span>
       <video controls preload="metadata" src="/media?p=${encodeURIComponent(it.video)}" style="max-height:420px;width:auto;display:block;margin:8px 0"></video>
@@ -322,7 +322,7 @@ async function okList(){
 }
 async function okGo(name,hash,i){
   const b=$("okb"+i);b.disabled=true;b.textContent="予約しています…";
-  try{const r=await api("/api/approve",{name,hash});$("okr"+i).innerHTML=`<span class="ok">✓ OK済み 予約 ${r.placed.length}件${r.skipped.length?'（すでにあった '+r.skipped.length+'件）':''}</span>`+(r.errors.length?`<br><span class="ng">置けなかった予約：${esc(r.errors.join('、'))}</span>`:'')+((r.late||[]).length?`<br><span class="ng">${esc(r.late.join('／'))}</span>`:'')}
+  try{const r=await api("/api/approve",{name,hash});$("okr"+i).innerHTML=`<span class="ok">✓ OK済み 予約 ${r.placed.length}件${r.skipped.length?'（すでにあった '+r.skipped.length+'件）':''}</span>`+(r.errors.length?`<br><span class="ng">置けなかった予約：${esc(r.errors.join('、'))}</span>`:'')+((r.late||[]).length?`<br><span class="ng">${esc(r.late.join('／'))}<br>この分は置いていません。担当が日時や形を直して出し直します。</span>`:'')}
   catch(e){$("okr"+i).innerHTML='<span class="ng">'+esc(e.message)+'</span>'}
 }
 function reveal(p){api("/api/reveal",{path:p})}

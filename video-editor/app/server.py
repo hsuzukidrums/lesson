@@ -528,6 +528,8 @@ class H(BaseHTTPRequestHandler):
                     _filelog(f"OK {b.get('name')} 受け付けず: {e}")
                     return self._json({"error": str(e)})
                 _filelog(f"OK 鈴木さんが画面で押した {b['name']} 予約 {len(rec.get('placed', []))}件 失敗 {len(rec.get('errors', []))}件 置かず {len(rec.get('late', []))}件")
+                for m in rec.get("late", []):
+                    _filelog(f"OK 置かなかった下書き(担当が日時や形を直して出し直す) {b['name']}: {m}")
                 return self._json(rec)
             if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
                 return self._json({"stopped": cancel(b.get("id"))})

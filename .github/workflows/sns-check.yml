@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "0 21 * * *"   # 6:00 JST
   workflow_dispatch:
+  push:
+    branches: ["claude/sns-check-test"]
 concurrency: { group: sns-check, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:

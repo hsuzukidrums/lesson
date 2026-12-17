@@ -38,14 +38,18 @@ def ig_get(path, **q):
     return p_meta._call("GET", f"{p_meta.GRAPH}/{path}", q)
 
 
+IG_ERR = []
+
+
 def ig_insights(mid):
     base = ["views", "reach", "saved", "shares", "likes", "ig_reels_avg_watch_time"]
     for extra in (["reels_skip_rate"], []):
         try:
             d = ig_get(f"{mid}/insights", metric=",".join(base + extra))
             return {x["name"]: (x.get("values") or [{}])[0].get("value") for x in d.get("data", [])}
-        except Exception:
-            continue
+        except Exception as e:
+            if len(IG_ERR) < 2:
+                IG_ERR.append(str(e)[:300])
     return {}
 
 
@@ -70,7 +74,7 @@ def instagram():
         if (NOW - t).days > 9 or m.get("media_product_type") != "REELS":
             continue
         cap = (m.get("caption") or "").split("\n")[0][:60]
-        kind = "通常" if cap.startswith("[Live Archive]") else "トライアル"
+        kind = "通常" if cap.startswith(("[Live Archive]", "Live archive:")) else "トライアル"
         posts.append({"id": m["id"], "time": t, "title": cap, "kind": kind, "permalink": m.get("permalink", ""), **ig_insights(m["id"])})
     return prof.get("followers_count"), daily, posts
 
@@ -88,6 +92,7 @@ def ig_section(hist):
     L.append(f"- フォロワー {followers:,}" + (f"（前日比 {followers - prev:+,}）" if prev else "")
              + (f"／7日で {followers - wk:+,}（1日平均 {(followers - wk) / 7:.0f}）" if wk else ""))
     L.append(f"- 目標まで {left:,}人。必要ペース 1日 {need:.0f}人")
+    L += [f"- 投稿ごとの数字の取得エラー: {e}" for e in IG_ERR]
     if isinstance(daily, dict) and "error" not in daily:
         L.append("- 日別のフォロー増: " + "、".join(f"{k[5:]} {v:+}" for k, v in sorted(daily.items())))
     # 候補

@@ -167,6 +167,11 @@ def process(items, dry, used, failed_media):
                 if t - parse_at(it["at"]) > dt.timedelta(minutes=30):  # 置き場所の書き間違いなどに気づけるよう赤くする
                     print(f"  ⚠ {name}: 予定の時刻から30分たっても動画・画像がない")
                     failed += 1
+                    if not it.get("alerted"):  # Pが読む知らせ（1件につき1回だけ）
+                        with open(os.path.join(os.path.dirname(DONE), "alerts.md"), "a") as f:
+                            f.write(f"- {t:%m/%d %H:%M} {name}：予定の時刻から30分たっても動画・画像がDropboxにない（{it['media']}）。出ていません\n")
+                        it["alerted"] = True
+                        save(path, it)
                 continue
         # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
         #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）

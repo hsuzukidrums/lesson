@@ -25,7 +25,10 @@ BRANCH = "main"
 KEYCHAIN = "動画編集_github"
 QUEUE_PLATFORMS = {"instagram", "facebook", "threads", "x"}
 # 出す先が受け付ける動画の形(予約・アップ係の決まり tools/post/rules.py: X は .mp4 だけ)
-ACCEPT = {"x": (".mp4",), "instagram": (".mp4", ".mov"), "facebook": (".mp4", ".mov"), "threads": (".mp4", ".mov")}
+# インスタ・Threads は音が AAC でないと通らないおそれが高い(予約・アップ係 12/17)。PCM の .mov は置かない
+ACCEPT = {"x": (".mp4",), "instagram": (".mp4",), "facebook": (".mp4", ".mov"), "threads": (".mp4",)}
+# SNS 用の写しを「映像はそのまま・音だけ AAC 48kHz 320kbps の .mp4」にする。鈴木さんの OK が出るまでオフ(音の決まりに関わるため)
+SNS_AAC_COPY = False
 LATE_MIN = 30   # 予約の時刻まで30分を切った下書きは置かない(動画が Dropbox に上がりきらないうちに時刻が来るため)
 
 
@@ -126,6 +129,8 @@ def approve(out_root, name, seen_hash, log=print):
         # 投稿には仕上がり(音が元のまま)だけを使う。確認用 mp4 を代わりにしない(決まり C4/D1)
         if not src or not os.path.exists(src) or src.endswith("_確認用.mp4"):
             raise ValueError("仕上がりの動画(投稿用)が見つかりません。確認用の動画は投稿に使えないので止めました")
+        if SNS_AAC_COPY and src.lower().endswith(".mov"):
+            src = _aac_copy(src, log)
         ext = os.path.splitext(src)[1].lower()
         ok_q = []
         for x in queue:
@@ -173,3 +178,16 @@ def approve(out_root, name, seen_hash, log=print):
     if not rec["errors"]:
         json.dump(rec, open(rec_path, "w"), ensure_ascii=False, indent=1)
     return rec
+
+
+def _aac_copy(src, log=print):
+    """SNS 用の写し: 映像はコピー、音だけ AAC 48kHz 320kbps の .mp4(音量・音色は変えない)。"""
+    from .common import FFMPEG, run
+    dst = os.path.splitext(src)[0] + "_SNS用.mp4"
+    if not os.path.exists(dst):
+        tmp = dst + ".part.mp4"
+        run([FFMPEG, "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", tmp])
+        os.replace(tmp, dst)
+        log(f"  SNS用の写し {os.path.basename(dst)}")
+    return dst

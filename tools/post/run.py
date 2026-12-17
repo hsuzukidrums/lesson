@@ -117,28 +117,21 @@ def main():
 
 
 def reload_from_origin():
-    """GitHub の最新（origin/main）の予約を読み直し、手元の items をそれに合わせる。読めなければ None。"""
+    """1回目に出した分の記録をコミットし、git pull --rebase で最新の main に乗ってから予約を読み直す。
+    待つ間に消された予約は消え、直された予約は新しい中身になる。失敗したら None（待った分は出さない）。"""
     import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=ROOT, check=True, timeout=120, capture_output=True, text=True)
     try:
-        subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True, timeout=120)
-        names = subprocess.run(["git", "ls-tree", "--name-only", "origin/main", "post-queue/items/"], cwd=ROOT,
-                               check=True, capture_output=True, text=True, timeout=60).stdout.split()
+        git("add", "-A", "post-queue")
+        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
+            git("commit", "-q", "-m", "予約・アップ係 投稿記録")
+        git("pull", "-q", "--rebase", "origin", "main")
     except Exception as e:  # noqa: BLE001
-        print(f"読み直しに失敗（{type(e).__name__}）")
+        subprocess.run(["git", "rebase", "--abort"], cwd=ROOT, capture_output=True)
+        print(f"最新の予約に合わせられなかった（{type(e).__name__}）")
         return None
-    remote = {os.path.basename(n) for n in names if n.endswith(".json")}
-    for p in glob.glob(os.path.join(ITEMS, "*.json")):
-        if os.path.basename(p) not in remote:
-            os.remove(p)  # 待つ間に消された予約は出さない（手元の写しを消すだけ）
-    for n in remote:
-        if os.path.exists(os.path.join(DONE, n)):
-            continue  # この回ですでに出したもの
-        try:
-            raw = subprocess.run(["git", "show", f"origin/main:post-queue/items/{n}"], cwd=ROOT, check=True,
-                                 capture_output=True, timeout=60).stdout
-        except Exception:  # noqa: BLE001
-            return None
-        open(os.path.join(ITEMS, n), "wb").write(raw)
     return load_items()
 
 

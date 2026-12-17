@@ -1,0 +1,11 @@
+{
+  "_説明": "生徒さんへのスタジオ連絡の下書き用（lessons/LINE定型文_スタジオ予約連絡.md の決まり）。match は予定の場所・題名に含まれる言葉。fee_per_hour が null のスタジオは、部屋名と代金を鈴木さんに聞く。",
+  "studios": [
+    {"name": "西調布駅前Studio Reimei", "match": ["Reimei", "レイメイ", "西調布", "調布"], "room": false, "fee_per_hour": 770, "url": "https://studioreimei.com"},
+    {"name": "スタジオペンタ新宿店", "match": ["ペンタ", "Penta", "新宿"], "room": true, "fee_per_hour": null, "url": "https://studiopenta.jp/rehearsal/shinjuku/"},
+    {"name": "ゲートウェイスタジオ高田馬場3号店", "match": ["ゲートウェイ", "Gateway"], "room": true, "fee_per_hour": null, "url": null},
+    {"name": "スタジオ音楽館 高田馬場駅前店", "match": ["音楽館"], "room": true, "fee_per_hour": null, "url": null},
+    {"name": "(高田馬場のスタジオ)", "match": ["高田馬場", "馬場"], "room": true, "fee_per_hour": null, "url": null},
+    {"name": "サウンドスタジオノア御茶ノ水", "match": ["ノア", "御茶ノ水", "お茶の水"], "room": true, "fee_per_hour": null, "url": null}
+  ]
+}

@@ -443,6 +443,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/job":
             J = JOBS.get(q["id"][0])
             return self._json(J or {"state": "なし"})
+        if u.path == "/api/pending":   # 確認待ちの一覧(自動点検に合格したもの)
+            from engine import okqueue
+            return self._json({"items": okqueue.pending(out_dir())})
         if u.path == "/api/jobs":   # 作業の一覧(新しい順)
             L = sorted(JOBS.values(), key=lambda J: -J["t0"])[:30]
             return self._json({"jobs": [{"id": J["id"], "state": J["state"], "progress": J["progress"], "last": (J["log"] or [""])[-1][:120]} for J in L]})
@@ -515,6 +518,14 @@ class H(BaseHTTPRequestHandler):
                 if sys.platform == "darwin":
                     subprocess.run(["open", "-R", b["path"]])
                 return self._json({"ok": True})
+            if u.path == "/api/approve":   # 鈴木さんの OK ボタン。予約・アップ係に置く
+                from engine import okqueue
+                try:
+                    rec = okqueue.approve(out_dir(), b["name"], log=lambda m: _filelog("OK " + m))
+                except ValueError as e:
+                    return self._json({"error": str(e)})
+                _filelog(f"OK {b['name']} 予約 {len(rec.get('placed', []))}件 失敗 {len(rec.get('errors', []))}件")
+                return self._json(rec)
             if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
                 return self._json({"stopped": cancel(b.get("id"))})
             if u.path == "/api/quit":

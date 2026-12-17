@@ -92,7 +92,7 @@ def run(rep, kind, out_root):
     # 前の点検でもう一方のフォルダに置いた同じ動画は片付ける(アプリが置いたものだけ)
     other = os.path.join(out_root, "要直し" if res["pass"] else "確認待ち")
     stem = os.path.splitext(os.path.basename(src))[0]
-    for n in (os.path.basename(src), stem + "_点検.txt"):
+    for n in (os.path.basename(src), stem + "_点検.txt", stem + "_点検.json"):
         try:
             os.remove(os.path.join(other, n))
         except OSError:
@@ -112,6 +112,10 @@ def run(rep, kind, out_root):
         f.write(("合格" if res["pass"] else "不合格") + "\n")
         for i in items:
             f.write(f"{'○' if i['ok'] else ('△' if i['warn'] else '×')} {i['id']} {LABEL.get(i['id'], '')} {i['note']}\n")
+    # 投稿に使うのは音が元のままの仕上がり(out)。確認用 mp4 は見るだけ(点検係 12/16)
+    with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_点検.json"), "w") as f:
+        json.dump({"pass": res["pass"], "kind": kind, "out": out, "preview": pv, "duration": round(dur, 2),
+                   "items": items}, f, ensure_ascii=False, indent=1)
     return res
 
 

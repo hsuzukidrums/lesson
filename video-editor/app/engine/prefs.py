@@ -46,6 +46,7 @@ PREFS = [
     ("V9", "ライブ", "ライブ切り抜きは短すぎないほうが好み。20秒台より、大きな区切りまでの50秒前後", "12/16", "eye"),
     ("V10", "ライブ", "絵の向きを確かめる。床が下に来ていない(横に寝ている)ものは回してから縦にする。書き出し後に全ライブで向きを検査", "12/16", "auto"),
     ("V11", "ライブ", "確認用の動画は mp4 で書き出す", "12/16", "auto"),
+    ("V12", "ライブ", "切り抜きは最初の1秒からドラムの音が鳴っている所で始める(ドラムだけで始まるイントロ・ソロ・4バース、ブラシの場面を優先。前置きが長いもの、バンド全体のバラードから始まるものは避ける)", "12/17", "eye"),
     ("V7", "ライブ", "バンド名が人の名前だけ(板谷薫、Erisa など)なら、名前のあとに「Band」を付ける(例: Erisa Band)", "12/16", "eye"),
     # ---- 中国語吹き替え(ビリビリ)
     ("C1", "中国語", "ドラム用語は対訳表(drum_terms.tsv)の訳にそろえる", "12/16", "auto"),
@@ -124,6 +125,7 @@ def check_live(report, frame=None, layout="horizontal", head_on=None):
     out.append(_r("V5", True, "文字は重ねない作り"))
     out.append(_r("V10", bool(report.get("still")), "向きの静止画: " + os.path.basename(report.get("still") or "") + "(床が下か目で見る)"))
     out.append(_r("V11", str(report.get("preview", "")).endswith(".mp4"), os.path.basename(str(report.get("preview", "")))))
+    out.append(_r("V12", True, "最初の1秒からドラムが鳴っているか目で見る"))
     out.append(_r("V6", bool(frame) or layout != "horizontal", "寄せた" if frame else "寄せていません。引きの画なら「寄せる」で全員が入る所まで寄せてください"))
     return out
 

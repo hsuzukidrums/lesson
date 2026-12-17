@@ -157,6 +157,13 @@ def process(items, dry, used, failed_media):
         miss = missing_keys(it)
         if miss:  # 鍵がまだないSNSは、置いたまま待つ（消さない・出さない）
             print(f"待機 {name}: 鍵が未登録 {miss}"); continue
+        if it.get("media"):  # 動画・画像がまだDropboxに上がりきっていなければ、出さずに待つ（6時間過ぎたら上で見送り）
+            try:
+                ready = media_mod().exists(it["media"])
+            except Exception:  # noqa: BLE001
+                ready = False
+            if not ready:
+                print(f"待機 {name}: 動画・画像がまだDropboxにない（{it['media']}）。次の回にもう一度見る"); continue
         # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
         #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）
         try:

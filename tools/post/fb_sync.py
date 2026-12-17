@@ -58,7 +58,7 @@ def find_video(media, e):
 def make_still(media, video, yt):
     import shutil
     if not shutil.which("ffmpeg"):  # GitHubの実行環境には入っていないので、要るときだけ入れる
-        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, check=True,
+        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, check=True, timeout=300,
                        stdout=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory() as d:
         v = media.download(video, os.path.join(d, "v"))

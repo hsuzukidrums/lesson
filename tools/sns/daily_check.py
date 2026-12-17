@@ -145,12 +145,11 @@ def yt_section(hist):
             continue
         s = v["statistics"]
         L.append(f"| {t:%m/%d %H:%M} | {v['snippet']['title'][:40]} | {int(s.get('viewCount', 0)):,} | {s.get('likeCount', '—')} | {age:.1f}日 |")
-    if TODAY.weekday() == 3 or "--weekly" in sys.argv:
-        L += yt_weekly(H)
+    L += yt_weekly(H)
     return L, {"yt_subs": subs, "yt_views": views}
 
 
-# ---------- 木曜だけ: 海外・翻訳・流入（YouTube Analytics）と、公式の発表の定点チェック ----------
+# ---------- 毎日: 海外・翻訳・流入（YouTube Analytics）と、公式の発表の定点チェック ----------
 def yt_weekly(H):
     end = TODAY - dt.timedelta(days=2)
     start = end - dt.timedelta(days=27)
@@ -174,7 +173,7 @@ FEEDS = (("YouTube公式ブログ", "https://blog.youtube/rss/"),
 
 def feeds_section():
     import re
-    L = ["## 公式の発表（直近7日の新着の題だけ。中身を読むかは木曜にClaudeが決める）"]
+    L = ["## 公式の発表（直近7日の新着の題だけ）"]
     for name, url in FEEDS:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -239,7 +238,7 @@ def main():
     ig, ig_h = ig_section(hist)
     yt, yt_h = yt_section(hist)
     body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + yt + [""] + x_section()
-                     + ([""] + feeds_section() if TODAY.weekday() == 3 or "--weekly" in sys.argv else [])) + "\n"
+                     + [""] + feeds_section()) + "\n"
     hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **yt_h}
     if "--dry" in sys.argv:
         print(body)

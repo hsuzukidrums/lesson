@@ -522,10 +522,11 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/approve":   # 鈴木さんの OK ボタン。予約・アップ係に置く
                 from engine import okqueue
                 try:
-                    rec = okqueue.approve(out_dir(), b["name"], log=lambda m: _filelog("OK " + m))
+                    rec = okqueue.approve(out_dir(), b["name"], b.get("hash"), log=lambda m: _filelog("OK " + m))
                 except ValueError as e:
+                    _filelog(f"OK {b.get('name')} 受け付けず: {e}")
                     return self._json({"error": str(e)})
-                _filelog(f"OK {b['name']} 予約 {len(rec.get('placed', []))}件 失敗 {len(rec.get('errors', []))}件")
+                _filelog(f"OK 鈴木さんが画面で押した {b['name']} 予約 {len(rec.get('placed', []))}件 失敗 {len(rec.get('errors', []))}件 置かず {len(rec.get('late', []))}件")
                 return self._json(rec)
             if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
                 return self._json({"stopped": cancel(b.get("id"))})

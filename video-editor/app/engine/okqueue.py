@@ -10,6 +10,7 @@
 - YouTube など予約・アップ係が出せないSNSの下書きは、OKの記録だけを残し、担当がそれを見て出す。
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,14 @@ REPO = "hsuzukidrums/lesson"
 BRANCH = "main"
 KEYCHAIN = "動画編集_github"
 QUEUE_PLATFORMS = {"instagram", "facebook", "threads", "x"}
+# 出す先が受け付ける動画の形(予約・アップ係の決まり tools/post/rules.py: X は .mp4 だけ)
+ACCEPT = {"x": (".mp4",), "instagram": (".mp4", ".mov"), "facebook": (".mp4", ".mov"), "threads": (".mp4", ".mov")}
+LATE_MIN = 30   # 予約の時刻まで30分を切った下書きは置かない(動画が Dropbox に上がりきらないうちに時刻が来るため)
+
+
+def drafts_hash(drafts):
+    """画面に出した下書きの指紋。OK の時にサーバーの今の下書きと比べる(見ていない文に OK を付けない)"""
+    return hashlib.sha256(json.dumps(drafts, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def sns_dir():
@@ -78,12 +87,13 @@ def pending(out_root):
         except (OSError, ValueError):
             pass
         res.append({"name": st, "video": os.path.join(d, n), "out": info.get("out"), "kind": info.get("kind"),
-                    "duration": info.get("duration"), "drafts": drafts, "ok": ok,
+                    "duration": info.get("duration"), "drafts": drafts, "hash": drafts_hash(drafts), "ok": ok,
                     "warn": [i for i in info.get("items", []) if not i.get("ok")]})
     return res
 
 
-def approve(out_root, name, log=print):
+def approve(out_root, name, seen_hash, log=print):
+    """鈴木さんが画面で OK を押したときだけ呼ぶ。Claude のスレッドは画面からも /api/approve からも絶対に押さない(アプリの決まり D3)。"""
     d = os.path.join(out_root, "確認待ち")
     rec_path = os.path.join(d, name + "_OK.json")
     if os.path.exists(rec_path):
@@ -91,22 +101,48 @@ def approve(out_root, name, log=print):
     item = next((p for p in pending(out_root) if p["name"] == name), None)
     if not item:
         raise ValueError("確認待ちに見つかりません")
+    if not seen_hash or seen_hash != item["hash"]:
+        raise ValueError("下書きが変わりました。一覧を読み直して、文をもう一度確かめてください")
     when = time.strftime("%Y-%m-%d %H:%M")
     okmsg = f"鈴木さんOK {when} 動画編集アプリのOKボタン（{name}）"
     rec = {"name": name, "ok": okmsg, "placed": [], "skipped": [], "errors": []}
     queue = [x for x in item["drafts"] if x.get("platform") in QUEUE_PLATFORMS]
+    rec["late"] = []
+    now = time.time()
+    keep = []
+    for x in queue:
+        try:
+            t = time.mktime(time.strptime(re.sub(r"[T ]", " ", x.get("at", ""))[:16], "%Y-%m-%d %H:%M"))
+        except ValueError:
+            t = None
+        if t is not None and t - now < LATE_MIN * 60:
+            rec["late"].append(f"{x.get('at')} {x['platform']}: 予約の時刻まで{LATE_MIN}分を切っているので置きませんでした")
+        else:
+            keep.append(x)
+    queue = keep
     media = None
     if queue:
-        src = item["out"] or item["video"]
-        if not os.path.exists(src):
-            raise ValueError("仕上がりの動画が見つかりません")
+        src = item["out"]
+        # 投稿には仕上がり(音が元のまま)だけを使う。確認用 mp4 を代わりにしない(決まり C4/D1)
+        if not src or not os.path.exists(src) or src.endswith("_確認用.mp4"):
+            raise ValueError("仕上がりの動画(投稿用)が見つかりません。確認用の動画は投稿に使えないので止めました")
+        ext = os.path.splitext(src)[1].lower()
+        ok_q = []
+        for x in queue:
+            if ext not in ACCEPT.get(x["platform"], ()):
+                rec["late"].append(f"{x['platform']}: {ext} の動画は受け付けないので置きませんでした(担当に知らせてください)")
+            else:
+                ok_q.append(x)
+        queue = ok_q
         sd = sns_dir()
         if not os.path.isdir(sd):
             raise ValueError("Dropbox の sns_queue フォルダが見つかりません")
         base = re.sub(r"[^\w\-.]", "_", name)[:60] + os.path.splitext(src)[1]
         dst = os.path.join(sd, base)
-        if not os.path.exists(dst):
-            shutil.copy2(src, dst)
+        if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
+            tmp = dst + ".part"
+            shutil.copy2(src, tmp)                 # 一時の名前で書いてから名前を変える(半端なファイルを「もうある」と見なさない)
+            os.replace(tmp, dst)
         media = "/sns_queue/" + base
         tok = _token()
         if not tok:

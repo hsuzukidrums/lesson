@@ -56,6 +56,10 @@ def find_video(media, e):
 
 
 def make_still(media, video, yt):
+    import shutil
+    if not shutil.which("ffmpeg"):  # GitHubの実行環境には入っていないので、要るときだけ入れる
+        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, check=True,
+                       stdout=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory() as d:
         v = media.download(video, os.path.join(d, "v"))
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v],
@@ -95,7 +99,7 @@ def main():
     if dry:  # 表示だけのときは、切り替える前でも両方の予定を見せる
         st = {"facebook": True, "threads": True}
     print(f"作る：Facebook={'する' if st.get('facebook') else 'しない'} / Threads={'する' if st.get('threads') else 'しない'}"
-          f"（ffmpeg {'あり' if shutil.which('ffmpeg') and shutil.which('ffprobe') else 'なし'}）")
+          f"（ffmpeg {'あり' if shutil.which('ffmpeg') else 'なし：静止画を作るときだけ入れる'}）")
     plan = json.loads(PLAN.read_text())
     now = dt.datetime.now(JST)
     today = now.strftime("%Y-%m-%d")

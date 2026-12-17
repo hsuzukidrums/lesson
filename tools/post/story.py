@@ -8,6 +8,7 @@
 import datetime as dt
 import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -16,11 +17,19 @@ OK = "鈴木さんの指示でインスタ担当から引き継ぎ（12/17）。
 
 
 def main():
-    d = dt.datetime.now(JST).date()
+    flags = ROOT / "post-queue" / "fb_sync.json"
+    if not (flags.exists() and json.loads(flags.read_text()).get("story")):
+        print("ストーリーは作らない（post-queue/fb_sync.json の story が true でない）"); return
+    now = dt.datetime.now(JST)
+    d = now.date()
+    if now.time() > dt.time(19, 37):
+        print("今日の19:07を30分過ぎたので作らない"); return
     n = (d - BASE).days % 4 + 1
     p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"
     if p.exists() or (ROOT / "post-queue" / "done" / p.name).exists():
         print(f"{p.name} はもうある"); return
+    if "--dry-run" in sys.argv:
+        print(f"（表示だけ）{p.name}（d{n}）"); return
     p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",
                              "media": f"https://hsuzukidrums.github.io/lesson/story/d{n}.jpg",
                              "keep": True, "ok": OK}, ensure_ascii=False, indent=1) + "\n")

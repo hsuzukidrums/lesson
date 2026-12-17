@@ -72,3 +72,10 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - 出た分の印（fb_video / threads）は、反映後はこの仕組みだけが予定表に付ける。
 - 切り替えの手順：①その時点の facebook/daily/queue.json を予定表に写し直す（印を全部入れる）②fb_sync.json を true にして本番に反映 ③同時にClaudeの定期実行を止め、queue.json の頭に「もう使わない。予定表は post-queue/fb_threads.json」と書く。
 - `/sns_queue/fb/<yt>` に置くのは、YouTubeショートで鈴木さんのOKが出た版と同じ編集の写しだけ（置く側の動画編集スレッドが守る。この仕組みは区別できない）。
+
+## インスタのストーリー（story.py）
+- 毎日19:07、https://hsuzukidrums.github.io/lesson/story/d1〜d4.jpg を4日でくり返す（12/11=d1）。リンクスタンプはAPIで付けられないので画像だけ。
+- 毎朝の告知係と10分おきの予約係の回で、その日の分がなければ置く（19:37を過ぎたら置かない）。
+- 切り替え：インスタ担当が自分の19:07の定期実行を止めた日に、post-queue/fb_sync.json の story を true にする（両方で出すと二重）。
+- 画像を差し替えるときは、先に鈴木さんのOKを取る（差し替えると確認なしで出るため）。インスタは英語だけ。
+- media に書けるURLは https://hsuzukidrums.github.io/lesson/ のものだけ（rules.py と media.py で止める）。

@@ -26,12 +26,26 @@ def _rpc(endpoint, args):
         return json.load(r)
 
 
+PUBLIC = "https://hsuzukidrums.github.io/lesson/"  # media に書けるURLはここだけ
+
+
 def temp_link(path):
-    """4時間だけ使える直リンク（SNS側がこのURLから取りにくる）。"""
+    """4時間だけ使える直リンク（SNS側がこのURLから取りにくる）。公開のURLならそのまま使う。"""
+    if path.startswith("https://"):
+        if not path.startswith(PUBLIC):
+            raise ValueError("公開のURLは https://hsuzukidrums.github.io/lesson/ のものだけ使える")
+        return path
     return _rpc("files/get_temporary_link", {"path": path})["link"]
 
 
 def exists(path):
+    if path.startswith("https://"):  # 公開のURL（ホームページの画像など）
+        if not path.startswith(PUBLIC):
+            return False
+        try:
+            urllib.request.urlopen(urllib.request.Request(path, method="HEAD"), timeout=30); return True
+        except Exception:  # noqa: BLE001
+            return False
     try:
         _rpc("files/get_metadata", {"path": path}); return True
     except urllib.error.HTTPError:

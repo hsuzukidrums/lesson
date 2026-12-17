@@ -49,6 +49,9 @@ def check(it):
         e.append("時刻（at）がない")
     if k in NEEDS_MEDIA and not it.get("media"):
         e.append("動画・画像（media）がない")
+    m = it.get("media") or ""
+    if "://" in m and not m.startswith("https://hsuzukidrums.github.io/lesson/"):
+        e.append("media のURLは https://hsuzukidrums.github.io/lesson/ のものだけ（それ以外はDropboxのパス）")
     body = it.get("caption") if p in ("instagram",) else it.get("text") or it.get("caption")
     if k != "story" and not (body or "").strip():
         e.append("本文がない")

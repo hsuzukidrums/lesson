@@ -49,7 +49,8 @@ fi
 $PY $S/cn_check.py $D > $W/cn_check.log 2>&1 && step "訳の見直し: $(tail -1 $W/cn_check.log)（くわしくは work/cn_check.tsv）"
 N=$(grep -c . $W/script.tsv); mkdir -p $W/gen
 # Mac 1台で声づくりは同時に1本だけ（ほかの声づくりが終わるまで待つ）
-if pgrep -f "03_gen.py" >/dev/null; then step "ほかの動画の声づくりが終わるのを待っています"; while pgrep -f "03_gen.py" >/dev/null; do sleep 60; done; fi
+G=$(ls $W/gen | grep -c '^l.*\.wav$')
+if [ $G -lt $N ] && pgrep -f "03_gen.py" >/dev/null; then step "ほかの動画の声づくりが終わるのを待っています"; while pgrep -f "03_gen.py" >/dev/null; do sleep 60; done; fi
 for i in {1..300}; do
   G=$(ls $W/gen | grep -c '^l.*\.wav$')
   [ $G -ge $N ] && break

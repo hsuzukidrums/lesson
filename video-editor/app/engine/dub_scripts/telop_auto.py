@@ -265,7 +265,22 @@ def text_color(ff, v, crop, t):
     if col.mean() > 0.06:
         c = np.median(a[col], axis=0)
         return '%02X%02X%02X' % tuple(int(x) for x in c), True
+    # 黒い文字に白いふち（12/17 ビリビリ担当の指摘：白い文字にすると白い帯の上で読めない）
+    lum = a.mean(2)
+    if (lum < 60).mean() > 0.08 and (lum > 200).mean() > 0.08:
+        return '000000', 'dark'
     return 'FFFFFF', False
+
+
+def style_of(kind, colored, h):
+    """一覧の style と文字の大きさ(fs)。読み取りの枠の高さ h から、元の日本語と同じくらいの大きさにする"""
+    if kind == 'card':
+        return 'Card', int(round(h * 0.74))
+    if colored == 'dark':
+        return 'Dark', int(round(h * 0.92))
+    if colored:
+        return 'Color', int(round(h * 0.85))
+    return 'Label', int(round(h * 0.86))
 
 
 def scan(v, d, ff, ocr, ocr_tsv=None):
@@ -324,8 +339,7 @@ def scan(v, d, ff, ocr, ocr_tsv=None):
         f.write('\t'.join(COLS) + '\n')
         for i, r in enumerate(out, 1):
             x, y, w, h = r['crop']
-            style = 'Card' if r['kind'] == 'card' else ('Color' if r['colored'] else 'Label')
-            fs = int(round(h * (0.85 if r['colored'] else 0.74)))  # 読み取りの枠の高さ→文字の大きさ
+            style, fs = style_of(r['kind'], r['colored'], h)
             f.write('\t'.join(str(z) for z in [i, r['start'], r['end'], r['kind'], style, x, y, w, h, fs, r['color'], r['group'], r['ja'], old.get(r['ja'], '')]) + '\n')
     print(f'{len(out)} 件 → {p}')
     return p
@@ -402,6 +416,7 @@ WrapStyle: 2
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Card,Hiragino Sans GB,{round(62 * H / 1080)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,2,0,1,0,0,5,0,0,0,1
 Style: Label,Hiragino Sans GB,{round(66 * H / 1080)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,{round(3 * H / 1080)},0,4,0,0,0,1
+Style: Dark,Hiragino Sans GB,{round(66 * H / 1080)},&H00000000,&H00000000,&H00FFFFFF,&H00000000,1,0,0,0,100,100,0,0,1,{round(6 * H / 1080)},0,4,0,0,0,1
 Style: Pink,Hiragino Sans GB,{round(112 * H / 1080)},&H006A2AF0,&H006A2AF0,&H00FFFFFF,&H00000000,1,0,0,0,100,100,2,0,1,{round(5 * H / 1080)},0,5,0,0,0,1
 
 [Events]
@@ -414,9 +429,34 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return od
 
 
+def restyle(v, d, ff):
+    """一覧の「Label」の行だけ、文字の色(白い文字か、黒い文字に白いふちか)と大きさを測り直す。訳はそのまま"""
+    p = os.path.join(d, 'work', 'telop_list.tsv')
+    lines = open(p, encoding='utf-8').read().splitlines()
+    out = [lines[0]]; n = 0
+    for l in lines[1:]:
+        c = l.split('\t')
+        r = dict(zip(COLS, c))
+        if len(c) == len(COLS) and r['kind'] == 'overlay' and r['style'] in ('Label', 'Dark'):
+            crop = tuple(int(r[k]) for k in ('x', 'y', 'w', 'h'))
+            col, colored = text_color(ff, v, crop, (float(r['start']) + float(r['end'])) / 2)
+            if colored is not True:
+                st, fs = style_of('overlay', colored, crop[3])
+                if (st, str(fs)) != (r['style'], r['fs']):
+                    n += 1
+                r['style'], r['fs'], r['color'] = st, str(fs), col
+                c = [r[k] for k in COLS]
+        out.append('\t'.join(c))
+    shutil.copy(p, p + '.before_restyle')
+    open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+    print('restyle', n, '行を直しました')
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'scan':
         scan(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] if len(sys.argv) > 6 else None)
+    elif cmd == 'restyle':
+        restyle(sys.argv[2], sys.argv[3], sys.argv[4])
     elif cmd == 'build':
         build(sys.argv[2], sys.argv[3], sys.argv[4])

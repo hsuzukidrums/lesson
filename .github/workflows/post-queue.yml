@@ -27,6 +27,14 @@ jobs:
       - name: 点検（決まりに合わないものは赤く出る。そのものだけ出さず、他は出す）
         continue-on-error: true
         run: python3 tools/post/run.py --check
+      - name: FB・Threads 1日3本の予定表から投稿を作る（文は予定表のまま。投稿はしない）
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check')
+        continue-on-error: true
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/post/fb_sync.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
       - name: 投稿
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check')
         env:

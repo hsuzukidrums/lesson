@@ -61,3 +61,10 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 ## 二重投稿の防止（台帳）
 - 出す前に Dropbox の `/post-bot/posted.json` に「出し始めた」と書き、台帳に同じ名前があれば出さない（記録の保存に失敗しても二度は出ない）。台帳が読めないときは出さずに次の回を待つ。60日より古い記録は自動で落とす。
 - 失敗した予約・途中で止まった予約を出し直すときは、**別のファイル名で置き直す**（同じ名前だと台帳にあるので出ない）。途中で止まった記録が見つかったときは、ワークフローが赤くなるので、SNSで出たかを確かめる。
+
+## FB・Threads 1日3本（fb_sync.py）
+- 予定表は `post-queue/fb_threads.json`（9:00/12:00/19:00。鈴木さんOK済み 12/10）。新しい分はここに足す（文は鈴木さんOK済みのものだけ）。
+- 10分おきに、動画が `/sns_queue/fb/<yt>.mp4|.mov` に届いた分のFacebook投稿と、静止画 `/sns_queue/threads_<yt>.jpg` を使うThreads投稿を items に作る。静止画がなければ動画の40%の所から作る。
+- 前にFacebookで予約済み（fb_video あり）・Threadsで出し済み（threads あり）の分は作らない。
+- 個人ページへのシェア用に `post-queue/fb_share.json`（reel_url と shared）を作る。シェアは拡張機能がする。
+- Threads は鍵（THREADS_TOKEN）が入るまで出さずに待つ。

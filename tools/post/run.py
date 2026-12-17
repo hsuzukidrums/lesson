@@ -163,7 +163,11 @@ def process(items, dry, used, failed_media):
             except Exception:  # noqa: BLE001
                 ready = False
             if not ready:
-                print(f"待機 {name}: 動画・画像がまだDropboxにない（{it['media']}）。次の回にもう一度見る"); continue
+                print(f"待機 {name}: 動画・画像がまだDropboxにない（{it['media']}）。次の回にもう一度見る")
+                if t - parse_at(it["at"]) > dt.timedelta(minutes=30):  # 置き場所の書き間違いなどに気づけるよう赤くする
+                    print(f"  ⚠ {name}: 予定の時刻から30分たっても動画・画像がない")
+                    failed += 1
+                continue
         # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
         #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）
         try:

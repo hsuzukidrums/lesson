@@ -241,25 +241,48 @@ def _xfade_xml(pl, st, d, sfd, gain_db=0.0):
     return attrs, f'<adjust-volume{amt}><param name="amount">{inner}</param></adjust-volume>'
 
 
-def export_cuts(src, ranges, path, name=None, markers=()):
+def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None, voff=0.0):
     """1本の素材の区間 [[s,e],...] を並べた1段のタイムライン(ロングのジェットカット用)。
-    markers = [(元の秒, 名前)] はその位置のクリップに印(マーカー)を付ける(冒頭のあいさつのテイクなど)。"""
+    markers = [(元の秒, 名前)] はその位置のクリップに印(マーカー)を付ける(冒頭のあいさつのテイクなど)。
+    titles = [(元の秒, 秒数, 文字)] はその位置にテロップを付ける。
+    audio = 別撮りの録音。ranges と markers/titles は録音の秒、映像はカメラ(録音の秒 - voff)を使い、音は録音だけを鳴らす(12/17)。"""
     info = probe(src)
     b = Builder(info["width"], info["height"], frame_dur(info), name=name or os.path.splitext(os.path.basename(path))[0])
     aid, tc0, sfd = b.asset(src)
+    rid = b.asset(audio, audio_only=True)[0] if audio else None
+    adur = None
+    if audio:
+        r = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio], capture_output=True, text=True)
+        adur = float(r.stdout.strip() or 0) or None
     sp = ""
     off = Fr(0)
     n = 0
-    plan = xfade_plan([[a, e, "talk"] for a, e in ranges], info.get("duration"))
+    plan = xfade_plan([[a, e, "talk"] for a, e in ranges], adur if audio else info.get("duration"))
+    q = lambda t: round(Fr(t).limit_denominator(100000) / sfd) * sfd
+    tsn = 0
     for (a, e), pl in zip(ranges, plan):
-        st = round(Fr(a).limit_denominator(100000) / sfd) * sfd
-        en = round(Fr(e).limit_denominator(100000) / sfd) * sfd
+        st = q(a - voff)          # カメラの秒
+        en = q(e - voff)
         d = en - st
-        if d <= 0:
+        if d <= 0 or st < 0:
             continue
         mk = [(t, v) for t, v in markers if a <= t < e]
-        xa, xv = _xfade_xml(pl, st + tc0, d, sfd)
+        tl = [(t, sec, tx) for t, sec, tx in titles if a <= t < e]
+        inner = ""
+        if audio:   # 音は録音を下の段に。カメラの音は鳴らさない
+            xa, xv = _xfade_xml(pl, q(a), d, sfd)
+            inner += (f'<adjust-volume amount="-96dB"/>'
+                      f'<asset-clip ref="{rid}" lane="-1" offset="{T(st + tc0)}" start="{T(q(a))}" duration="{T(d)}"{xa} name="録音" audioRole="dialogue">{xv}</asset-clip>')
+            xa = ""
+        else:
+            xa, xv = _xfade_xml(pl, st + tc0, d, sfd)
+            inner += xv
+        for t, sec, tx in tl:
+            tsn += 1
+            inner += _title_xml(b, 1, q(t - voff) + tc0, q(sec), tx, 64, "&H00000000", 6, int(b.H * 0.74), 80, int(b.W * 0.45), "名前", f"tsn{tsn}")
+        mk = [(t - voff, v) for t, v in mk]
         head = f'      <asset-clip ref="{aid}" offset="{T(off)}" start="{T(st + tc0)}" duration="{T(d)}"{xa} name={quoteattr(os.path.basename(src))} tcFormat="NDF" audioRole="dialogue"'
+        xv = inner
         if mk or xv:
             sp += head + ">" + xv + "\n" + "".join(
                 f'        <marker start="{T(round(Fr(t).limit_denominator(100000) / sfd) * sfd + tc0)}" duration="{T(sfd)}" value={quoteattr(v)}/>\n'

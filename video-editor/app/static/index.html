@@ -207,7 +207,8 @@ small.hint{display:block;color:var(--sub);margin-top:6px}
       <div><label>口ぐせ（えー等）</label><select id="ll-fil"><option value="1" selected>切る</option><option value="0">残す</option></select></div>
       <div><label>詰め具合</label><select id="ll-str"><option selected>ロング</option><option>やさしく</option><option>ふつう</option></select></div>
     </div>
-    <small class="hint">元の動画を直接使うので、音も映像も書き換えません。切りすぎ・切り残しは Final Cut で直せます。</small>
+    <label style="margin-top:8px">別撮りの録音（あれば。ファイルの場所を貼る）</label><input type="text" id="ll-audio" placeholder="例: /Users/…/IMG_8431_整音3.wav">
+    <small class="hint">元の動画を直接使うので、音も映像も書き換えません。録音があれば、映像はカメラ・音は録音を使います。冒頭のあいさつは全部のテイクを残して「あいさつ1、2…」の印と名前のテロップを付けるので、Final Cut で選んでください。</small>
     <div style="margin-top:14px"><button class="main" onclick="makeLong()">作る</button></div>
   </div>
   <div class="card" id="ll-job" style="display:none"></div>
@@ -416,7 +417,7 @@ async function makeLive(mode){
 }
 // ---------- ロング / 指示書 ----------
 async function makeLong(){if(!S.ll.path)return alert("先に動画を選んでください");
-  const {job}=await api("/api/long",{src:S.ll.path,fillers:$("ll-fil").value==="1",strength:$("ll-str").value});
+  const {job}=await api("/api/long",{src:S.ll.path,fillers:$("ll-fil").value==="1",strength:$("ll-str").value,audio:$("ll-audio").value.trim()});
   watch(job,$("ll-job"),(r,box)=>box.insertAdjacentHTML("beforeend",`<p class="ok">✓ ${r.before_min}分 → ${r.after_min}分（${r.clips}か所）</p><button class="sub" onclick='reveal(${JSON.stringify(r.out)})'>Finderで見る</button><div class="path">${esc(r.out)}</div><p class="muted">Final Cut の「ファイル → 読み込む → XML」で開けます。</p>`))}
 async function makeSpec(){let p=(await api("/api/pick",{prompt:"指示書（spec.json）を選んでください"})).path;if(!p){p=prompt("指示書の場所（パス）");if(!p)return}
   const {job}=await api("/api/spec",{path:p});watch(job,$("sp-job"),(r,box)=>box.insertAdjacentHTML("beforeend",resultHTML(r)))}

@@ -387,7 +387,8 @@ def job_marks(src, log, progress):
 def job_long(req, log, progress):
     od = os.path.join(out_dir(), "レッスンロング")
     os.makedirs(od, exist_ok=True)
-    return lesson_long.make(req["src"], od, req.get("strength", "ロング"), req.get("fillers", True), True, log=log, progress=progress)
+    return lesson_long.make(req["src"], od, req.get("strength", "ロング"), req.get("fillers", True), True, log=log, progress=progress,
+                            audio=req.get("audio") or None)
 
 
 # ---------- サーバー ----------

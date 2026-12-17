@@ -4,23 +4,32 @@ import json
 import os
 import re
 
-from . import jetcut
+from . import jetcut, rules
 from .common import EditError, probe
 from .fcpxml import export_cuts
 from .transcribe import transcribe
 
 
-def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True, log=print, progress=None):
+def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True, log=print, progress=None, audio=None):
+    """audio = 別撮りの録音(あれば)。映像はカメラ、音は録音を使う(12/17 鈴木さんの編集3本とも同じ)。"""
     info = probe(src)
+    voff = 0.0
+    asrc = src
+    if audio:
+        from .align import offset_between
+        voff = offset_between(src, audio)
+        asrc = audio
+        log(f"  別撮りの録音を使います(録音はカメラより {voff:+.2f}秒)")
     words = []
     if use_words:
         try:
-            tr = transcribe(src, log=log, progress=(lambda p: progress(p * 0.7)) if progress else None)
+            tr = transcribe(asrc, log=log, progress=(lambda p: progress(p * 0.7)) if progress else None)
             words = tr["words"]
         except EditError as e:
             log(str(e) + "（音の大きさだけで詰めます）")
     log("ジェットカットの位置を決めています")
-    rs = jetcut.keep_ranges(src, 0.0, info["duration"], words, strength, info["fps"], remove_fillers, log=log)
+    end = info["duration"] + voff
+    rs = jetcut.keep_ranges(asrc, max(0.0, voff), end, words, strength, info["fps"], remove_fillers, log=log)
     takes = greeting_takes(words)
     if takes:   # 冒頭のあいさつは言い直しも全部残し、鈴木さんが選ぶ(12/17)
         rs = _union(rs, [[max(0.0, a - 0.1), b + 0.15] for a, b in takes])
@@ -29,8 +38,10 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
     name = os.path.splitext(os.path.basename(src))[0]
     path = os.path.join(out_dir, f"{name}_ジェットカット_FinalCut用.fcpxml")
     n, total = export_cuts(src, rs, path, name=f"{name} ジェットカット",
-                           markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)])
-    json.dump({"src": src, "ranges": rs, "greeting_takes": takes}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
+                           markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)],
+                           titles=[(a, rules.LONG_NAME_SEC, rules.LONG_NAME_TELOP) for a, _ in takes],   # あいさつと同時に名前(12/17)
+                           audio=audio, voff=voff)
+    json.dump({"src": src, "audio": audio, "voff": voff, "ranges": rs, "greeting_takes": takes}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
     if progress:
         progress(1.0)
     return {"out": path, "clips": n, "before_min": round(info["duration"] / 60, 1), "after_min": round(total / 60, 1),

@@ -94,20 +94,57 @@ def main():
     if check:
         print(f"{len(items)}件中 NG {problems}件")
         sys.exit(1 if problems else 0)
+    failed, used, failed_media = 0, set(), set()
+    failed += process(items, dry, used, failed_media)
     # GitHub の定期実行は10分おきの予定でも40分ほどあくことがある。
-    # --wait N のときは、N分以内に時刻が来る予約があれば、その時刻まで待ってから出す（遅れを防ぐ）
+    # --wait N のときは、時刻が来ているものを先に出したあと、N分以内に時刻が来る予約があれば
+    # その時刻まで1回だけ待ち、出す直前に GitHub の最新の予約を読み直して出す（待つ間に消した・直した予約が効く）
     if "--wait" in sys.argv and not dry:
         lim = int(sys.argv[sys.argv.index("--wait") + 1])
-        soon = [parse_at(it["at"]) for _, it in items if not rules.check(it)
+        soon = [parse_at(it["at"]) for p, it in items if os.path.exists(p) and not rules.check(it)
                 and now() < parse_at(it["at"]) <= now() + dt.timedelta(minutes=lim)]
         if soon:
             wait = (min(soon) - now()).total_seconds()
             print(f"{min(soon):%H:%M} の予約まで {int(wait // 60)}分待ちます", flush=True)
             time.sleep(max(0, wait) + 5)
+            fresh = reload_from_origin()
+            if fresh is None:
+                print("最新の予約を読めないので、待った分は出さずに次の回へ")
+            else:
+                failed += process(fresh, dry, used, failed_media)
+    cleanup(used, failed_media)
+    sys.exit(1 if failed else 0)
 
+
+def reload_from_origin():
+    """GitHub の最新（origin/main）の予約を読み直し、手元の items をそれに合わせる。読めなければ None。"""
+    import subprocess
+    try:
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True, timeout=120)
+        names = subprocess.run(["git", "ls-tree", "--name-only", "origin/main", "post-queue/items/"], cwd=ROOT,
+                               check=True, capture_output=True, text=True, timeout=60).stdout.split()
+    except Exception as e:  # noqa: BLE001
+        print(f"読み直しに失敗（{type(e).__name__}）")
+        return None
+    remote = {os.path.basename(n) for n in names if n.endswith(".json")}
+    for p in glob.glob(os.path.join(ITEMS, "*.json")):
+        if os.path.basename(p) not in remote:
+            os.remove(p)  # 待つ間に消された予約は出さない（手元の写しを消すだけ）
+    for n in remote:
+        if os.path.exists(os.path.join(DONE, n)):
+            continue  # この回ですでに出したもの
+        try:
+            raw = subprocess.run(["git", "show", f"origin/main:post-queue/items/{n}"], cwd=ROOT, check=True,
+                                 capture_output=True, timeout=60).stdout
+        except Exception:  # noqa: BLE001
+            return None
+        open(os.path.join(ITEMS, n), "wb").write(raw)
+    return load_items()
+
+
+def process(items, dry, used, failed_media):
     t = now()
     failed = 0
-    used, failed_media = set(), set()
     for path, it in items:
         if rules.check(it):
             continue  # 決まりに合わないものは出さない（--check で理由が見える）
@@ -169,8 +206,7 @@ def main():
         print(f"  済み: {res.get('url') or res.get('id')}")
         if it.get("media") and not it.get("keep"):
             used.add(it["media"])
-    cleanup(used, failed_media)
-    sys.exit(1 if failed else 0)
+    return failed
 
 
 def cleanup(used, failed_media):

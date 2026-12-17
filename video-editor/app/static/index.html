@@ -314,7 +314,7 @@ async function okList(){
   if(!r.items.length){box.innerHTML='<p class="muted">確認待ちの動画はありません</p>';return}
   box.innerHTML=r.items.map((it,i)=>{
     const dr=(it.drafts||[]).map(d=>`<li>${esc(d.at||'')} ${esc(d.platform||'')} ${esc(d.kind||'')}<br>${Object.keys(d).filter(k=>!['platform','kind','at','media','ok'].includes(k)).map(k=>`<div><span class="muted">${esc(k)}：</span><span style="white-space:pre-wrap">${esc(typeof d[k]==='string'?d[k]:JSON.stringify(d[k]))}</span></div>`).join('')}</li>`).join('')||'<li class="muted">予約の下書きはまだありません（OKの記録だけ残します）</li>';
-    const done=it.ok?`<span class="ok">✓ OK済み（${esc(it.ok.ok||'')}）予約 ${it.ok.placed.length}件</span>`:`<button class="main" id="okb${i}" onclick='okGo(${JSON.stringify(it.name)},${JSON.stringify(it.hash)},${i})'>OK</button>`;
+    const done=it.ok?`<span class="ok">✓ OK済み（${esc(it.ok.ok||'')}）予約 ${it.ok.placed.length}件</span>`+((it.ok.late||[]).length?`<br><span class="ng">置いていない下書き：${esc(it.ok.late.join('／'))}（担当が直して出し直します）</span>`:''):`<button class="main" id="okb${i}" onclick='okGo(${JSON.stringify(it.name)},${JSON.stringify(it.hash)},${i})'>OK</button>`;
     return `<div class="card" style="margin:14px 0;padding:12px;border:1px solid #333;border-radius:10px"><b>${esc(it.name)}</b> <span class="muted">${it.duration||''}秒</span>
       <video controls preload="metadata" src="/media?p=${encodeURIComponent(it.video)}" style="max-height:420px;width:auto;display:block;margin:8px 0"></video>
       <ul>${dr}</ul>${(it.warn||[]).length?'<p class="muted">注意：'+it.warn.map(w=>esc(w.id+' '+w.note)).join('／')+'</p>':''}

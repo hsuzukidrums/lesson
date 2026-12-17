@@ -76,6 +76,30 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
             i0, i1 = max(0, int((e0 - t0) / hop) - 2), min(n, int(np.ceil((s1 - t0) / hop)) + 2)
             fill[i0:i1] = True
             kill[i0:i1] = False
+    # 聞き取りが文字にしなかった短い声(「えー」「あのー」など)を切る(12/17)
+    unworded = []
+    if remove_fillers and words:
+        lo, hi = rules.JET_UNWORDED
+        q = int(rules.JET_UNWORDED_QUIET / hop)
+        near = np.zeros(n, bool)
+        for s, e, w in words:
+            near[max(0, int((s - t0) / hop) - 10):min(n, int(np.ceil((e - t0) / hop)) + 10)] = True
+        i = 0
+        while i < n:
+            if on[i]:
+                j = i
+                while j < n and on[j]:
+                    j += 1
+                d = (j - i) * hop
+                if lo <= d <= hi and not near[i:j].any() and i - q >= 0 and j + q <= n \
+                        and not on[i - q:i].any() and not on[j:j + q].any() and not fill[i:j].any():
+                    kill[i:j] = True
+                    unworded.append((t0 + i * hop, d))
+                i = j
+            else:
+                i += 1
+        if unworded and log:
+            log("  口ぐせらしい声を切りました(聞き取りに文字がない短い声): " + "、".join(f"{t:.1f}秒({d:.1f}秒)" for t, d in unworded[:8]))
     keep = (on | fill) & ~kill
     # 言葉の頭・おしりの小さな音まで広げる(子音の立ち上がりや息の音を削らない)
     soft = db > (thr - rules.JET_SOFT_DB)

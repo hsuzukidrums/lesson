@@ -13,7 +13,7 @@ post-queue/items/*.json に置いた「鈴木さんのOK済みの投稿」を、
   {"platform": "instagram", "kind": "reel", "at": "2026-12-16T10:00",
    "caption": "...", "media": "/sns_queue/xxx.mp4", "ok": "鈴木さんOKのメッセージid など"}
 """
-import datetime as dt, glob, json, os, re, shutil, sys, traceback
+import datetime as dt, glob, json, os, re, shutil, sys, time, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -94,10 +94,50 @@ def main():
     if check:
         print(f"{len(items)}件中 NG {problems}件")
         sys.exit(1 if problems else 0)
+    failed, used, failed_media = 0, set(), set()
+    failed += process(items, dry, used, failed_media)
+    # GitHub の定期実行は10分おきの予定でも40分ほどあくことがある。
+    # --wait N のときは、時刻が来ているものを先に出したあと、N分以内に時刻が来る予約があれば
+    # その時刻まで1回だけ待ち、出す直前に GitHub の最新の予約を読み直して出す（待つ間に消した・直した予約が効く）
+    if "--wait" in sys.argv and not dry:
+        lim = int(sys.argv[sys.argv.index("--wait") + 1])
+        soon = [parse_at(it["at"]) for p, it in items if os.path.exists(p) and not rules.check(it)
+                and now() < parse_at(it["at"]) <= now() + dt.timedelta(minutes=lim)]
+        if soon:
+            wait = (min(soon) - now()).total_seconds()
+            print(f"{min(soon):%H:%M} の予約まで {int(wait // 60)}分待ちます", flush=True)
+            time.sleep(max(0, wait) + 5)
+            fresh = reload_from_origin()
+            if fresh is None:
+                print("最新の予約を読めないので、待った分は出さずに次の回へ")
+            else:
+                failed += process(fresh, dry, used, failed_media)
+    cleanup(used, failed_media)
+    sys.exit(1 if failed else 0)
 
+
+def reload_from_origin():
+    """1回目に出した分の記録をコミットし、git pull --rebase で最新の main に乗ってから予約を読み直す。
+    待つ間に消された予約は消え、直された予約は新しい中身になる。失敗したら None（待った分は出さない）。"""
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=ROOT, check=True, timeout=120, capture_output=True, text=True)
+    try:
+        git("add", "-A", "post-queue")
+        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
+            git("commit", "-q", "-m", "予約・アップ係 投稿記録")
+        git("pull", "-q", "--rebase", "origin", "main")
+    except Exception as e:  # noqa: BLE001
+        subprocess.run(["git", "rebase", "--abort"], cwd=ROOT, capture_output=True)
+        print(f"最新の予約に合わせられなかった（{type(e).__name__}）")
+        return None
+    return load_items()
+
+
+def process(items, dry, used, failed_media):
     t = now()
     failed = 0
-    used, failed_media = set(), set()
     for path, it in items:
         if rules.check(it):
             continue  # 決まりに合わないものは出さない（--check で理由が見える）
@@ -159,8 +199,7 @@ def main():
         print(f"  済み: {res.get('url') or res.get('id')}")
         if it.get("media") and not it.get("keep"):
             used.add(it["media"])
-    cleanup(used, failed_media)
-    sys.exit(1 if failed else 0)
+    return failed
 
 
 def cleanup(used, failed_media):

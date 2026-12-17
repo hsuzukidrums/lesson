@@ -30,7 +30,7 @@ ACCEPT = {"x": (".mp4",), "instagram": (".mp4",), "facebook": (".mp4", ".mov"), 
 # SNS 用の写しを「映像はそのまま・音だけ AAC 48kHz 320kbps の .mp4」にする。鈴木さんの OK が出るまでオフ(音の決まりに関わるため)
 SNS_AAC_COPY = True   # 12/17 鈴木さん OK「ok」(インスタ・Threads・X 用の写しだけ)
 AAC_PLATFORMS = {"instagram", "threads", "x"}
-LATE_MIN = 30   # 予約の時刻まで30分を切った下書きは置かない(動画が Dropbox に上がりきらないうちに時刻が来るため)
+LATE_MIN = 5    # 予約の時刻まで5分を切った下書きは置かない(12/17 予約・アップ係が「動画がまだなら待つ」に直したので30分→5分)
 
 
 def drafts_hash(drafts):

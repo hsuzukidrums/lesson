@@ -28,7 +28,8 @@ QUEUE_PLATFORMS = {"instagram", "facebook", "threads", "x"}
 # インスタ・Threads は音が AAC でないと通らないおそれが高い(予約・アップ係 12/17)。PCM の .mov は置かない
 ACCEPT = {"x": (".mp4",), "instagram": (".mp4",), "facebook": (".mp4", ".mov"), "threads": (".mp4",)}
 # SNS 用の写しを「映像はそのまま・音だけ AAC 48kHz 320kbps の .mp4」にする。鈴木さんの OK が出るまでオフ(音の決まりに関わるため)
-SNS_AAC_COPY = False
+SNS_AAC_COPY = True   # 12/17 鈴木さん OK「ok」(インスタ・Threads・X 用の写しだけ)
+AAC_PLATFORMS = {"instagram", "threads", "x"}
 LATE_MIN = 30   # 予約の時刻まで30分を切った下書きは置かない(動画が Dropbox に上がりきらないうちに時刻が来るため)
 
 
@@ -129,32 +130,41 @@ def approve(out_root, name, seen_hash, log=print):
         # 投稿には仕上がり(音が元のまま)だけを使う。確認用 mp4 を代わりにしない(決まり C4/D1)
         if not src or not os.path.exists(src) or src.endswith("_確認用.mp4"):
             raise ValueError("仕上がりの動画(投稿用)が見つかりません。確認用の動画は投稿に使えないので止めました")
-        if SNS_AAC_COPY and src.lower().endswith(".mov"):
-            src = _aac_copy(src, log)
-        ext = os.path.splitext(src)[1].lower()
-        ok_q = []
-        for x in queue:
-            if ext not in ACCEPT.get(x["platform"], ()):
-                rec["late"].append(f"{x['platform']}: {ext} の動画は受け付けないので置きませんでした(担当に知らせてください)")
-            else:
-                ok_q.append(x)
-        queue = ok_q
         sd = sns_dir()
         if not os.path.isdir(sd):
             raise ValueError("Dropbox の sns_queue フォルダが見つかりません")
-        base = re.sub(r"[^\w\-.]", "_", name)[:60] + os.path.splitext(src)[1]
-        dst = os.path.join(sd, base)
-        if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
-            tmp = dst + ".part"
-            shutil.copy2(src, tmp)                 # 一時の名前で書いてから名前を変える(半端なファイルを「もうある」と見なさない)
-            os.replace(tmp, dst)
-        media = "/sns_queue/" + base
+        # インスタ・Threads・X には、音だけ AAC にした .mp4 の写しを使う(12/17 鈴木さん OK)。Facebook は仕上がりのまま
+        files = {}
+        def put(path):
+            if path in files:
+                return files[path]
+            base = re.sub(r"[^\w\-.]", "_", os.path.splitext(os.path.basename(path))[0])[:60] + os.path.splitext(path)[1]
+            dst = os.path.join(sd, base)
+            if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(path):
+                tmp = dst + ".part"
+                shutil.copy2(path, tmp)            # 一時の名前で書いてから名前を変える(半端なファイルを「もうある」と見なさない)
+                os.replace(tmp, dst)
+            files[path] = "/sns_queue/" + base
+            return files[path]
+        ok_q = []
+        for x in queue:
+            use = src
+            if x["platform"] in AAC_PLATFORMS and SNS_AAC_COPY and src.lower().endswith(".mov"):
+                use = _aac_copy(src, log)
+            ext = os.path.splitext(use)[1].lower()
+            if ext not in ACCEPT.get(x["platform"], ()):
+                rec["late"].append(f"{x['platform']}: {ext} の動画は受け付けないので置きませんでした(担当に知らせてください)")
+                continue
+            x = dict(x)
+            x["media"] = put(use)
+            ok_q.append(x)
+        queue = ok_q
+        media = sorted(set(files.values()))
         tok = _token()
         if not tok:
             raise ValueError("GitHub の書き込み鍵がまだありません（キーチェーンの「動画編集_github」）")
         for x in queue:
             x = dict(x)
-            x.setdefault("media", media)
             x["ok"] = okmsg
             m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})", x.get("at", ""))
             if not m:
@@ -181,13 +191,16 @@ def approve(out_root, name, seen_hash, log=print):
 
 
 def _aac_copy(src, log=print):
-    """SNS 用の写し: 映像はコピー、音だけ AAC 48kHz 320kbps の .mp4(音量・音色は変えない)。"""
-    from .common import FFMPEG, run
+    """SNS 用の写し: 映像はコピー、音だけ AAC 48kHz 320kbps の .mp4(音量・音色は変えない)。数秒で終わるので順番待ちは通さない。"""
+    from .common import FFMPEG
     dst = os.path.splitext(src)[0] + "_SNS用.mp4"
     if not os.path.exists(dst):
-        tmp = dst + ".part.mp4"
-        run([FFMPEG, "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
-             "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", tmp])
+        tmp = dst[:-4] + ".part.mp4"
+        r = subprocess.run([FFMPEG, "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
+                            "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", tmp],
+                           capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            raise ValueError("SNS用の写しを作れませんでした: " + r.stderr[-200:])
         os.replace(tmp, dst)
         log(f"  SNS用の写し {os.path.basename(dst)}")
     return dst

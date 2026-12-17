@@ -120,6 +120,16 @@ def main():
                 if video:
                     write(item_path(e, "facebook"), {"platform": "facebook", "kind": "video", "at": s_at, "text": e["text"],
                                                      "media": video, "keep": keep, "ok": OK, "yt": e["yt"]}, dry)
+            if video and not dry and not e.get("threads") and not (e.get("still") and media.exists(e["still"])) \
+                    and e.get("still_failed") != today and stills_made < 2:
+                # Threads用の静止画は、FBの投稿で動画が消される前に作っておく
+                stills_made += 1
+                try:
+                    e["still"] = make_still(media, video, e["yt"])
+                except Exception as x:  # noqa: BLE001
+                    e["still_failed"] = today
+                    print(f"⚠ {s_at} 静止画を作れなかった（{type(x).__name__}）。明日まで試さない（{e['yt']}）")
+                changed = True
             if st.get("threads") and not e.get("threads") and not made(e, "threads"):
                 still = e.get("still")
                 if not (still and media.exists(still)):

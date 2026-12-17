@@ -92,6 +92,8 @@ def main():
     import shutil
     import media
     st = load_settings()
+    if dry:  # 表示だけのときは、切り替える前でも両方の予定を見せる
+        st = {"facebook": True, "threads": True}
     print(f"作る：Facebook={'する' if st.get('facebook') else 'しない'} / Threads={'する' if st.get('threads') else 'しない'}"
           f"（ffmpeg {'あり' if shutil.which('ffmpeg') and shutil.which('ffprobe') else 'なし'}）")
     plan = json.loads(PLAN.read_text())

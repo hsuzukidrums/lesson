@@ -261,6 +261,7 @@ def job_lesson_short(req, log, progress):
     fp = fx.export_short(S2, caps2, tail, out[:-4] + "_FinalCut用.fcpxml")
     rep["fcpxml"] = fp
     rep["ranges"] = R
+    rep["caps_from"] = "fixed" if (req.get("ranges") or req.get("caps_src")) else "auto"
     rep["caps"] = [{"t": t, "e": e, "text": x} for t, e, x in caps2]
     # 書き出したあと、仕上がりの音を聞き取って字幕の時刻が声と0.3秒以内か確かめる(12/16)
     try:

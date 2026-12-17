@@ -9,6 +9,8 @@
   K3 音: 音量以外は元の素材と同じ(書き出しのときの照合の結果)
   K4 被り: 題名・字幕・生徒募集が、ショートの型(720x1280 を 1080x1920 に広げたもの)の見える範囲に収まる。字幕が出ている全部の時刻で確かめる
   K5 字幕の長さ: 0.8 秒未満の字幕がない
+  K10 字幕が聞き取りのまま(指示書なし)なら不合格
+  K11 行の頭が「は」「が」などの助詞(注意だけ)
   K6 字幕と声: 字幕の出る時刻が声と 0.3 秒以内(聞き取りが言葉を拾えなかった字幕は数えない。参考として出す)
   K7 向き: 絵が横に寝ていない(ライブは向きの静止画を残す。縦長の素材を回さずに横の書き出しにしていない)
   K8 確認用: 確認用の mp4(H.264+AAC)ができていて、再生できる長さがある
@@ -16,6 +18,7 @@
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -70,6 +73,10 @@ def run(rep, kind, out_root):
         if soft:
             note += ("　" if note else "") + f"(聞き取りが拾えなかった字幕 {len(soft)}枚は担当が目で確かめる)"
         items.append(_item("K6", not hard, note, warn=True))
+        # 聞き取りのままの字幕は確認待ちに回さない(12/17 動画編集プロ)
+        items.append(_item("K10", rep.get("caps_from") != "auto", "字幕が聞き取りのままです。文を直して(字幕の指示書)から作り直してください" if rep.get("caps_from") == "auto" else ""))
+        odd = [ln for c in caps for ln in c["text"].split("\n") if re.match(r"^[はがをへ](?![ぁ-ん])|^[はがをへ][、 ]", ln)]
+        items.append(_item("K11", not odd, "助詞で始まる行: " + "／".join(odd[:4]) if odd else "", warn=True))
     else:
         items.append(_item("K7", bool(rep.get("still")), os.path.basename(rep.get("still") or "")))
     pv = rep.get("preview") or ""
@@ -120,7 +127,7 @@ def run(rep, kind, out_root):
 
 
 LABEL = {"K1": "縦1080x1920", "K2": "59.5秒以内", "K3": "音は音量以外そのまま", "K4": "被り(型の見える範囲)",
-         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし"}
+         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない"}
 
 
 def summary_text(res):

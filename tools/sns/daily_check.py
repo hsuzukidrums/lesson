@@ -145,7 +145,60 @@ def yt_section(hist):
             continue
         s = v["statistics"]
         L.append(f"| {t:%m/%d %H:%M} | {v['snippet']['title'][:40]} | {int(s.get('viewCount', 0)):,} | {s.get('likeCount', '—')} | {age:.1f}日 |")
+    if TODAY.weekday() == 3 or "--weekly" in sys.argv:
+        L += yt_weekly(H)
     return L, {"yt_subs": subs, "yt_views": views}
+
+
+# ---------- 木曜だけ: 海外・翻訳・流入（YouTube Analytics）と、公式の発表の定点チェック ----------
+def yt_weekly(H):
+    end = TODAY - dt.timedelta(days=2)
+    start = end - dt.timedelta(days=27)
+    base = f"https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate={start}&endDate={end}&metrics=views"
+    L = [f"\n### 海外・翻訳・外部流入（{start}〜{end}、28日）",
+         "（吹き替え・字幕の言語別はAPIに無いので、YouTube Studioの詳細モードでだけ見られる）"]
+    for title, q, n in (("国", "&dimensions=country&sort=-views&maxResults=15", 12),
+                        ("題名・説明の言語", "&dimensions=videoMetadataLanguage&sort=-views&maxResults=15", 10),
+                        ("外部サイト", "&dimensions=insightTrafficSourceDetail&filters=insightTrafficSourceType==EXT_URL&sort=-views&maxResults=15", 10)):
+        try:
+            rows = http_json(base + q, H).get("rows", [])
+            L.append(f"- {title}: " + "、".join(f"{k or '区別なし'} {v:,}" for k, v in rows[:n]))
+        except Exception as e:
+            L.append(f"- {title}: 取得できず（{str(e)[:80]}）")
+    return L
+
+
+FEEDS = (("YouTube公式ブログ", "https://blog.youtube/rss/"),
+         ("Creator Insider（YouTubeの中の人）", "https://www.youtube.com/feeds/videos.xml?channel_id=UCGg-UqjRgzhYDPJMr-9HXCg"))
+
+
+def feeds_section():
+    import re
+    L = ["## 公式の発表（直近7日の新着の題だけ。中身を読むかは木曜にClaudeが決める）"]
+    for name, url in FEEDS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            xml = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+            items = re.findall(r"<(?:item|entry)>(.*?)</(?:item|entry)>", xml, re.S)
+            new = []
+            for it in items[:20]:
+                t = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", it, re.S)
+                d = re.search(r"<(?:pubDate|published)>(.*?)</", it, re.S)
+                l = re.search(r"<link>(.*?)</link>|<link[^>]*href=\"([^\"]+)\"", it, re.S)
+                when = None
+                if d:
+                    for fmt in ("%a, %d %b %Y %H:%M:%S %z", "%Y-%m-%dT%H:%M:%S%z"):
+                        try:
+                            when = dt.datetime.strptime(d.group(1).strip().replace("GMT", "+0000"), fmt)
+                            break
+                        except ValueError:
+                            pass
+                if when and (NOW - when).days <= 7 and t:
+                    new.append(f"- {name}: {t.group(1).strip()[:80]} {(l.group(1) or l.group(2) or '').strip() if l else ''}")
+            L += new or [f"- {name}: 新着なし"]
+        except Exception as e:
+            L.append(f"- {name}: 取得できず（{str(e)[:60]}）")
+    return L
 
 
 # ---------- X ----------
@@ -185,7 +238,8 @@ def main():
         hist = {}
     ig, ig_h = ig_section(hist)
     yt, yt_h = yt_section(hist)
-    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + yt + [""] + x_section()) + "\n"
+    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + yt + [""] + x_section()
+                     + ([""] + feeds_section() if TODAY.weekday() == 3 or "--weekly" in sys.argv else [])) + "\n"
     hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **yt_h}
     if "--dry" in sys.argv:
         print(body)

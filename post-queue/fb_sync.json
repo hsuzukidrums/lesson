@@ -1,0 +1,1 @@
+{"_説明": "FB・Threads 1日3本を予約・アップ係で作るかどうか。Claudeの定期実行から外した日に true にする（二重投稿を防ぐ）", "facebook": true, "threads": false}

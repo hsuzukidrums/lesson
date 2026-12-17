@@ -94,3 +94,10 @@ def write_json(path, obj):
 
 
 import urllib.error  # noqa: E402
+
+
+def upload(path, data):
+    req = urllib.request.Request("https://content.dropboxapi.com/2/files/upload", data,
+                                 {"Authorization": "Bearer " + _token(), "Content-Type": "application/octet-stream",
+                                  "Dropbox-API-Arg": json.dumps({"path": path, "mode": "overwrite", "mute": True})})
+    urllib.request.urlopen(req, timeout=120).read()

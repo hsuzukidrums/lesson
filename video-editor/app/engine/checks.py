@@ -35,7 +35,12 @@ def verify_lesson(out):
     SR, ch = J["sr"], J["ch"]
     y = load_pcm(out, sr=SR, ch=ch).astype(np.float64)
     src = load_pcm(J["src"], sr=SR, ch=ch).astype(np.float64)
-    ref = np.concatenate([src[a:b] for a, b in (r["src_sample"] for r in J["ranges"])])
+    if J.get("xfade"):   # 話のつなぎ目のクロスフェード(12/17 認められた例外)も同じように作って比べる
+        from .common import xfade_join
+        R = [[r["src"][0], r["src"][1], r.get("kind", "talk")] for r in J["ranges"]]
+        ref = xfade_join(src, R, SR, J["xfade"]).astype(np.float64)
+    else:
+        ref = np.concatenate([src[a:b] for a, b in (r["src_sample"] for r in J["ranges"])])
     SG = float(J.get("src_gain_db") or 0)
     if SG:
         ref = ref * 10 ** (SG / 20)

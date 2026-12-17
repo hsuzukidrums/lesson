@@ -244,3 +244,63 @@ def out_dir():
 def safe_name(s):
     s = re.sub(r'[\\/:*?"<>|\n]+', "_", s).strip() or "動画"
     return s[:80]
+
+
+def xfade_plan(R, src_dur=None):
+    """話のカットのつなぎ目ごとのクロスフェードの計画。R=[[a,b,kind],...](元の秒)。
+    戻り値は各区間の (頭をフェードするか, おしりをフェードするか, 頭に伸ばす秒, おしりに伸ばす秒)。
+    つなぎ目 = 前後とも話で、元の動画で続いていない所。伸ばす余地がなければ伸ばさない(12/17)。"""
+    from . import rules
+    h = rules.XFADE_EXT
+    n = len(R)
+    plan = [[False, False, 0.0, 0.0] for _ in R]
+    for i in range(n - 1):
+        a0, b0, k0 = R[i][:3]
+        a1, b1, k1 = R[i + 1][:3]
+        if k0 != "talk" or k1 != "talk" or abs(a1 - b0) < 1e-3:
+            continue
+        plan[i][1] = plan[i + 1][0] = True
+        near = 0 <= a1 - b0 < 2 * h      # 切った所が短く、伸ばすと同じ音が二重になる
+        if not near and (src_dur is None or b0 + h <= src_dur):
+            plan[i][3] = h
+        if not near and a1 - h >= 0:
+            plan[i + 1][2] = h
+    return plan
+
+
+def xfade_join(x, R, SR, plan):
+    """元の音 x(サンプル×ch) から R をつないだ音を作り、話のつなぎ目だけ S字のクロスフェードにする。長さは区間の合計と同じ。"""
+    from . import rules
+    import numpy as _np
+    parts = []
+    for a, b, *_ in R:
+        k0 = int(round(a * SR)); n = int(round((b - a) * SR))
+        parts.append(x[k0:k0 + n].astype(_np.float32))
+    y = _np.concatenate(parts).copy()
+    pos = _np.cumsum([0] + [len(p) for p in parts])
+    w = int(round(rules.XFADE * SR)); hw = w // 2
+    t = (_np.arange(w) + 0.5) / w
+    fin = (0.5 - 0.5 * _np.cos(_np.pi * t)).astype(_np.float32)   # S字(easeInOut)
+    fout = 1.0 - fin
+    if x.ndim > 1:
+        fin, fout = fin[:, None], fout[:, None]
+    for i in range(len(R) - 1):
+        if not (plan[i][1] and plan[i + 1][0]):
+            continue
+        J = int(pos[i + 1])
+        b0 = int(round(R[i][0] * SR)) + len(parts[i])     # 前の区間の元の終わり
+        a1 = int(round(R[i + 1][0] * SR))                 # 次の区間の元の始まり
+        eo, ei = int(round(plan[i][3] * SR)), int(round(plan[i + 1][2] * SR))
+        # 前のカット: 終わりの hw は元の音、その後ろ eo は伸ばした音。次のカット: 頭の前 ei は伸ばした音
+        pa = x[b0 - hw:b0 + eo].astype(_np.float32) if b0 + eo <= len(x) else None
+        pb = x[a1 - ei:a1 + hw].astype(_np.float32) if a1 - ei >= 0 else None
+        if pa is None or pb is None:
+            continue
+        # 重ねる窓: 出力の J-hw〜J+max(eo,ei)… 長さは w に統一(伸ばせない側はフェードだけ)
+        s0 = J - hw
+        prev = _np.zeros_like(y[s0:s0 + w]); nxt = _np.zeros_like(prev)
+        prev[:len(pa[:w])] = pa[:w]
+        q = pb[-w:] if len(pb) >= w else pb
+        nxt[w - len(q):] = q
+        y[s0:s0 + w] = prev * fout + nxt * fin
+    return y

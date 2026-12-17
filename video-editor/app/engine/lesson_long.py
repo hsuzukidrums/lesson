@@ -2,6 +2,7 @@
 元の動画を直接参照するだけで、音も映像も書き換えない。切りすぎ・切り残しは Final Cut 上で直せる。"""
 import json
 import os
+import re
 
 from . import jetcut
 from .common import EditError, probe
@@ -20,10 +21,58 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
             log(str(e) + "（音の大きさだけで詰めます）")
     log("ジェットカットの位置を決めています")
     rs = jetcut.keep_ranges(src, 0.0, info["duration"], words, strength, info["fps"], remove_fillers, log=log)
+    takes = greeting_takes(words)
+    if takes:   # 冒頭のあいさつは言い直しも全部残し、鈴木さんが選ぶ(12/17)
+        rs = _union(rs, [[max(0.0, a - 0.1), b + 0.15] for a, b in takes])
+        log(f"  冒頭のあいさつ {len(takes)}テイクを全部残しました(Final Cut の印「あいさつ1〜」から選んでください): "
+            + "、".join(f"{a:.1f}秒" for a, _ in takes))
     name = os.path.splitext(os.path.basename(src))[0]
     path = os.path.join(out_dir, f"{name}_ジェットカット_FinalCut用.fcpxml")
-    n, total = export_cuts(src, rs, path, name=f"{name} ジェットカット")
-    json.dump({"src": src, "ranges": rs}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
+    n, total = export_cuts(src, rs, path, name=f"{name} ジェットカット",
+                           markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)])
+    json.dump({"src": src, "ranges": rs, "greeting_takes": takes}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
     if progress:
         progress(1.0)
-    return {"out": path, "clips": n, "before_min": round(info["duration"] / 60, 1), "after_min": round(total / 60, 1), "ok": True}
+    return {"out": path, "clips": n, "before_min": round(info["duration"] / 60, 1), "after_min": round(total / 60, 1),
+            "greeting_takes": takes, "ok": True}
+
+
+GREET_WITHIN = 600.0   # 冒頭のあいさつを探す範囲(秒)
+
+
+def greeting_takes(words):
+    """「はい、こんにちは。ドラマーの鈴木宏紀です。」の言い直しをすべて見つける。[(始め, 終わり)]"""
+    ws = [(float(s), float(e), str(w)) for s, e, w in words if float(s) < GREET_WITHIN]
+    text, idx = "", []
+    for k, (s, e, w) in enumerate(ws):
+        for ch in w:
+            text += ch
+            idx.append(k)
+    out = []
+    for m in re.finditer(r"こんにち[はわ]", text):
+        k0 = idx[m.start()]
+        a = ws[k0][0]
+        # 直前の「はい」から
+        pre = text[max(0, m.start() - 6):m.start()]
+        j = pre.rfind("はい")
+        if j >= 0:
+            a = ws[idx[max(0, m.start() - 6) + j]][0]
+        # 「鈴木宏紀です」まで(なければ4秒)
+        rest = text[m.end():m.end() + 30]
+        mm = re.search(r"(鈴木|すずき)[^。]{0,6}?(です|でーす)", rest)
+        b = ws[idx[m.end() + mm.end() - 1]][1] if mm else min(ws[-1][1], ws[k0][1] + 4.0)
+        if out and a < out[-1][1]:
+            continue
+        out.append((round(a, 2), round(b, 2)))
+    return out
+
+
+def _union(rs, add):
+    allr = sorted([list(r) for r in rs] + [list(r) for r in add])
+    res = []
+    for a, b in allr:
+        if res and a <= res[-1][1]:
+            res[-1][1] = max(res[-1][1], b)
+        else:
+            res.append([a, b])
+    return res

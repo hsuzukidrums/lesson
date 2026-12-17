@@ -14,7 +14,7 @@ from fractions import Fraction as Fr
 from xml.sax.saxutils import escape, quoteattr
 
 from . import rules
-from .common import FFPROBE, probe
+from .common import FFPROBE, probe, xfade_plan
 from .textimg import ass_color, font
 
 TITLE_UID = ".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"
@@ -205,9 +205,10 @@ def export_short(S, caps, tail, path):
             title(4, t0, total, rest, L["promo_size"], rules.COLOR_CAP, 7, L["promo_y"] + promo_rest_dy(L), 55, 185, "生徒募集2")
 
     sp = ""
-    for (o, s, d, kind), ch in zip(clips, children):
-        vol = f'<adjust-volume amount="{gain:+.2f}dB"/>' if gain else ""
-        sp += (f'      <asset-clip ref="{aid}" offset="{T(o)}" start="{T(s)}" duration="{T(d)}" name="{"演奏" if kind == "play" else "話"}" tcFormat="NDF" audioRole="dialogue">'
+    xplan = S.get("_xfade") or [[False, False, 0, 0] for _ in clips]
+    for (o, s, d, kind), ch, pl in zip(clips, children, xplan):
+        xa, vol = _xfade_xml(pl, s, d, sfd, gain)
+        sp += (f'      <asset-clip ref="{aid}" offset="{T(o)}" start="{T(s)}" duration="{T(d)}"{xa} name="{"演奏" if kind == "play" else "話"}" tcFormat="NDF" audioRole="dialogue">'
                f'<adjust-conform type="fit"/><adjust-transform position="{posx:.4f} {posy:.4f}" scale="{scale:.5f} {scale:.5f}"/>{vol}'
                + "".join(ch) + "</asset-clip>\n")
     b.write(path, sp, total)
@@ -224,21 +225,47 @@ def _srt_t(t):
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
-def export_cuts(src, ranges, path, name=None):
-    """1本の素材の区間 [[s,e],...] を並べた1段のタイムライン(ロングのジェットカット用)。"""
+def _xfade_xml(pl, st, d, sfd, gain_db=0.0):
+    """話のつなぎ目のクロスフェード(12/17 鈴木さんの Final Cut の使い方と同じ形):
+    音だけ前後へ 0.05秒伸ばし(audioStart/audioDuration)、0.1秒の S字(easeInOut)でフェード。戻り値 (属性, adjust-volume)"""
+    fi, fo, eh, et = pl
+    if not (fi or fo):
+        return "", (f'<adjust-volume amount="{gain_db:+.2f}dB"/>' if gain_db else "")
+    q = lambda t: round(Fr(t).limit_denominator(100000) / sfd) * sfd
+    attrs = ""
+    if eh or et:
+        attrs = f' audioStart="{T(st - q(eh))}" audioDuration="{T(d + q(eh) + q(et))}"'
+    fd = T(q(rules.XFADE))
+    inner = (f'<fadeIn type="easeInOut" duration="{fd}"/>' if fi else "") + (f'<fadeOut type="easeInOut" duration="{fd}"/>' if fo else "")
+    amt = f' amount="{gain_db:+.2f}dB"' if gain_db else ""
+    return attrs, f'<adjust-volume{amt}><param name="amount">{inner}</param></adjust-volume>'
+
+
+def export_cuts(src, ranges, path, name=None, markers=()):
+    """1本の素材の区間 [[s,e],...] を並べた1段のタイムライン(ロングのジェットカット用)。
+    markers = [(元の秒, 名前)] はその位置のクリップに印(マーカー)を付ける(冒頭のあいさつのテイクなど)。"""
     info = probe(src)
     b = Builder(info["width"], info["height"], frame_dur(info), name=name or os.path.splitext(os.path.basename(path))[0])
     aid, tc0, sfd = b.asset(src)
     sp = ""
     off = Fr(0)
     n = 0
-    for a, e in ranges:
+    plan = xfade_plan([[a, e, "talk"] for a, e in ranges], info.get("duration"))
+    for (a, e), pl in zip(ranges, plan):
         st = round(Fr(a).limit_denominator(100000) / sfd) * sfd
         en = round(Fr(e).limit_denominator(100000) / sfd) * sfd
         d = en - st
         if d <= 0:
             continue
-        sp += f'      <asset-clip ref="{aid}" offset="{T(off)}" start="{T(st + tc0)}" duration="{T(d)}" name={quoteattr(os.path.basename(src))} tcFormat="NDF" audioRole="dialogue"/>\n'
+        mk = [(t, v) for t, v in markers if a <= t < e]
+        xa, xv = _xfade_xml(pl, st + tc0, d, sfd)
+        head = f'      <asset-clip ref="{aid}" offset="{T(off)}" start="{T(st + tc0)}" duration="{T(d)}"{xa} name={quoteattr(os.path.basename(src))} tcFormat="NDF" audioRole="dialogue"'
+        if mk or xv:
+            sp += head + ">" + xv + "\n" + "".join(
+                f'        <marker start="{T(round(Fr(t).limit_denominator(100000) / sfd) * sfd + tc0)}" duration="{T(sfd)}" value={quoteattr(v)}/>\n'
+                for t, v in mk) + "      </asset-clip>\n"
+        else:
+            sp += head + "/>\n"
         off += d
         n += 1
     b.write(path, sp, off)

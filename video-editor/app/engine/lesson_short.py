@@ -19,7 +19,7 @@ import numpy as np
 
 from . import rules
 from .checks import safe_check, verify_lesson
-from .common import (FFMPEG, FONTS, EditError, has_libass, load_pcm, loudness, probe, run)
+from .common import (FFMPEG, FONTS, EditError, has_libass, load_pcm, loudness, probe, run, xfade_plan, xfade_join)
 from .textimg import ass_color, make_png
 
 FPS = rules.FPS_SHORT
@@ -228,7 +228,10 @@ def build_audio(S, log):
         parts.append(seg)
         rj.append({"out": [pos / SR, (pos + n) / SR], "src": [a, b], "src_sample": [k0, k0 + n], "kind": k})
         pos += n
-    ref = np.concatenate(parts)
+    # 話のつなぎ目だけ Final Cut と同じ 0.1秒の S字クロスフェード(12/17 鈴木さんの編集。音の決まりの例外はこれだけ)
+    xplan = xfade_plan(R, len(x) / SR) if S.get("xfade", True) else [[False, False, 0, 0] for _ in R]
+    S["_xfade"] = xplan
+    ref = xfade_join(x, R, SR, xplan)
     # 音量: 小さいときだけ全体を一律に上げる(ルールの例外)。手で指定があればそれを使う
     SG = S.get("src_gain_db")
     lufs, tp = loudness(ref, SR)
@@ -366,7 +369,7 @@ def render(S, log=print, progress=None):
     if A["bg"] is not None:
         A["bg"].tofile(base + ".bgm.f32")
     json.dump({"src_gain_db": A["SG"], "sr": A["SR"], "ch": A["ch"], "ranges": A["rj"], "bgm_db": S.get("bgm_db_used"),
-               "bgm_off": S["_bgm_off"], "peak": A["peak"], "src": S["asrc"]},
+               "bgm_off": S["_bgm_off"], "peak": A["peak"], "src": S["asrc"], "xfade": S.get("_xfade")},
               open(base + ".audio.json", "w"), ensure_ascii=False, indent=1)
     caps, tail = caption_times(S)
     cap_ask = list(no_flash.ask)   # 短いまま残した字幕(人に聞く)

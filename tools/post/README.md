@@ -67,4 +67,8 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - 10分おきに、動画が `/sns_queue/fb/<yt>.mp4|.mov` に届いた分のFacebook投稿と、静止画 `/sns_queue/threads_<yt>.jpg` を使うThreads投稿を items に作る。静止画がなければ動画の40%の所から作る。
 - 前にFacebookで予約済み（fb_video あり）・Threadsで出し済み（threads あり）の分は作らない。
 - 個人ページへのシェア用に `post-queue/fb_share.json`（reel_url と shared）を作る。シェアは拡張機能がする。
-- Threads は鍵（THREADS_TOKEN）が入るまで出さずに待つ。
+- 作るかどうかは `post-queue/fb_sync.json` の facebook / threads で切り替える。Claudeの定期実行から外した日に true にする（両方で作ると二重になる）。Threads は鍵（THREADS_TOKEN）が入ってから true にする。
+- 時刻が過ぎた枠は作らない。見るのは48時間以内の枠だけ。静止画づくりは1回2本まで、失敗した枠はその日はもう試さない。
+- 出た分の印（fb_video / threads）は、反映後はこの仕組みだけが予定表に付ける。
+- 切り替えの手順：①その時点の facebook/daily/queue.json を予定表に写し直す（印を全部入れる）②fb_sync.json を true にして本番に反映 ③同時にClaudeの定期実行を止め、queue.json の頭に「もう使わない。予定表は post-queue/fb_threads.json」と書く。
+- `/sns_queue/fb/<yt>` に置くのは、YouTubeショートで鈴木さんのOKが出た版と同じ編集の写しだけ（置く側の動画編集スレッドが守る。この仕組みは区別できない）。

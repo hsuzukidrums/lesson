@@ -67,46 +67,82 @@ def make_still(media, video, yt):
         return path
 
 
-def main():
-    dry = "--dry-run" in sys.argv
-    import media
-    plan = json.loads(PLAN.read_text())
-    today = dt.datetime.now(JST).strftime("%Y-%m-%d")
+def load_settings():
+    p = Q / "fb_sync.json"
+    return json.loads(p.read_text()) if p.exists() else {"facebook": False, "threads": False}
+
+
+def mark_done(plan):
+    """出た分の印を予定表に付ける（反映後は、印を付けるのはこの仕組みだけ）。"""
     changed = False
     for e in plan:
-        if e["date"] < today:
+        for platform, key in (("facebook", "fb_video"), ("threads", "threads")):
+            p = Q / "done" / item_path(e, platform).name
+            if e.get(key) or not p.exists():
+                continue
+            r = json.loads(p.read_text()).get("result") or {}
+            if r.get("status") == "posted" and r.get("id"):
+                e[key] = r["id"]
+                changed = True
+    return changed
+
+
+def main():
+    dry = "--dry-run" in sys.argv
+    import shutil
+    import media
+    st = load_settings()
+    print(f"作る：Facebook={'する' if st.get('facebook') else 'しない'} / Threads={'する' if st.get('threads') else 'しない'}"
+          f"（ffmpeg {'あり' if shutil.which('ffmpeg') and shutil.which('ffprobe') else 'なし'}）")
+    plan = json.loads(PLAN.read_text())
+    now = dt.datetime.now(JST)
+    today = now.strftime("%Y-%m-%d")
+    changed = mark_done(plan)
+    stills_made = 0
+    for e in plan:
+        try:
+            at = dt.datetime.strptime(f"{e['date']} {e['time']}", "%Y-%m-%d %H:%M").replace(tzinfo=JST)
+        except (KeyError, ValueError):
             continue
-        at = f"{e['date']}T{e['time']}"
-        video = None
-        if not e.get("fb_video") and not made(e, "facebook"):
-            video, keep = find_video(media, e)
-            if video:
-                write(item_path(e, "facebook"), {"platform": "facebook", "kind": "video", "at": at, "text": e["text"],
-                                                 "media": video, "keep": keep, "ok": OK, "yt": e["yt"]}, dry)
-        if not e.get("threads") and not made(e, "threads"):
-            still = e.get("still")
-            if not (still and media.exists(still)):
-                still = None
-                video = video or find_video(media, e)[0]
-                if video and not dry:
-                    still = make_still(media, video, e["yt"])
-                    e["still"] = still
-                    changed = True
-            if still:
-                write(item_path(e, "threads"), {"platform": "threads", "kind": "image", "at": at, "text": e["text"],
-                                                "media": still, "ok": OK, "yt": e["yt"]}, dry)
-            elif dry:
-                print(f"{at} Threads：静止画も動画もまだない（{e['yt']}）")
+        if at <= now or at - now > dt.timedelta(hours=48):
+            continue  # 過ぎた枠は作らない（出すかどうかは人が決める）。48時間より先はまだ見ない
+        s_at = at.strftime("%Y-%m-%dT%H:%M")
+        try:
+            video = None
+            if st.get("facebook") and not e.get("fb_video") and not made(e, "facebook"):
+                video, keep = find_video(media, e)
+                if video:
+                    write(item_path(e, "facebook"), {"platform": "facebook", "kind": "video", "at": s_at, "text": e["text"],
+                                                     "media": video, "keep": keep, "ok": OK, "yt": e["yt"]}, dry)
+            if st.get("threads") and not e.get("threads") and not made(e, "threads"):
+                still = e.get("still")
+                if not (still and media.exists(still)):
+                    still = None
+                    if e.get("still_failed") == today:
+                        print(f"{s_at} Threads：静止画づくりが今日失敗したので明日まで試さない（{e['yt']}）")
+                        continue
+                    video = video or find_video(media, e)[0]
+                    if video and not dry and stills_made < 2:
+                        stills_made += 1
+                        try:
+                            still = make_still(media, video, e["yt"])
+                            e["still"] = still
+                        except Exception as x:  # noqa: BLE001
+                            e["still_failed"] = today
+                            print(f"⚠ {s_at} 静止画を作れなかった（{type(x).__name__}）。明日まで試さない（{e['yt']}）")
+                        changed = True
+                if still:
+                    write(item_path(e, "threads"), {"platform": "threads", "kind": "image", "at": s_at, "text": e["text"],
+                                                    "media": still, "ok": OK, "yt": e["yt"]}, dry)
+                else:
+                    print(f"{s_at} Threads：静止画も動画もまだない（{e['yt']}）")
+        except Exception as x:  # noqa: BLE001
+            print(f"⚠ {s_at} この枠は飛ばした（{type(x).__name__}: {str(x)[:120]}）")
     # シェア用の一覧（前に予約した分と、アプリが出した分）
     share = {s["reel_url"]: s for s in (json.loads(SHARE.read_text()) if SHARE.exists() else [])}
     for e in plan:
-        vid = e.get("fb_video")
-        p = Q / "done" / item_path(e, "facebook").name
-        if not vid and p.exists():
-            r = json.loads(p.read_text()).get("result") or {}
-            vid = r.get("status") == "posted" and r.get("id")
-        if vid:
-            url = f"https://www.facebook.com/reel/{vid}"
+        if e.get("fb_video"):
+            url = f"https://www.facebook.com/reel/{e['fb_video']}"
             share.setdefault(url, {"date": e["date"], "time": e["time"], "reel_url": url, "shared": bool(e.get("shared"))})
     lst = sorted(share.values(), key=lambda s: (s["date"], s["time"]))
     if not dry:

@@ -34,6 +34,7 @@ def secs(d):
 
 
 def append(path, header, rows):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     new = not os.path.exists(path)
     with open(path, "a", newline="") as f:
         w = csv.writer(f)

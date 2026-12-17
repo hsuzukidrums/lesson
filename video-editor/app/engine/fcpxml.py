@@ -231,7 +231,7 @@ def _xfade_xml(pl, st, d, sfd, gain_db=0.0):
     fi, fo, eh, et = pl
     if not (fi or fo):
         return "", (f'<adjust-volume amount="{gain_db:+.2f}dB"/>' if gain_db else "")
-    q = lambda t: round(Fr(t).limit_denominator(100000) / sfd) * sfd
+    q = lambda t: Fr(t).limit_denominator(100000)   # 音はコマに合わせず秒ちょうど(鈴木さんのファイルは片側0.05秒ちょうど。12/17)
     attrs = ""
     if eh or et:
         attrs = f' audioStart="{T(st - q(eh))}" audioDuration="{T(d + q(eh) + q(et))}"'
@@ -258,7 +258,7 @@ def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None,
     off = Fr(0)
     n = 0
     plan = xfade_plan([[a, e, "talk"] for a, e in ranges], adur if audio else info.get("duration"))
-    q = lambda t: round(Fr(t).limit_denominator(100000) / sfd) * sfd
+    q = lambda t: Fr(t).limit_denominator(100000)   # 音はコマに合わせず秒ちょうど(鈴木さんのファイルは片側0.05秒ちょうど。12/17)
     tsn = 0
     for (a, e), pl in zip(ranges, plan):
         st = q(a - voff)          # カメラの秒

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""インスタのストーリー（毎日19:07）の投稿を作る。4枚を4日でくり返す（12/11=d1）。
+
+画像は https://hsuzukidrums.github.io/lesson/story/d1.jpg〜d4.jpg（文面は画像に入っている）。
+リンクスタンプはインスタのAPIでは付けられないので、画像だけで出す（プロフィールのリンクへ案内）。
+鈴木さんの指示でインスタ担当から引き継ぎ（12/17）。毎朝の告知係の実行で、その日の分を items に置く。
+"""
+import datetime as dt
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+JST = dt.timezone(dt.timedelta(hours=9))
+BASE = dt.date(2026, 12, 11)
+OK = "鈴木さんの指示でインスタ担当から引き継ぎ（12/17）。4枚ローテーションは確認済みの画像"
+
+
+def main():
+    d = dt.datetime.now(JST).date()
+    n = (d - BASE).days % 4 + 1
+    p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"
+    if p.exists() or (ROOT / "post-queue" / "done" / p.name).exists():
+        print(f"{p.name} はもうある"); return
+    p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",
+                             "media": f"https://hsuzukidrums.github.io/lesson/story/d{n}.jpg",
+                             "keep": True, "ok": OK}, ensure_ascii=False, indent=1) + "\n")
+    print(f"作成 {p.name}（d{n}）")
+
+
+if __name__ == "__main__":
+    main()

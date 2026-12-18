@@ -513,6 +513,18 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"job": new_job(job_long, b)})
             if u.path == "/api/long_preview":   # ロングの確認用(720p)。{"keep": _残す範囲.json}
                 return self._json({"job": new_job(lambda r, log, progress: lesson_long.preview(r["keep"], log=log, progress=progress), b)})
+            if u.path == "/api/to_dropbox":   # 確認用を Dropbox の確認フォルダへ写す {"src": 書き出しの中のファイル, "rel": "sns_queue/確認用_スマホ_…/名前.mp4"}
+                import shutil
+                db = os.path.expanduser("~/Library/CloudStorage/Dropbox")
+                src, rel = os.path.realpath(b["src"]), b["rel"]
+                if not src.startswith(os.path.realpath(out_dir()) + "/") or ".." in rel or not rel.startswith(("sns_queue/確認用_", "確認用/")):
+                    return self._json({"error": "写せる場所ではありません"})
+                dst = os.path.join(db, rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(src, dst + ".part")
+                os.replace(dst + ".part", dst)
+                _filelog(f"Dropboxへ写した {src} → {rel}")
+                return self._json({"ok": True, "dst": dst})
             if u.path == "/api/check_safe":
                 return self._json({"job": new_job(job_check_safe, b)})
             if u.path == "/api/check_audio":

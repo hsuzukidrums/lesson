@@ -514,7 +514,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/long_level":   # 書き出し済みのロングに話と演奏の音量そろえを入れ直す {"keep": _残す範囲.json}
                 return self._json({"job": new_job(lambda r, log, progress: lesson_long.relevel(r["keep"], log=log, progress=progress), b)})
             if u.path == "/api/long_preview":   # ロングの確認用(720p)。{"keep": _残す範囲.json}
-                return self._json({"job": new_job(lambda r, log, progress: lesson_long.preview(r["keep"], log=log, progress=progress), b)})
+                return self._json({"job": new_job(lambda r, log, progress: lesson_long.preview(r["keep"], log=log, progress=progress, max_sec=r.get("max_sec")), b)})
             if u.path == "/api/to_dropbox":   # 確認用を Dropbox の確認フォルダへ写す {"src": 書き出しの中のファイル, "rel": "sns_queue/確認用_スマホ_…/名前.mp4"}
                 import shutil
                 db = os.path.expanduser("~/Library/CloudStorage/Dropbox")

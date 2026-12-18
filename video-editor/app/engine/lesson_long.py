@@ -101,13 +101,22 @@ def _union(rs, add):
     return res
 
 
-def preview(keep_json, log=print, progress=None):
+def preview(keep_json, log=print, progress=None, max_sec=None):
     """ロングの確認用(軽い 720p)。_残す範囲.json のとおり、映像はカメラ・音は録音(あれば)でつなぐ。
     音は元のまま(つなぐだけ。確認用なのでつなぎ目のフェードは入れない)。"""
     from .common import FFMPEG, run
     J = json.load(open(keep_json))
     src, audio, voff, rs = J["src"], J.get("audio"), float(J.get("voff") or 0), J["ranges"]
-    out = keep_json.replace("_残す範囲.json", "_確認用.mp4")
+    out = keep_json.replace("_残す範囲.json", "_確認用.mp4" if not max_sec else f"_確認用_最初{int(max_sec // 60)}分.mp4")
+    if max_sec:   # 最初の数分だけ(出来の確認用。12/18)
+        cut, acc = [], 0.0
+        for a, b in rs:
+            if acc >= max_sec:
+                break
+            b = min(b, a + (max_sec - acc))
+            cut.append([a, b])
+            acc += b - a
+        rs = cut
     vsel = "+".join(f"between(t,{a - voff:.3f},{b - voff:.3f})" for a, b in rs)
     lv = J.get("level")
     vol = ""

@@ -34,6 +34,24 @@ def plan(audio, t0=0.0, t1=None, log=print):
         k20[i:i + len(c)] = np.abs(c).max(axis=(1, 2))
     dur = len(x) / SR
     del x
+    # ピークは元のサンプルレートで測る(16kHz に落とすとシンバル・スネアの鋭いピークが消え、上げすぎて割れる。12/18)
+    try:
+        csec = 60.0
+        for c0 in range(0, int(np.ceil(dur / csec))):
+            y = load_pcm(audio, start=c0 * csec, dur=csec, ch=2)
+            sr0 = int(round(len(y) / min(csec, dur - c0 * csec))) if len(y) else 0
+            if not sr0:
+                continue
+            f0 = max(1, int(round(sr0 * 0.02)))
+            n0 = len(y) // f0
+            kk = np.abs(y[:n0 * f0].reshape(n0, f0, y.shape[1])).max(axis=(1, 2))
+            i0 = int(round(c0 * csec / 0.02))
+            n = min(n0, nf - i0)
+            if n > 0:
+                k20[i0:i0 + n] = np.maximum(k20[i0:i0 + n], kk[:n])
+            del y
+    except Exception as e:
+        log(f"  (元のレートでのピーク測定に失敗、16kHz の値で続けます: {e})")
     r = int(BLK / 0.02)
     m = nf // r
     pw = p20[:m * r].reshape(m, r).mean(axis=1)

@@ -27,6 +27,35 @@ def is_filler(w):
     return t in rules.FILLERS or (len(t) >= 2 and set(t) <= set("えーっとあのうんまぁそ") and t[0] in "えあうんま" and "ー" in t)
 
 
+SOFT_FILLERS = ("なんか", "その", "こう", "ね")   # 意味のある言葉にもなるので、前後が両方とも静かなときだけ切る(12/18)
+
+
+def merge_fillers(words, gap=0.15):
+    """聞き取りが「え」「ー」「と」のように1字ずつに分けた口ぐせを、ひとまとまりにする(12/18 えー・あのー・えっとが残っていた)。
+    戻り値は words と同じ形で、口ぐせになったまとまりには4つ目に "F"(必ず切る) か "S"(静かなら切る) が付く。"""
+    ws = sorted(words)
+    out, i = [], 0
+    while i < len(ws):
+        hit = None
+        txt = ""
+        for j in range(i, min(len(ws), i + 5)):
+            if j > i and ws[j][0] - ws[j - 1][1] > gap:
+                break
+            txt += _norm(ws[j][2])
+            if is_filler(txt) and not (txt in ("あの", "その") and j + 1 < len(ws) and ws[j + 1][0] - ws[j][1] < 0.12):
+                hit = (j, "F", txt)      # 「あの」「その」はすぐ次の言葉が続くと「あの人」などなので切らない
+            elif txt in SOFT_FILLERS:
+                hit = (j, "S", txt)
+        if hit:
+            j, k, tx = hit
+            out.append([ws[i][0], ws[j][1], tx, k])
+            i = j + 1
+        else:
+            out.append(list(ws[i][:3]))
+            i += 1
+    return out
+
+
 def auto_threshold(db):
     v = db[db > -90]
     if len(v) < 10:
@@ -52,22 +81,33 @@ def keep_ranges(src, a, b, words=(), strength="ふつう", fps=30.0, remove_fill
     # 言葉を丸ごと残す / 口ぐせは消す
     fill = np.zeros(n, bool)
     kill = np.zeros(n, bool)
-    for s, e, w in words:
+    nfill = 0
+    for wd in (merge_fillers(words) if remove_fillers else words):
+        s, e, w = wd[:3]
+        kind = wd[3] if len(wd) > 3 else None
         i0, i1 = int((s - t0) / hop), int(np.ceil((e - t0) / hop))
         i0, i1 = max(0, i0), min(n, i1)
         if i1 <= i0:
             continue
-        if not (remove_fillers and is_filler(w)):
+        if not kind:
             m = int(rules.JET_WORD_MARGIN / hop)
             i0, i1 = max(0, i0 - m), min(n, i1 + m)
-        if remove_fillers and is_filler(w):
-            # 前後 60ms が静かなときだけ切る(言葉の頭やおしりを削らない)
+        else:
+            # 口ぐせ: 前後 60ms が静かな側はそのまま切る。静かでない側(すぐ言葉が続く)は 40ms 内側で切り、隣の言葉を削らない(12/18)
             pre = db[max(0, i0 - 6):i0]
             post = db[i1:i1 + 6]
-            if (len(pre) == 0 or pre.min() < thr) and (len(post) == 0 or post.min() < thr):
-                kill[i0:i1] = True
-                continue
+            qa = len(pre) == 0 or pre.min() < thr
+            qb = len(post) == 0 or post.min() < thr
+            if kind == "F" or (qa and qb):
+                k0 = i0 if qa else i0 + 4
+                k1 = i1 if qb else i1 - 4
+                if k1 - k0 >= 15:     # 0.15秒以上残るときだけ
+                    kill[k0:k1] = True
+                    nfill += 1
+                    continue
         fill[i0:i1] = True
+    if log and nfill:
+        log(f"  口ぐせ(えー・あのー・えっと など)を {nfill}か所切りました")
     # 小さい「っ」で終わる言葉(または「っ」をふくむ言葉)と次の言葉の間は詰めない
     ws = sorted(words)
     for (s0, e0, w0), (s1, e1, w1) in zip(ws, ws[1:]):

@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/4vPgLQjz57c.mov",
  "keep": false,
  "ok": "鈴木さんOK済み（FB・Threads 1日3本 12/10）。動画が9:11に届き9:00の枠を過ぎたため、9:30に出す",
- "yt": "4vPgLQjz57c"
+ "yt": "4vPgLQjz57c",
+ "result": {
+  "id": "1018255860973046",
+  "url": "https://www.facebook.com/100347286253225/videos/1018255860973046",
+  "status": "posted",
+  "posted_at": "2026-12-18T10:06+09:00"
+ }
 }

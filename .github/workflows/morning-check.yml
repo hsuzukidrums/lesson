@@ -1,0 +1,29 @@
+# 朝のレッスン確認（AIを使わない。Claudeの利用枠を使わない）。毎朝7:55（日本時間）。
+# 必要な鍵（Settings > Secrets and variables > Actions）：
+#   DROPBOX_REFRESH_TOKEN / MORNING_ICALS（カレンダーの非公開iCal。「名前=URL」を1行ずつ）
+#   GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REFRESH_TOKEN（メールを読むだけの鍵）
+# 結果は公開のリポジトリには置かず、Dropbox /morning/今日.json（共有リンクなし）にだけ保存する。
+name: 朝のレッスン確認（毎朝7:55）
+on:
+  schedule:
+    - cron: "55 22 * * *"   # 7:55 JST
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: morning-check, cancel-in-progress: false }
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 集める（読むだけ。内容はログに出さない）
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          MORNING_ICALS: ${{ secrets.MORNING_ICALS }}
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+          MORNING_MY_ADDRS: ${{ vars.MORNING_MY_ADDRS }}
+        run: python3 tools/morning/check.py

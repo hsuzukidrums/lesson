@@ -54,6 +54,24 @@ def plan(audio, t0=0.0, t1=None, log=print):
     isplay = np.zeros(m, bool)
     for a, b in zones:
         isplay[a:b + 1] = True
+    # 話の場面に混じった短い演奏(一打だけ・デモの一瞬)も演奏の側に入れる。
+    # そうしないと、その一打のピークで話を上げられない(12/18 フィルイン10選: 話 -41.5dB のまま)
+    pkdb = 20 * np.log10(np.maximum(pk, 1e-6))
+    for _ in range(3):
+        sel = voiced & ~isplay
+        if not sel.any():
+            break
+        gt = min(TARGET_DB - _db(pw[sel].mean()), MAX_UP)
+        hit = sel & (pkdb + gt > PEAK_MAX)
+        if not hit.any():
+            break
+        isplay |= hit
+    zones = []
+    for i in np.flatnonzero(isplay):
+        if zones and i - zones[-1][1] <= 1:
+            zones[-1][1] = i
+        else:
+            zones.append([i, i])
     # ゲイン(場面ごとに一律)
     out = {}
     for k, sel in (("talk", voiced & ~isplay), ("play", isplay)):
@@ -75,7 +93,7 @@ def plan(audio, t0=0.0, t1=None, log=print):
     t_end = dur if t1 is None else min(t1, dur)
     pos = t0
     for a, b in zones:
-        s = quiet(a * BLK, 0.4, 0.1)           # 演奏の頭の少し前の静かな所
+        s = quiet(a * BLK, 0.4, 0.0)           # 演奏の頭の少し前の静かな所
         e = quiet((b + 1) * BLK, 0.0, 0.3)     # 演奏の余韻のあとの静かな所
         if e <= pos or s >= t_end:
             continue

@@ -512,7 +512,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/long":
                 return self._json({"job": new_job(job_long, b)})
             if u.path == "/api/long_preview":   # ロングの確認用(720p)。{"keep": _残す範囲.json}
-                return self._json({"job": new_job(lambda r, log, pr: lesson_long.preview(r["keep"], log=log, progress=pr), b)})
+                return self._json({"job": new_job(lambda r, log, progress: lesson_long.preview(r["keep"], log=log, progress=progress), b)})
             if u.path == "/api/check_safe":
                 return self._json({"job": new_job(job_check_safe, b)})
             if u.path == "/api/check_audio":

@@ -1,0 +1,23 @@
+{
+ "platform": "x",
+ "kind": "text",
+ "at": "2026-12-19T12:17",
+ "text": "来週 12/22(火) 新宿PIT INN 朝の部\n【鈴木×魚返×渡邊】\n鈴木宏紀(ds) 魚返明未(p) 渡邊修二(b)\n\nOpen 10:30 / Start 11:00\n¥1,300+税(1DRINK付)\n\n予約なし・当日直接ご来店下さい",
+ "announce": true,
+ "gig": "2026-12-22-pitinn-morning",
+ "prefix": "来週 ",
+ "why": "リーダーライブの3日前",
+ "reply": "https://pit-inn.com/schedule-morning/",
+ "check_errors": [],
+ "missing": [
+  "1/13(水) 恵比寿 Blue Note Place The Jazz Room：時刻・料金・メンバーを公式ページで確認",
+  "1/14(木) Billboard Live YOKOHAMA The Jazz Room：時刻・料金・メンバーを公式ページで確認",
+  "1/22(金) 国分寺 Art×Jazz M's 池戸祐太Quartet：時刻・料金をM'sのページ（2701.html）で確認",
+  "1/26(火) 六本木 Alfie Electric BeBoplicity Band (EBBB)：時刻・料金・予約方法・お店のURLを確認",
+  "1/27(水) 国分寺 Art×Jazz M's 速水真理Trio：時刻・料金をM'sのページ（2701.html）で確認",
+  "2/11(木) 新宿PIT INN 昼の部 Electric BeBoplicity Band (EBBB)：時刻・料金をPIT INNのページで確認",
+  "3/7(日) 下北沢 No Room For Squares CASIOPEA Cover Night：時刻・料金をNo Roomのページで確認",
+  "3/17(水) 国分寺 Art×Jazz M's 速水真理Trio：メンバー・時刻・料金をM'sのページで確認",
+  "3/18(木) 新宿PIT INN 昼の部 池戸祐太Quartet：時刻・料金をPIT INNのページで確認"
+ ]
+}

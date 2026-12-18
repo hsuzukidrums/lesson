@@ -5,8 +5,8 @@
 # 結果は公開のリポジトリには置かず、Dropbox /morning/今日.json（共有リンクなし）にだけ保存する。
 name: 朝のレッスン確認（毎朝7:55）
 on:
-  schedule:
-    - cron: "55 22 * * *"   # 7:55 JST
+  # schedule:（鍵が入り、アプリ点検係の合格が出るまで手で動かすだけ）
+  #   - cron: "55 22 * * *"   # 7:55 JST
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: morning-check, cancel-in-progress: false }

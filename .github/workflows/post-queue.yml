@@ -8,7 +8,7 @@
 name: 予約・アップ係（10分おき）
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3-59/10 * * * *"   # 半端な分（0分・10分ちょうどは混んで間引かれやすい）
   push:
     paths: ["post-queue/items/**"]   # 置いたらすぐ点検
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions: { contents: write }
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: 点検（決まりに合わないものは赤く出る。そのものだけ出さず、他は出す）
@@ -51,7 +51,7 @@ jobs:
           SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
         run: |
           git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
-          python3 tools/post/run.py --wait 50 ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
+          python3 tools/post/run.py --wait 65 ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
       - name: 記録
         if: always()
         run: |

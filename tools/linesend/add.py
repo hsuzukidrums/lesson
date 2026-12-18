@@ -14,6 +14,7 @@ OK の記録（--ok）がないものは置かない。文面は lessons/LINE定
 鈴木さんに見せてOKをもらった全文そのまま。送り先を増やす・文面を変えるときは、もう一度OKを取る。
 """
 import argparse
+import hashlib
 import datetime as dt
 import json
 import pathlib
@@ -44,8 +45,10 @@ def main():
         sys.exit("文面が空です")
     now = dt.datetime.now(JST)
     name = f"{now:%Y%m%d-%H%M%S}.json"
-    media.write_json(f"/line_send/queue/{name}", {"to": a.to, "text": text, "ok": a.ok, "made": now.isoformat(timespec="minutes")})
-    print(f"置きました {name}（送り先 {a.to}。Macのアプリが送ります）")
+    h = hashlib.sha256((a.to + "\n" + text).encode()).hexdigest()  # OKした「送り先＋全文」の指紋。送る直前に照らす
+    media.write_json(f"/line_send/queue/{name}", {"to": a.to, "text": text, "ok": a.ok, "sha256": h,
+                                                  "made": now.isoformat(timespec="minutes")})
+    print(f"置きました {name}（指紋 {h[:8]}。Macのアプリが送ります）")
 
 
 if __name__ == "__main__":

@@ -140,7 +140,7 @@ def caption_times(S):
     caps.sort(key=lambda c: c[0])
     from .captions import fix_text
     for c in caps:
-        c[2] = fix_text(c[2])   # 表記の直し(「ボー」→「ボウ」など)
+        c[2] = cap_wrap(fix_text(c[2]))   # 表記の直し(「ボー」→「ボウ」など)、入らない行は折り返す(12/18)
     for i, c in enumerate(caps):
         nxt = caps[i + 1][0] if i + 1 < len(caps) else dur
         c[1] = min(c[1] if c[1] is not None else nxt, nxt)
@@ -293,10 +293,61 @@ def build_audio(S, log):
 def cap_fit_size(tx, base):
     """字幕の1行が見える範囲(左右の余白の内側)からはみ出さない文字の大きさ。
     基準の大きさで全角12文字まで入る。長い行だけ小さくする(12/16 HC「そのハイハットなんですけど」がはみ出た)。"""
-    def width(line):
-        return sum(0.5 if ord(ch) < 0x2E80 else 1.0 for ch in line)
-    w = max((width(x) for x in tx.split("\n")), default=0)
-    return base if w <= rules.CAP_FIT_CHARS else int(base * rules.CAP_FIT_CHARS / w)
+    w = max((_cap_w(x) for x in tx.split("\n")), default=0)
+    fs = base if w <= rules.CAP_FIT_CHARS else int(base * rules.CAP_FIT_CHARS / w)
+    return max(fs, min(base, rules.CAP_MIN_SIZE))   # 小さくしすぎない(12/18 鈴木さん。入らない行は cap_wrap で折り返す)
+
+
+def _cap_w(line):
+    return sum(0.5 if ord(ch) < 0x2E80 else 1.0 for ch in line)
+
+
+_NO_HEAD = "はがをへにでとものやねよっゃゅょァィゥェォャュョー、。！？…）」"
+
+
+def _kind(ch):
+    o = ord(ch)
+    if 0x3040 <= o <= 0x309F:
+        return "hira"
+    if 0x30A0 <= o <= 0x30FF:
+        return "kata"
+    if 0x4E00 <= o <= 0x9FFF:
+        return "kanji"
+    return "other"
+
+
+def cap_wrap(tx, base=None):
+    """最小の大きさでも横幅(x72〜880)に入らない行を、真ん中に近い切れ目で2行に折る。助詞や小さい字で行を始めない(L18)。"""
+    base = base or rules.LAYOUT["cap_size"]
+    lim = rules.CAP_FIT_CHARS * base / min(base, rules.CAP_MIN_SIZE)
+    out = []
+    for line in tx.split("\n"):
+        while _cap_w(line) > lim and len(line) > 1:
+            half = _cap_w(line) / 2
+            best, acc = None, 0.0
+            for k in range(1, len(line)):
+                acc += _cap_w(line[k - 1])
+                if acc > lim:
+                    break
+                if line[k] in _NO_HEAD:
+                    continue
+                a, b = _kind(line[k - 1]), _kind(line[k])
+                sc = abs(acc - half) - (4 if line[k - 1] in "、。！？" else 0)
+                if a == b and a in ("kata", "kanji"):
+                    sc += 5          # 言葉の途中(ハイハ|ット、取り|やすい の「取」など)では切らない
+                elif a == b == "hira":
+                    sc += 2 if line[k - 1] in "はがをにでともへ" else 4
+                elif a == "kata" and b == "hira":
+                    sc += 1          # ハイハット|なんですけど は自然だが、少し控えめに
+                elif a == "hira" and b in ("kanji", "kata") and line[k - 1] in "はがをにでともへのて":
+                    sc -= 2          # 助詞のあと、次の言葉の頭で切る
+                if best is None or sc < best[0]:
+                    best = (sc, k)
+            k = best[1] if best else max(1, int(len(line) / 2))
+            out.append(line[:k])
+            line = line[k:]
+        out.append(line)
+    return "\n".join(out)
 
 
 def write_ass(path, S, caps, tail):

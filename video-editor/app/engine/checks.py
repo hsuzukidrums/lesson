@@ -15,7 +15,7 @@ from .common import FFMPEG, load_pcm
 
 def safe_check(video, times):
     from PIL import Image
-    bad = []
+    bad, tight = [], []
     for t in times:
         png = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{max(0, t):.2f}", "-i", video, "-frames:v", "1",
                               "-vf", "scale=1080:1920", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
@@ -24,9 +24,12 @@ def safe_check(video, times):
         a = np.asarray(Image.open(io.BytesIO(png)).convert("L"))
         ys, xs = np.nonzero(a > 40)
         m = ~rules.safe_mask(xs, ys)
+        cap = (ys > 907) & (ys <= 1465) & ((xs < rules.CAP_X[0]) | (xs > rules.CAP_X[1])) & ~m
+        if cap.any():
+            tight.append({"t": round(t, 1), "x": [int(xs[cap].min()), int(xs[cap].max())]})
         if m.any():
             bad.append({"t": round(t, 1), "px": int(m.sum()), "x": [int(xs[m].min()), int(xs[m].max())], "y": [int(ys[m].min()), int(ys[m].max())]})
-    return {"pass": not bad, "bad": bad}
+    return {"pass": not bad, "bad": bad, "tight": tight}
 
 
 def verify_lesson(out):

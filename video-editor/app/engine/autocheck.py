@@ -64,6 +64,8 @@ def run(rep, kind, out_root):
         times = sorted({round((c["t"] + c["e"]) / 2, 2) for c in caps} | {1.0, max(0.5, dur - 1.0)})
         sc = safe_check(out, [min(dur - 0.2, t) for t in times])
         items.append(_item("K4", sc["pass"], "" if sc["pass"] else "はみ出し: " + "、".join(f"{b['t']}秒" for b in sc["bad"][:5])))
+        tg = sc.get("tight") or []
+        items.append(_item("K12", not tg, "字幕の左右の余裕が15px未満: " + "、".join(f"{b['t']}秒(x{b['x'][0]}〜{b['x'][1]})" for b in tg[:5]) if tg else "", warn=True))
         short = [c for c in caps if c["e"] - c["t"] < CAP_MIN - 1e-3]
         items.append(_item("K5", not short, "／".join(f"{c['text'][:10]}({c['e'] - c['t']:.2f}秒)" for c in short[:4])))
         sync = rep.get("cap_sync") or []

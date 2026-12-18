@@ -72,6 +72,48 @@ def make_still(media, video, yt):
         return path
 
 
+ADD_DIR = "/post-bot/fb_plan_add"
+
+
+def ingest(plan, media):
+    """動画編集・FB担当が Dropbox /post-bot/fb_plan_add/<日付>_<時刻>_<yt>.json（1枠1ファイル）を置くと、予定表に足す。
+    足したら /post-bot/fb_plan_add_done/ に移す。同じ日時に別の動画の枠が印なしであれば置き換える。"""
+    try:
+        files = media._rpc("files/list_folder", {"path": ADD_DIR})["entries"]
+    except Exception:  # noqa: BLE001 （フォルダがまだない）
+        return False
+    changed = False
+    for f in files:
+        if not f["name"].endswith(".json"):
+            continue
+        try:
+            e = media.read_json(f"{ADD_DIR}/{f['name']}")
+            assert all(e.get(k) for k in ("date", "time", "yt", "text")), "date/time/yt/text が要る"
+            cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
+            if cur and cur["yt"] != e["yt"]:
+                if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
+                    print(f"⚠ {f['name']}: 同じ日時に出し済み・作成済みの枠があるので置き換えない")
+                    continue
+                plan.remove(cur)
+                cur = None
+            if not cur:
+                plan.append({k: e[k] for k in ("date", "time", "yt", "title", "text", "src", "replace_old_fb") if k in e})
+                changed = True
+                print(f"予定表に足した {f['name']}")
+            try:
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/post-bot/fb_plan_add_done/{f['name']}",
+                                             "autorename": True})
+            except Exception:  # noqa: BLE001
+                media._rpc("files/create_folder_v2", {"path": "/post-bot/fb_plan_add_done"})
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/post-bot/fb_plan_add_done/{f['name']}",
+                                             "autorename": True})
+        except Exception as x:  # noqa: BLE001
+            print(f"⚠ {f['name']} を取り込めなかった（{type(x).__name__}: {str(x)[:100]}）")
+    if changed:
+        plan.sort(key=lambda x: (x["date"], x["time"]))
+    return changed
+
+
 def load_settings():
     p = Q / "fb_sync.json"
     return json.loads(p.read_text()) if p.exists() else {"facebook": False, "threads": False}
@@ -112,6 +154,8 @@ def main():
     now = dt.datetime.now(JST)
     today = now.strftime("%Y-%m-%d")
     changed = mark_done(plan)
+    if use_remote and not dry and ingest(plan, media):
+        media.write_json(PLAN_DROPBOX, plan)  # 足した枠を先に保存（以後の印の書き込みは読み直して足す）
     stills_made = 0
     for e in plan:
         try:

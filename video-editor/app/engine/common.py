@@ -138,6 +138,13 @@ def real_path(path):
         p2 = unicodedata.normalize(form, path)
         if os.path.exists(p2):
             return p2
+    # 素材を ~/Downloads から YouTube写し_レッスン などへ移したときも見つける(12/18)
+    base = os.path.basename(path)
+    for d in (os.path.expanduser("~/Downloads/YouTube写し_レッスン"), os.path.expanduser("~/Downloads")):
+        for form in (None, "NFD", "NFC"):
+            p3 = os.path.join(d, unicodedata.normalize(form, base) if form else base)
+            if os.path.exists(p3):
+                return p3
     return path
 
 

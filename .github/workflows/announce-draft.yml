@@ -25,7 +25,6 @@ jobs:
           else
             python3 tools/announce/xdraft.py
             python3 tools/announce/captions.py --blocks
-            python3 tools/post/story.py
           fi
       - name: 保存
         if: github.event_name != 'push'

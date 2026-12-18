@@ -91,9 +91,22 @@ def ingest(plan, media):
             assert all(e.get(k) for k in ("date", "time", "yt", "text", "ok")), "date/time/yt/text/ok（鈴木さんのOKの記録）が要る"
             cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
             if cur and cur["yt"] != e["yt"]:
-                if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
+                if cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
                     print(f"⚠ {f['name']}: 同じ日時に出し済み・作成済みの枠があるので置き換えない")
                     continue
+                if cur.get("fb_video"):
+                    # すでにFBに予約済みの古い動画の枠：置き換えるには、古い予約の投稿id（replace_old_fb）を消せたときだけ
+                    old_id = e.get("replace_old_fb")
+                    if not old_id:
+                        print(f"⚠ {f['name']}: FBに予約済みの枠なので、古い予約の投稿id（replace_old_fb）がないと置き換えない")
+                        continue
+                    try:
+                        import p_meta
+                        p_meta._call("DELETE", f"{p_meta.GRAPH}/{old_id}", {"access_token": p_meta.page_token()})
+                        print(f"古いFB予約を消した {old_id}")
+                    except Exception as x:  # noqa: BLE001
+                        print(f"⚠ {f['name']}: 古いFB予約を消せなかった（{str(x)[:160]}）。置き換えない（出た後かもしれない）")
+                        continue
                 plan.remove(cur)
                 cur = None
             if not cur:

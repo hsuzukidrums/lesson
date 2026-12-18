@@ -24,6 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 Q = ROOT / "post-queue"
 PLAN = Q / "fb_threads.json"
 SHARE = Q / "fb_share.json"
+PLAN_DROPBOX = "/post-bot/fb_plan.json"
 JST = dt.timezone(dt.timedelta(hours=9))
 OK = "鈴木さんOK済み（FB・Threads 1日3本 12/10「ok」×2。文は予定表 fb_threads.json のまま）"
 sys.path.insert(0, str(ROOT / "tools/post"))
@@ -100,7 +101,14 @@ def main():
         st = {"facebook": True, "threads": True}
     print(f"作る：Facebook={'する' if st.get('facebook') else 'しない'} / Threads={'する' if st.get('threads') else 'しない'}"
           f"（ffmpeg {'あり' if shutil.which('ffmpeg') else 'なし：静止画を作るときだけ入れる'}）")
-    plan = json.loads(PLAN.read_text())
+    # 予定表の正：Dropbox /post-bot/fb_plan.json があればそれ（動画編集・FB担当がDropboxのコネクタで足せる）。なければ git の fb_threads.json
+    remote = media.read_ledger(PLAN_DROPBOX)
+    use_remote = isinstance(remote, list) and len(remote) > 0
+    plan = remote if use_remote else json.loads(PLAN.read_text())
+    if not use_remote and st.get("plan_dropbox") and not dry:  # 切り替え：gitの予定表をDropboxに写して、以後はDropboxを正にする
+        media.write_json(PLAN_DROPBOX, plan)
+        use_remote = True
+        print("予定表をDropbox /post-bot/fb_plan.json に写しました。以後はこちらが正")
     now = dt.datetime.now(JST)
     today = now.strftime("%Y-%m-%d")
     changed = mark_done(plan)
@@ -164,7 +172,20 @@ def main():
     if not dry:
         SHARE.write_text(json.dumps(lst, ensure_ascii=False, indent=1) + "\n")
         if changed:
-            PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n")
+            if use_remote:
+                # 書く直前に読み直し、こちらが付けた印だけを足す（他の担当が足した枠を消さない）
+                cur = media.read_ledger(PLAN_DROPBOX)
+                cur = cur if isinstance(cur, list) and cur else plan
+                mine = {(e["date"], e["time"], e["yt"]): e for e in plan}
+                for e in cur:
+                    m = mine.get((e["date"], e["time"], e["yt"]))
+                    if m:
+                        for f in ("fb_video", "still", "still_failed"):
+                            if m.get(f) and not e.get(f):
+                                e[f] = m[f]
+                media.write_json(PLAN_DROPBOX, cur)
+            else:
+                PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n")
     print(f"シェア用の一覧 {len(lst)} 件（未シェア {sum(not s['shared'] for s in lst)}）")
 
 

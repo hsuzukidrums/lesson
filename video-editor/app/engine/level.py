@@ -1,0 +1,101 @@
+"""話と演奏の音量をそろえる(12/18 鈴木さんの編集のくせ、音のルールの例外として OK)。
+録音を「話の場面」と「演奏の場面」に分け、それぞれの場面全体に一律の音量(ゲイン)を掛けるだけ。
+コンプ・リミッター・ノーマライザー(dynaudnorm)・ノイズ除去などの加工はしない(12/8 の「整音3」はそれらを使っていたが、決まりで禁止)。
+場面の切り替えは音の小さい瞬間に置く。上げすぎて割れないよう、ピークが -1.5dBFS を超える分は上げない。"""
+import numpy as np
+
+from .common import load_pcm
+
+SR = 16000
+BLK = 0.4              # 調べる区切り(秒)
+PLAY_OVER = 12.0       # 話の大きさより これだけ大きい区切りを演奏とみなす(dB)
+PLAY_MIN = 1.5         # これより短い演奏の場面は話に含める(秒)
+PLAY_JOIN = 1.5        # これより近い演奏の場面はつなぐ(秒)
+TARGET_DB = -20.0      # 話も演奏も、この平均の大きさにそろえる(dBFS RMS。過去の動画の -17 LUFS 前後)
+PEAK_MAX = -1.5        # 上げたあとのピークの上限(dBFS)
+MAX_UP = 24.0
+
+
+def _db(p):
+    return 10 * np.log10(np.maximum(p, 1e-12))
+
+
+def plan(audio, t0=0.0, t1=None, log=print):
+    """戻り値 {"zones": [[a,b,"talk"|"play"],...](録音の秒), "gain": {"talk": dB, "play": dB}, "level": {...}}"""
+    x = load_pcm(audio, sr=SR, ch=2)          # 16kHz なので 51分で約390MB
+    F = 320                                     # 20ms
+    nf = len(x) // F
+    p20 = np.empty(nf, np.float64)
+    k20 = np.empty(nf, np.float32)
+    step = 3000                                 # 60秒ずつ(メモリを使いすぎない)
+    for i in range(0, nf, step):
+        c = x[i * F:min(nf, i + step) * F].reshape(-1, F, x.shape[1])
+        p20[i:i + len(c)] = (c * c).mean(axis=(1, 2), dtype=np.float64)
+        k20[i:i + len(c)] = np.abs(c).max(axis=(1, 2))
+    dur = len(x) / SR
+    del x
+    r = int(BLK / 0.02)
+    m = nf // r
+    pw = p20[:m * r].reshape(m, r).mean(axis=1)
+    pk = k20[:m * r].reshape(m, r).max(axis=1)
+    db = _db(pw)
+    voiced = db > max(np.percentile(db, 5) + 8, -65.0)   # 無音でない区切り
+    talk_lv = np.median(db[voiced]) if voiced.any() else -40
+    play = voiced & (db > talk_lv + PLAY_OVER)
+    # 近い演奏をつなぎ、短い演奏は話に戻す
+    idx = np.flatnonzero(play)
+    zones = []
+    for i in idx:
+        if zones and i - zones[-1][1] <= PLAY_JOIN / BLK:
+            zones[-1][1] = i
+        else:
+            zones.append([i, i])
+    zones = [z for z in zones if (z[1] - z[0] + 1) * BLK >= PLAY_MIN]
+    isplay = np.zeros(m, bool)
+    for a, b in zones:
+        isplay[a:b + 1] = True
+    # ゲイン(場面ごとに一律)
+    out = {}
+    for k, sel in (("talk", voiced & ~isplay), ("play", isplay)):
+        if not sel.any():
+            out[k] = 0.0
+            continue
+        lv = _db(pw[sel].mean())
+        peak = 20 * np.log10(max(float(pk[sel].max()), 1e-6))
+        g = min(TARGET_DB - lv, PEAK_MAX - peak, MAX_UP)
+        out[k] = round(float(g), 1)
+        log(f"  {'話' if k == 'talk' else '演奏'}: 平均 {lv:.1f}dB ピーク {peak:.1f}dB → {out[k]:+.1f}dB")
+    # 場面の境目は、音の小さい瞬間(20ms 単位)に寄せる
+    env = _db(p20)
+
+    def quiet(t, back, fwd):
+        a, b = max(0, int((t - back) / 0.02)), min(len(env) - 1, int((t + fwd) / 0.02))
+        return (a + int(np.argmin(env[a:b + 1]))) * 0.02 if b > a else t
+    Z = []
+    t_end = dur if t1 is None else min(t1, dur)
+    pos = t0
+    for a, b in zones:
+        s = quiet(a * BLK, 0.4, 0.1)           # 演奏の頭の少し前の静かな所
+        e = quiet((b + 1) * BLK, 0.0, 0.3)     # 演奏の余韻のあとの静かな所
+        if e <= pos or s >= t_end:
+            continue
+        s, e = max(s, pos), min(e, t_end)
+        if s > pos:
+            Z.append([pos, s, "talk"])
+        Z.append([s, e, "play"])
+        pos = e
+    if pos < t_end:
+        Z.append([pos, t_end, "talk"])
+    log(f"  演奏の場面 {sum(1 for z in Z if z[2] == 'play')}か所、話の場面 {sum(1 for z in Z if z[2] == 'talk')}か所")
+    return {"zones": [[round(a, 3), round(b, 3), k] for a, b, k in Z], "gain": out, "talk_level_db": round(float(talk_lv), 1)}
+
+
+def split_ranges(ranges, zones):
+    """残す区間を場面の境目で分け、[[a,b,kind],...] にする(続いている所はつなぎ目にならない)。"""
+    out = []
+    for a, b in ranges:
+        for za, zb, k in zones:
+            s, e = max(a, za), min(b, zb)
+            if e - s > 1e-3:
+                out.append([s, e, k])
+    return out

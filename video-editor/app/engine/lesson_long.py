@@ -35,13 +35,22 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
         rs = _union(rs, [[max(0.0, a - 0.1), b + 0.15] for a, b in takes])
         log(f"  冒頭のあいさつ {len(takes)}テイクを全部残しました(Final Cut の印「あいさつ1〜」から選んでください): "
             + "、".join(f"{a:.1f}秒" for a, _ in takes))
+    lv = None
+    gains = None
+    if getattr(rules, "LONG_LEVEL", True):   # 話と演奏の音量をそろえる(場面ごとに一律の音量だけ。12/18 鈴木さん OK)
+        from . import level
+        log("話と演奏の音量をそろえています(場面ごとに一律に上げ下げするだけ)")
+        lv = level.plan(asrc, max(0.0, voff), end, log=log)
+        rk = level.split_ranges(rs, lv["zones"])
+        rs = [[a, b] for a, b, _ in rk]
+        gains = [lv["gain"][k] for _, _, k in rk]
     name = os.path.splitext(os.path.basename(src))[0]
     path = os.path.join(out_dir, f"{name}_ジェットカット_FinalCut用.fcpxml")
     n, total = export_cuts(src, rs, path, name=f"{name} ジェットカット",
                            markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)],
                            titles=[(a, rules.LONG_NAME_SEC, rules.LONG_NAME_TELOP) for a, _ in takes],   # あいさつと同時に名前(12/17)
-                           audio=audio, voff=voff)
-    json.dump({"src": src, "audio": audio, "voff": voff, "ranges": rs, "greeting_takes": takes}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
+                           audio=audio, voff=voff, gains=gains)
+    json.dump({"src": src, "audio": audio, "voff": voff, "ranges": rs, "greeting_takes": takes, "level": lv}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
     from . import jagate
     jagate.add_pending(src, path)
     log("  日本語OK待ちに入れました(鈴木さんの日本語OKが出るまで、翻訳・外国語の字幕・吹き替え・サムネは始めません)")
@@ -100,10 +109,16 @@ def preview(keep_json, log=print, progress=None):
     src, audio, voff, rs = J["src"], J.get("audio"), float(J.get("voff") or 0), J["ranges"]
     out = keep_json.replace("_残す範囲.json", "_確認用.mp4")
     vsel = "+".join(f"between(t,{a - voff:.3f},{b - voff:.3f})" for a, b in rs)
+    lv = J.get("level")
+    vol = ""
+    if lv and lv.get("zones"):   # 話と演奏の場面ごとの一律の音量(FCPXML と同じ)
+        gt, gp = lv["gain"]["talk"], lv["gain"]["play"]
+        pz = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b, k in lv["zones"] if k == "play") or "0"
+        vol = f"volume='if({pz},{10 ** (gp / 20):.6f},{10 ** (gt / 20):.6f})':eval=frame,"
     asel = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in rs)
     total = sum(b - a for a, b in rs)
     fc = (f"[0:v]select='{vsel}',setpts=N/FRAME_RATE/TB,scale=-2:720[v];"
-          f"[1:a]aselect='{asel}',asetpts=N/SR/TB,apad[a]")
+          f"[1:a]{vol}aselect='{asel}',asetpts=N/SR/TB,apad[a]")
     log(f"  確認用を作っています(720p、{total / 60:.1f}分)")
     run([FFMPEG, "-y", "-v", "error", "-i", src, "-i", audio or src, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
          "-t", f"{total:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "160k",
@@ -121,3 +136,29 @@ def preview(keep_json, log=print, progress=None):
     if progress:
         progress(1.0)
     return {"out": out, "dropbox": share, "min": round(total / 60, 1), "ok": True}
+
+
+def relevel(keep_json, log=print, progress=None):
+    """書き出し済みのロングに、話と演奏の音量そろえ(12/18)を後から入れて Final Cut 用を作り直す。聞き取りはやり直さない。"""
+    from . import level
+    J = json.load(open(keep_json))
+    src, audio, voff = J["src"], J.get("audio"), float(J.get("voff") or 0)
+    asrc = audio or src
+    rs = [[a, b] for a, b in J["ranges"]]
+    end = max(b for _, b in rs)
+    lv = level.plan(asrc, max(0.0, voff), end, log=log)
+    rk = level.split_ranges(rs, lv["zones"])
+    rs2 = [[a, b] for a, b, _ in rk]
+    gains = [lv["gain"][k] for _, _, k in rk]
+    takes = J.get("greeting_takes") or []
+    path = keep_json.replace("_残す範囲.json", ".fcpxml")
+    name = os.path.splitext(os.path.basename(src))[0]
+    n, total = export_cuts(src, rs2, path, name=f"{name} ジェットカット",
+                           markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)],
+                           titles=[(a, rules.LONG_NAME_SEC, rules.LONG_NAME_TELOP) for a, _ in takes],
+                           audio=audio, voff=voff, gains=gains)
+    J.update({"ranges": rs2, "level": lv})
+    json.dump(J, open(keep_json, "w"), ensure_ascii=False)
+    if progress:
+        progress(1.0)
+    return {"out": path, "clips": n, "gain": lv["gain"], "ok": True}

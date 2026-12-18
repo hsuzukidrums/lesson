@@ -241,11 +241,12 @@ def _xfade_xml(pl, st, d, sfd, gain_db=0.0):
     return attrs, f'<adjust-volume{amt}><param name="amount">{inner}</param></adjust-volume>'
 
 
-def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None, voff=0.0):
+def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None, voff=0.0, gains=None):
     """1本の素材の区間 [[s,e],...] を並べた1段のタイムライン(ロングのジェットカット用)。
     markers = [(元の秒, 名前)] はその位置のクリップに印(マーカー)を付ける(冒頭のあいさつのテイクなど)。
     titles = [(元の秒, 秒数, 文字)] はその位置にテロップを付ける。
-    audio = 別撮りの録音。ranges と markers/titles は録音の秒、映像はカメラ(録音の秒 - voff)を使い、音は録音だけを鳴らす(12/17)。"""
+    audio = 別撮りの録音。ranges と markers/titles は録音の秒、映像はカメラ(録音の秒 - voff)を使い、音は録音だけを鳴らす(12/17)。
+    gains = 区間ごとの音量(dB)。話と演奏の場面ごとに一律の音量をそろえるとき(12/18)。"""
     info = probe(src)
     b = Builder(info["width"], info["height"], frame_dur(info), name=name or os.path.splitext(os.path.basename(path))[0])
     aid, tc0, sfd = b.asset(src)
@@ -260,7 +261,8 @@ def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None,
     plan = xfade_plan([[a, e, "talk"] for a, e in ranges], adur if audio else info.get("duration"))
     q = lambda t: Fr(t).limit_denominator(100000)   # 音はコマに合わせず秒ちょうど(鈴木さんのファイルは片側0.05秒ちょうど。12/17)
     tsn = 0
-    for (a, e), pl in zip(ranges, plan):
+    gains = list(gains) if gains else [0.0] * len(ranges)
+    for (a, e), pl, g in zip(ranges, plan, gains):
         st = q(a - voff)          # カメラの秒
         en = q(e - voff)
         d = en - st
@@ -270,12 +272,12 @@ def export_cuts(src, ranges, path, name=None, markers=(), titles=(), audio=None,
         tl = [(t, sec, tx) for t, sec, tx in titles if a <= t < e]
         inner = ""
         if audio:   # 音は録音を下の段に。カメラの音は鳴らさない
-            xa, xv = _xfade_xml(pl, q(a), d, sfd)
+            xa, xv = _xfade_xml(pl, q(a), d, sfd, g)
             inner += (f'<adjust-volume amount="-96dB"/>'
                       f'<asset-clip ref="{rid}" lane="-1" offset="{T(st + tc0)}" start="{T(q(a))}" duration="{T(d)}"{xa} name="録音" audioRole="dialogue">{xv}</asset-clip>')
             xa = ""
         else:
-            xa, xv = _xfade_xml(pl, st + tc0, d, sfd)
+            xa, xv = _xfade_xml(pl, st + tc0, d, sfd, g)
             inner += xv
         for t, sec, tx in tl:
             tsn += 1

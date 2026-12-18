@@ -14,6 +14,7 @@ PLAY_JOIN = 1.5        # これより近い演奏の場面はつなぐ(秒)
 TARGET_DB = -20.0      # 話も演奏も、この平均の大きさにそろえる(dBFS RMS。過去の動画の -17 LUFS 前後)
 PEAK_MAX = -1.5        # 上げたあとのピークの上限(dBFS)
 MAX_UP = 24.0
+EDGE = 0.07            # 演奏の場面の前後に足す余裕(秒)
 
 
 def _db(p):
@@ -111,8 +112,10 @@ def plan(audio, t0=0.0, t1=None, log=print):
     t_end = dur if t1 is None else min(t1, dur)
     pos = t0
     for a, b in zones:
-        s = quiet(a * BLK, 0.4, 0.0)           # 演奏の頭の少し前の静かな所
-        e = quiet((b + 1) * BLK, 0.0, 0.3)     # 演奏の余韻のあとの静かな所
+        # 演奏の頭の少し前/余韻のあとの静かな所。Final Cut のつなぎ目は映像のコマ(1/30秒)に丸まるので、
+        # 演奏の側を 2 コマぶん広げ、上げた話の側に一打が入らないようにする(12/18)
+        s = quiet(a * BLK, 0.4, 0.0) - EDGE
+        e = quiet((b + 1) * BLK, 0.0, 0.3) + EDGE
         if e <= pos or s >= t_end:
             continue
         s, e = max(s, pos), min(e, t_end)

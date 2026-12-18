@@ -132,7 +132,7 @@ def preview(keep_json, log=print, progress=None, max_sec=None):
     asel = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in rs)
     total = sum(b - a for a, b in rs)
     fc = (f"[0:v]select='{vsel}',setpts=N/FRAME_RATE/TB,scale=-2:720[v];"
-          f"[1:a]{vol}aselect='{asel}',asetpts=N/SR/TB,apad[a]")
+          f"[1:a]{'asetnsamples=n=48:p=0,' if vol else ''}{vol}aselect='{asel}',asetpts=N/SR/TB,apad[a]")
     log(f"  確認用を作っています(720p、{total / 60:.1f}分)")
     run([FFMPEG, "-y", "-v", "error", "-i", src, "-i", audio or src, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
          "-t", f"{total:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "160k",

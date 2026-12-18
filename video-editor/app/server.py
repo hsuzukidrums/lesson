@@ -344,6 +344,10 @@ def job_spec(path, log, progress, suffix=None):
                                 os.path.splitext(os.path.basename(S.get("out") or path.replace(".spec.json", ".mov")))[0] + suffix + ".mov")
     elif not S.get("out") or not os.path.isdir(os.path.dirname(S["out"])):
         S["out"] = os.path.join(out_dir(), "指示書から", f"{_stamp()}_{safe_name(S.get('title1', 'short'))}.mov")
+    from engine.common import real_path as _rp   # 素材を移していても見つける(12/18)
+    for k, v in list(S.items()):
+        if isinstance(v, str) and v.startswith("/") and os.path.splitext(v)[1].lower() in (".mp4", ".mov", ".wav", ".m4a", ".mp3", ".aif", ".aiff"):
+            S[k] = _rp(v)
     if S.get("bgm") and not os.path.exists(S["bgm"]):
         S["bgm"] = BGM_DEFAULT
     rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=progress)

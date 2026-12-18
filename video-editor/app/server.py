@@ -333,15 +333,34 @@ def _autocheck(rep, kind, log):
         log(f"  自動点検ができませんでした: {e}")
 
 
-def job_spec(path, log, progress):
-    """AI が書いた指示書(spec.json)からそのまま作る。"""
+def job_spec(path, log, progress, suffix=None):
+    """AI が書いた指示書(spec.json)からそのまま作る。
+    suffix があれば、書き出し済みの spec.json を、カット・字幕・音はそのままに今の置き方で作り直す(元の版は上書きしない。12/18 横いっぱい)。"""
     S = json.load(open(path))
-    if not S.get("out") or not os.path.isdir(os.path.dirname(S["out"])):
+    for k in list(rules.LAYOUT):   # 置き方は今の決まりを使う
+        S.pop(k, None)
+    if suffix:
+        S["out"] = os.path.join(os.path.dirname(S.get("out") or os.path.join(out_dir(), "レッスンショート", "x")),
+                                os.path.splitext(os.path.basename(S.get("out") or path.replace(".spec.json", ".mov")))[0] + suffix + ".mov")
+    elif not S.get("out") or not os.path.isdir(os.path.dirname(S["out"])):
         S["out"] = os.path.join(out_dir(), "指示書から", f"{_stamp()}_{safe_name(S.get('title1', 'short'))}.mov")
     if S.get("bgm") and not os.path.exists(S["bgm"]):
         S["bgm"] = BGM_DEFAULT
     rep, S2, caps2, tail = lesson_short.render(S, log=log, progress=progress)
     rep["fcpxml"] = fx.export_short(S2, caps2, tail, S2["out"][:-4] + "_FinalCut用.fcpxml")
+    rep["caps"] = [{"t": t, "e": e, "text": x} for t, e, x in caps2]
+    rep["caps_from"] = "fixed"
+    if suffix:
+        try:
+            from engine.common import FFMPEG, run as _run
+            mo = rep.get("out") or S2["out"]
+            pv = os.path.splitext(mo)[0] + "_確認用.mp4"
+            _run([FFMPEG, "-y", "-v", "error", "-i", mo, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
+                  "-movflags", "+faststart", pv])
+            rep["preview"] = pv
+        except Exception as e:
+            rep["preview_error"] = str(e)
+        _autocheck(rep, "lesson", log)
     return rep
 
 
@@ -503,8 +522,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"job": new_job(job_transcribe, b["path"])})
             if u.path == "/api/lesson_short":
                 return self._json({"job": new_job(job_lesson_short, b)})
-            if u.path == "/api/spec":
-                return self._json({"job": new_job(job_spec, b["path"])})
+            if u.path == "/api/spec":   # {"path": spec.json, "suffix": "_横いっぱい"(作り直しのとき)}
+                return self._json({"job": new_job(job_spec, b["path"], suffix=b.get("suffix"))})
             if u.path == "/api/live":
                 return self._json({"job": new_job(job_live, b)})
             if u.path == "/api/marks":

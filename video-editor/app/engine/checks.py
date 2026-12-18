@@ -21,7 +21,11 @@ def safe_check(video, times):
                               "-vf", "scale=1080:1920", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
         if not png:
             continue
-        a = np.asarray(Image.open(io.BytesIO(png)).convert("L"))
+        a = np.asarray(Image.open(io.BytesIO(png)).convert("L")).copy()
+        if getattr(rules, "VIDEO_FREE", False):   # 映像は型の外に出てよい(12/18)。映像の範囲を調べない
+            L = rules.LAYOUT
+            vh = int(round(L["vw"] * 9 / 16))
+            a[L["vy"]:L["vy"] + vh + 1, L["vx"]:L["vx"] + L["vw"]] = 0
         ys, xs = np.nonzero(a > 40)
         m = ~rules.safe_mask(xs, ys)
         cap = (ys > 907) & (ys <= 1465) & ((xs < rules.CAP_X[0]) | (xs > rules.CAP_X[1])) & ~m

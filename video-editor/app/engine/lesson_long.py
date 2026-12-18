@@ -42,6 +42,9 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
                            titles=[(a, rules.LONG_NAME_SEC, rules.LONG_NAME_TELOP) for a, _ in takes],   # あいさつと同時に名前(12/17)
                            audio=audio, voff=voff)
     json.dump({"src": src, "audio": audio, "voff": voff, "ranges": rs, "greeting_takes": takes}, open(path[:-7] + "_残す範囲.json", "w"), ensure_ascii=False)
+    from . import jagate
+    jagate.add_pending(src, path)
+    log("  日本語OK待ちに入れました(鈴木さんの日本語OKが出るまで、翻訳・外国語の字幕・吹き替え・サムネは始めません)")
     if progress:
         progress(1.0)
     return {"out": path, "clips": n, "before_min": round(info["duration"] / 60, 1), "after_min": round(total / 60, 1),

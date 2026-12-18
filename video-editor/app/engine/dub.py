@@ -105,6 +105,11 @@ def start(d, telop=None, out=None, video=None):
     v = video or find_video(d)
     if not v or not os.path.exists(v):
         raise EditError("元動画（src/〜.mp4）が見つかりません")
+    from . import jagate
+    try:
+        jagate.check(v, d, o)
+    except ValueError as e:
+        raise EditError(str(e))
     st = status(d, o)
     if st["running"]:
         raise EditError("この動画はもう作っている途中です")

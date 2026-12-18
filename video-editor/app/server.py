@@ -445,6 +445,13 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/job":
             J = JOBS.get(q["id"][0])
             return self._json(J or {"state": "なし"})
+        if u.path == "/api/ja_list":   # ロング動画の日本語OK待ち/OK済み
+            from engine import jagate
+            return self._json({"items": jagate.listing()})
+        if u.path == "/api/foreign_ok":   # 外国語の作業を始めてよいか(?name=元動画の名前)。翻訳担当は始める前に必ず聞く
+            from engine import jagate
+            b = jagate.blocked(*q.get("name", []))
+            return self._json({"ok": not b, "blocked": b})
         if u.path == "/api/pending":   # 確認待ちの一覧(自動点検に合格したもの)
             from engine import okqueue
             return self._json({"items": okqueue.pending(out_dir())})
@@ -531,6 +538,14 @@ class H(BaseHTTPRequestHandler):
                 for m in rec.get("late", []):
                     _filelog(f"OK 置かなかった下書き(担当が日時や形を直して出し直す) {b['name']}: {m}")
                 return self._json(rec)
+            if u.path == "/api/ja_ok":   # 鈴木さんの「日本語OK」ボタン(押すのは鈴木さんだけ)
+                from engine import jagate
+                try:
+                    it = jagate.mark_ok(b["name"])
+                except ValueError as e:
+                    return self._json({"error": str(e)})
+                _filelog(f"日本語OK 鈴木さんが画面で押した {b['name']}")
+                return self._json(it)
             if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
                 return self._json({"stopped": cancel(b.get("id"))})
             if u.path == "/api/quit":

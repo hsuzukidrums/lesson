@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FB・Threads 1日3本（9:00/12:00/19:00）の予定表から、予約・アップ係の投稿を作る。
 
-予定表：post-queue/fb_threads.json（もとは facebook/daily/queue.json。鈴木さんOK済み 12/10「1日3本」）
+予定表：Dropbox /post-bot/fb_plan.json（12/18に切り替え。もとは facebook/daily/queue.json。鈴木さんOK済み 12/10「1日3本」）。gitの写しには戻らない
   - Facebook：動画が Dropbox /sns_queue/fb/<yt>.mp4|.mov（または項目の src が /sns_queue/ のもの）に
     届いていて、まだ予約されていない（fb_video がない）なら、その時刻の投稿を作る。
   - Threads：まだ出ていない（threads がない）なら、静止画 /sns_queue/threads_<yt>.jpg を使って
@@ -22,11 +22,10 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 Q = ROOT / "post-queue"
-PLAN = Q / "fb_threads.json"
 SHARE = Q / "fb_share.json"
 PLAN_DROPBOX = "/post-bot/fb_plan.json"
 JST = dt.timezone(dt.timedelta(hours=9))
-OK = "鈴木さんOK済み（FB・Threads 1日3本 12/10「ok」×2。文は予定表 fb_threads.json のまま）"
+OK_LEGACY = "既存の予定表の枠（鈴木さん12/10「ok」×2：1日3本。12/18に鈴木さんOKでDropboxの予定表へ切り替えた時点の表）"
 sys.path.insert(0, str(ROOT / "tools/post"))
 
 
@@ -72,12 +71,13 @@ def make_still(media, video, yt):
         return path
 
 
-ADD_DIR = "/post-bot/fb_plan_add"
+ADD_DIR = "/sns_queue/fb_plan_add"
+DONE_DIR = "/sns_queue/fb_plan_add_done"
 
 
 def ingest(plan, media):
     """動画編集・FB担当が Dropbox /post-bot/fb_plan_add/<日付>_<時刻>_<yt>.json（1枠1ファイル）を置くと、予定表に足す。
-    足したら /post-bot/fb_plan_add_done/ に移す。同じ日時に別の動画の枠が印なしであれば置き換える。"""
+    足したら /sns_queue/fb_plan_add_done/ に移す。同じ日時に別の動画の枠が印なしであれば置き換える。"""
     try:
         files = media._rpc("files/list_folder", {"path": ADD_DIR})["entries"]
     except Exception:  # noqa: BLE001 （フォルダがまだない）
@@ -88,7 +88,7 @@ def ingest(plan, media):
             continue
         try:
             e = media.read_json(f"{ADD_DIR}/{f['name']}")
-            assert all(e.get(k) for k in ("date", "time", "yt", "text")), "date/time/yt/text が要る"
+            assert all(e.get(k) for k in ("date", "time", "yt", "text", "ok")), "date/time/yt/text/ok（鈴木さんのOKの記録）が要る"
             cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
             if cur and cur["yt"] != e["yt"]:
                 if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
@@ -97,15 +97,22 @@ def ingest(plan, media):
                 plan.remove(cur)
                 cur = None
             if not cur:
-                plan.append({k: e[k] for k in ("date", "time", "yt", "title", "text", "src", "replace_old_fb") if k in e})
+                plan.append({k: e[k] for k in ("date", "time", "yt", "title", "text", "ok", "src", "replace_old_fb") if k in e})
                 changed = True
                 print(f"予定表に足した {f['name']}")
+            elif any(cur.get(k) != e.get(k) for k in ("text", "title", "ok")):
+                if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
+                    print(f"⚠ {f['name']}: 出し済み・作成済みの枠の文は直せないので置き換えなかった")
+                else:
+                    cur.update({k: e[k] for k in ("text", "title", "ok") if k in e})
+                    changed = True
+                    print(f"文を直した {f['name']}")
             try:
-                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/post-bot/fb_plan_add_done/{f['name']}",
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"{DONE_DIR}/{f['name']}",
                                              "autorename": True})
             except Exception:  # noqa: BLE001
-                media._rpc("files/create_folder_v2", {"path": "/post-bot/fb_plan_add_done"})
-                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/post-bot/fb_plan_add_done/{f['name']}",
+                media._rpc("files/create_folder_v2", {"path": DONE_DIR})
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"{DONE_DIR}/{f['name']}",
                                              "autorename": True})
         except Exception as x:  # noqa: BLE001
             print(f"⚠ {f['name']} を取り込めなかった（{type(x).__name__}: {str(x)[:100]}）")
@@ -143,18 +150,17 @@ def main():
         st = {"facebook": True, "threads": True}
     print(f"作る：Facebook={'する' if st.get('facebook') else 'しない'} / Threads={'する' if st.get('threads') else 'しない'}"
           f"（ffmpeg {'あり' if shutil.which('ffmpeg') else 'なし：静止画を作るときだけ入れる'}）")
-    # 予定表の正：Dropbox /post-bot/fb_plan.json があればそれ（動画編集・FB担当がDropboxのコネクタで足せる）。なければ git の fb_threads.json
-    remote = media.read_ledger(PLAN_DROPBOX)
-    use_remote = isinstance(remote, list) and len(remote) > 0
-    plan = remote if use_remote else json.loads(PLAN.read_text())
-    if not use_remote and st.get("plan_dropbox") and not dry:  # 切り替え：gitの予定表をDropboxに写して、以後はDropboxを正にする
-        media.write_json(PLAN_DROPBOX, plan)
-        use_remote = True
-        print("予定表をDropbox /post-bot/fb_plan.json に写しました。以後はこちらが正")
+    # 予定表の正：Dropbox /post-bot/fb_plan.json（12/18に切り替え済み。gitの写しには戻らない）。読めない・空なら何も作らず赤くして止める
+    try:
+        plan = media.read_ledger(PLAN_DROPBOX)
+    except Exception as x:  # noqa: BLE001
+        sys.exit(f"⚠ 予定表（Dropbox）を読めない（{type(x).__name__}）。何も作らず止める")
+    if not isinstance(plan, list) or not plan:
+        sys.exit("⚠ 予定表（Dropbox /post-bot/fb_plan.json）が無い・空。何も作らず止める")
     now = dt.datetime.now(JST)
     today = now.strftime("%Y-%m-%d")
     changed = mark_done(plan)
-    if use_remote and not dry and ingest(plan, media):
+    if not dry and ingest(plan, media):
         media.write_json(PLAN_DROPBOX, plan)  # 足した枠を先に保存（以後の印の書き込みは読み直して足す）
     stills_made = 0
     for e in plan:
@@ -171,7 +177,7 @@ def main():
                 video, keep = find_video(media, e)
                 if video:
                     write(item_path(e, "facebook"), {"platform": "facebook", "kind": "video", "at": s_at, "text": e["text"],
-                                                     "media": video, "keep": keep, "ok": OK, "yt": e["yt"]}, dry)
+                                                     "media": video, "keep": keep, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"]}, dry)
             if video and not dry and not e.get("threads") and not (e.get("still") and media.exists(e["still"])) \
                     and e.get("still_failed") != today and stills_made < 2:
                 # Threads用の静止画は、FBの投稿で動画が消される前に作っておく
@@ -201,7 +207,7 @@ def main():
                         changed = True
                 if still:
                     write(item_path(e, "threads"), {"platform": "threads", "kind": "image", "at": s_at, "text": e["text"],
-                                                    "media": still, "ok": OK, "yt": e["yt"]}, dry)
+                                                    "media": still, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"]}, dry)
                 else:
                     print(f"{s_at} Threads：静止画も動画もまだない（{e['yt']}）")
         except Exception as x:  # noqa: BLE001
@@ -216,20 +222,19 @@ def main():
     if not dry:
         SHARE.write_text(json.dumps(lst, ensure_ascii=False, indent=1) + "\n")
         if changed:
-            if use_remote:
-                # 書く直前に読み直し、こちらが付けた印だけを足す（他の担当が足した枠を消さない）
-                cur = media.read_ledger(PLAN_DROPBOX)
-                cur = cur if isinstance(cur, list) and cur else plan
-                mine = {(e["date"], e["time"], e["yt"]): e for e in plan}
-                for e in cur:
-                    m = mine.get((e["date"], e["time"], e["yt"]))
-                    if m:
-                        for f in ("fb_video", "still", "still_failed"):
-                            if m.get(f) and not e.get(f):
-                                e[f] = m[f]
-                media.write_json(PLAN_DROPBOX, cur)
-            else:
-                PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n")
+            # 書く直前に読み直し、こちらが付けた印だけを足す（他の担当が足した枠を消さない）。読めなければ書かない
+            cur = media.read_ledger(PLAN_DROPBOX)
+            if not isinstance(cur, list) or not cur:
+                sys.exit("⚠ 予定表を書く直前に読めなかったので、印を書かずに止める")
+            mine = {(e["date"], e["time"], e["yt"]): e for e in plan}
+            for e in cur:
+                m = mine.get((e["date"], e["time"], e["yt"]))
+                if m:
+                    for f in ("fb_video", "threads", "still", "still_failed"):
+                        if m.get(f) and not e.get(f):
+                            e[f] = m[f]
+            media.write_json(PLAN_DROPBOX, cur)
+
     print(f"シェア用の一覧 {len(lst)} 件（未シェア {sum(not s['shared'] for s in lst)}）")
 
 

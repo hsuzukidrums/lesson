@@ -28,6 +28,13 @@ def main():
     p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"
     if p.exists() or (ROOT / "post-queue" / "done" / p.name).exists():
         print(f"{p.name} はもうある"); return
+    try:  # git の手元が古くても二重に作らない：Dropbox の台帳に名前があれば作らない
+        sys.path.insert(0, str(ROOT / "tools" / "post"))
+        import media
+        if p.name in media.read_ledger("/post-bot/posted.json"):
+            print(f"{p.name} は台帳にある（出し済み）。作らない"); return
+    except Exception as e:  # noqa: BLE001  台帳が読めないときは作らない（次の回に任せる）
+        print(f"台帳を読めないので作らない（{type(e).__name__}）"); return
     if "--dry-run" in sys.argv:
         print(f"（表示だけ）{p.name}（d{n}）"); return
     p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",

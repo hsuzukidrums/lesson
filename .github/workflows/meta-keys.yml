@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["claude/**"]
-    paths: ["tools/post/meta_keys.py", ".github/workflows/meta-keys.yml", "post-queue/.meta-refresh"]
+    paths: ["post-queue/.meta-refresh"]   # 鍵を貼り直したときだけ動かす
 concurrency: { group: meta-keys, cancel-in-progress: false }
 jobs:
   keys:

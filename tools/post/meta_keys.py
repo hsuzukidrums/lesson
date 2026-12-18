@@ -40,7 +40,7 @@ def main():
     exp = info.get("expires_at", 0)
     print(f"ページ: {page['name']} / インスタ: {ig or '見つからない'} / 期限: {'なし' if not exp else dt.datetime.fromtimestamp(exp)}")
     print("権限:", ", ".join(info.get("scopes", [])))
-    need = {"pages_manage_posts", "instagram_content_publish"}
+    need = {"pages_manage_posts", "instagram_content_publish", "instagram_manage_insights"}
     if not need <= set(info.get("scopes", [])):
         print("⚠ 足りない権限:", ", ".join(sorted(need - set(info.get("scopes", [])))))
     media.write_json(STORE, {"page_token": page["access_token"], "page_id": page["id"], "ig_user_id": ig,

@@ -104,16 +104,34 @@ def plan(audio, t0=0.0, t1=None, log=print):
         pos = e
     if pos < t_end:
         Z.append([pos, t_end, "talk"])
-    log(f"  演奏の場面 {sum(1 for z in Z if z[2] == 'play')}か所、話の場面 {sum(1 for z in Z if z[2] == 'talk')}か所")
-    return {"zones": [[round(a, 3), round(b, 3), k] for a, b, k in Z], "gain": out, "talk_level_db": round(float(talk_lv), 1)}
+    # 場面ごとに、実際のピークで割れないか確かめ、割れる場面だけその場面全体を少し下げる(一律のまま)
+    kd = 20 * np.log10(np.maximum(k20, 1e-6))
+    ZG, low = [], 0
+    for a, b, k in Z:
+        g = out[k]
+        i, j = int(a / 0.02), max(int(a / 0.02) + 1, int(np.ceil(b / 0.02)))
+        if j > i and i < len(kd):
+            pz = float(kd[i:min(j, len(kd))].max())
+            if pz + g > PEAK_MAX:
+                g = round(PEAK_MAX - pz, 1)
+                low += 1
+        ZG.append([round(a, 3), round(b, 3), k, g])
+    log(f"  演奏の場面 {sum(1 for z in Z if z[2] == 'play')}か所、話の場面 {sum(1 for z in Z if z[2] == 'talk')}か所"
+        + (f"(割れないよう {low}か所は少し控えめ)" if low else ""))
+    return {"zones": ZG, "gain": out, "talk_level_db": round(float(talk_lv), 1)}
 
 
 def split_ranges(ranges, zones):
-    """残す区間を場面の境目で分け、[[a,b,kind],...] にする(続いている所はつなぎ目にならない)。"""
+    """残す区間を場面の境目で分け、[[a,b,kind,gain],...] にする(続いている所はつなぎ目にならない)。"""
     out = []
     for a, b in ranges:
-        for za, zb, k in zones:
-            s, e = max(a, za), min(b, zb)
+        for z in zones:
+            s, e = max(a, z[0]), min(b, z[1])
             if e - s > 1e-3:
-                out.append([s, e, k])
+                out.append([s, e] + list(z[2:]))
     return out
+
+
+def zone_gain(z, gain):
+    """場面の音量(dB)。古い記録(場面ごとの値がない)は話/演奏の値。"""
+    return z[3] if len(z) > 3 else gain[z[2]]

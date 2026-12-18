@@ -42,8 +42,8 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
         log("話と演奏の音量をそろえています(場面ごとに一律に上げ下げするだけ)")
         lv = level.plan(asrc, max(0.0, voff), end, log=log)
         rk = level.split_ranges(rs, lv["zones"])
-        rs = [[a, b] for a, b, _ in rk]
-        gains = [lv["gain"][k] for _, _, k in rk]
+        rs = [r[:2] for r in rk]
+        gains = [level.zone_gain(r, lv["gain"]) for r in rk]
     name = os.path.splitext(os.path.basename(src))[0]
     path = os.path.join(out_dir, f"{name}_ジェットカット_FinalCut用.fcpxml")
     n, total = export_cuts(src, rs, path, name=f"{name} ジェットカット",
@@ -121,9 +121,14 @@ def preview(keep_json, log=print, progress=None, max_sec=None):
     lv = J.get("level")
     vol = ""
     if lv and lv.get("zones"):   # 話と演奏の場面ごとの一律の音量(FCPXML と同じ)
-        gt, gp = lv["gain"]["talk"], lv["gain"]["play"]
-        pz = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b, k in lv["zones"] if k == "play") or "0"
-        vol = f"volume='if({pz},{10 ** (gp / 20):.6f},{10 ** (gt / 20):.6f})':eval=frame,"
+        from . import level as _lvm
+        base = 10 ** (lv["gain"]["talk"] / 20)
+        terms = []
+        for z in lv["zones"]:
+            d = 10 ** (_lvm.zone_gain(z, lv["gain"]) / 20) - base
+            if abs(d) > 1e-6:
+                terms.append(f"between(t,{z[0]:.3f},{z[1]:.3f})*{d:.6f}")
+        vol = f"volume='{base:.6f}" + "".join("+" + x for x in terms) + "':eval=frame,"
     asel = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in rs)
     total = sum(b - a for a, b in rs)
     fc = (f"[0:v]select='{vsel}',setpts=N/FRAME_RATE/TB,scale=-2:720[v];"
@@ -157,8 +162,8 @@ def relevel(keep_json, log=print, progress=None):
     end = max(b for _, b in rs)
     lv = level.plan(asrc, max(0.0, voff), end, log=log)
     rk = level.split_ranges(rs, lv["zones"])
-    rs2 = [[a, b] for a, b, _ in rk]
-    gains = [lv["gain"][k] for _, _, k in rk]
+    rs2 = [r[:2] for r in rk]
+    gains = [level.zone_gain(r, lv["gain"]) for r in rk]
     takes = J.get("greeting_takes") or []
     path = keep_json.replace("_残す範囲.json", ".fcpxml")
     name = os.path.splitext(os.path.basename(src))[0]

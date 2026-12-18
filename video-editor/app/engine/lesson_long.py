@@ -90,3 +90,34 @@ def _union(rs, add):
         else:
             res.append([a, b])
     return res
+
+
+def preview(keep_json, log=print, progress=None):
+    """ロングの確認用(軽い 720p)。_残す範囲.json のとおり、映像はカメラ・音は録音(あれば)でつなぐ。
+    音は元のまま(つなぐだけ。確認用なのでつなぎ目のフェードは入れない)。"""
+    from .common import FFMPEG, run
+    J = json.load(open(keep_json))
+    src, audio, voff, rs = J["src"], J.get("audio"), float(J.get("voff") or 0), J["ranges"]
+    out = keep_json.replace("_残す範囲.json", "_確認用.mp4")
+    vsel = "+".join(f"between(t,{a - voff:.3f},{b - voff:.3f})" for a, b in rs)
+    asel = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in rs)
+    total = sum(b - a for a, b in rs)
+    fc = (f"[0:v]select='{vsel}',setpts=N/FRAME_RATE/TB,scale=-2:720[v];"
+          f"[1:a]aselect='{asel}',asetpts=N/SR/TB,apad[a]")
+    log(f"  確認用を作っています(720p、{total / 60:.1f}分)")
+    run([FFMPEG, "-y", "-v", "error", "-i", src, "-i", audio or src, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+         "-t", f"{total:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "160k",
+         "-movflags", "+faststart", out], log=log)
+    share = None
+    db = os.path.expanduser("~/Library/CloudStorage/Dropbox")
+    if os.path.isdir(db):   # 鈴木さんがスマホでも見られるよう Dropbox の「確認用」にも写す
+        import shutil
+        dd = os.path.join(db, "確認用")
+        os.makedirs(dd, exist_ok=True)
+        share = os.path.join(dd, os.path.basename(out))
+        shutil.copyfile(out, share + ".part")
+        os.replace(share + ".part", share)
+        log(f"  Dropbox の 確認用 にも写しました")
+    if progress:
+        progress(1.0)
+    return {"out": out, "dropbox": share, "min": round(total / 60, 1), "ok": True}

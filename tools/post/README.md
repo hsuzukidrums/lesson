@@ -63,14 +63,14 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - 失敗した予約・途中で止まった予約を出し直すときは、**別のファイル名で置き直す**（同じ名前だと台帳にあるので出ない）。途中で止まった記録が見つかったときは、ワークフローが赤くなるので、SNSで出たかを確かめる。
 
 ## FB・Threads 1日3本（fb_sync.py）
-- 予定表は `post-queue/fb_threads.json`（9:00/12:00/19:00。鈴木さんOK済み 12/10）。新しい分はここに足す（文は鈴木さんOK済みのものだけ）。
+- 予定表は Dropbox `/post-bot/fb_plan.json`（9:00/12:00/19:00。12/18に切り替え。gitには置かない）。新しい枠は、Dropbox `/sns_queue/fb_plan_add/<日付>_<HHMM>_<yt>.json`（1枠1ファイル：date,time,yt,title,text,ok）を置くと取り込む。ok は「鈴木さんが何にOKしたか」の記録（メッセージidなど）が必須で、無いファイルは取り込まない。取り込んだら `/sns_queue/fb_plan_add_done/` に移す。予定表が読めない・空のときは何も作らず赤くして止まる。
 - 10分おきに、動画が `/sns_queue/fb/<yt>.mp4|.mov` に届いた分のFacebook投稿と、静止画 `/sns_queue/threads_<yt>.jpg` を使うThreads投稿を items に作る。静止画がなければ動画の40%の所から作る。
 - 前にFacebookで予約済み（fb_video あり）・Threadsで出し済み（threads あり）の分は作らない。
 - 個人ページへのシェア用に `post-queue/fb_share.json`（reel_url と shared）を作る。シェアは拡張機能がする。
 - 作るかどうかは `post-queue/fb_sync.json` の facebook / threads で切り替える。Claudeの定期実行から外した日に true にする（両方で作ると二重になる）。Threads は鍵（THREADS_TOKEN）が入ってから true にする。
 - 時刻が過ぎた枠は作らない。見るのは48時間以内の枠だけ。静止画づくりは1回2本まで、失敗した枠はその日はもう試さない。
 - 出た分の印（fb_video / threads）は、反映後はこの仕組みだけが予定表に付ける。
-- 切り替えの手順：①その時点の facebook/daily/queue.json を予定表に写し直す（印を全部入れる）②fb_sync.json を true にして本番に反映 ③同時にClaudeの定期実行を止め、queue.json の頭に「もう使わない。予定表は post-queue/fb_threads.json」と書く。
+- 切り替えは12/18に済み。git の post-queue/fb_threads.json は削除した（もう使わない）。
 - `/sns_queue/fb/<yt>` に置くのは、YouTubeショートで鈴木さんのOKが出た版と同じ編集の写しだけ（置く側の動画編集スレッドが守る。この仕組みは区別できない）。
 
 ## インスタのストーリー（story.py）

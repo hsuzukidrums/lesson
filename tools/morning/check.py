@@ -2,10 +2,10 @@
 """朝のレッスン確認（AIを使わない）。毎朝7:55（日本時間）にGitHubで動く。
 
 集めるもの（読むだけ。送信・予定の変更は一切しない）：
-  1) Googleカレンダー（非公開iCal。鍵 MORNING_ICALS に「名前=URL」を1行ずつ）
+  1) Googleカレンダー（メールと同じ鍵で全カレンダー。鍵がなければ非公開iCal MORNING_ICALS に「名前=URL」を1行ずつ）
      … 今日から3日分のレッスン・本番・リハ、時間の重なり
   2) LINEの読み取り結果（Macが7:50に Dropbox /line_check/今日.txt に置く）
-  3) メール（Gmail。鍵 GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REFRESH_TOKEN。読むだけ）
+  3) メール（Gmail。鍵 GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET / GMAIL_REFRESH_TOKEN。読むだけ。権限は gmail.readonly と calendar.readonly）
      … 直近3日で、相手が最後に送っていて返信がなく、広告でないもの。
      自分のアドレスはGmailの自分の情報から取る（足りない別名は変数 MORNING_MY_ADDRS にカンマ区切り）
 
@@ -65,8 +65,37 @@ def parse_ical(raw, name):
     return out
 
 
-def calendar(env, now):
+def calendar_api(tok, now):
+    """Googleカレンダーの読み取り（同じ鍵で全カレンダー）。"""
+    def get(url, **q):
+        u = url + ("?" + urllib.parse.urlencode(q) if q else "")
+        return json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer " + tok}), timeout=40))
+    base = "https://www.googleapis.com/calendar/v3/"
+    lo = dt.datetime.combine(now.date(), dt.time(0), JST)
+    hi = lo + dt.timedelta(days=DAYS)
     events, note = [], []
+    for c in get(base + "users/me/calendarList").get("items", []):
+        name = c.get("summaryOverride") or c.get("summary", "")
+        try:
+            items = get(base + "calendars/" + urllib.parse.quote(c["id"], safe="") + "/events", timeMin=lo.isoformat(),
+                        timeMax=hi.isoformat(), singleEvents="true", orderBy="startTime", maxResults=100).get("items", [])
+        except Exception as e:  # noqa: BLE001
+            note.append(f"カレンダー「{name}」を読めなかった（{type(e).__name__}）")
+            continue
+        for it in items:
+            st, en = it.get("start", {}), it.get("end", {})
+            if "dateTime" not in st or it.get("status") == "cancelled":
+                continue
+            events.append({"cal": name, "start": dt.datetime.fromisoformat(st["dateTime"]).astimezone(JST),
+                           "end": dt.datetime.fromisoformat(en["dateTime"]).astimezone(JST),
+                           "title": it.get("summary", ""), "where": it.get("location", "")})
+    return events, note
+
+
+def calendar(env, now, api=None):
+    events, note = [], []
+    if api:
+        events, note = api
     for line in (env or "").splitlines():
         name, _, url = line.partition("=")
         if not url.strip().startswith("https://"):
@@ -173,7 +202,13 @@ def main():
         return
     sys.path.insert(0, str(ROOT / "tools/post"))
     import media  # noqa: E402
-    cal, overlaps, notes = calendar(os.environ.get("MORNING_ICALS", ""), now)
+    api = None
+    if os.environ.get("GMAIL_REFRESH_TOKEN"):
+        try:
+            api = calendar_api(_gmail_token(os.environ), now)
+        except Exception as e:  # noqa: BLE001
+            print(f"カレンダーAPIを読めなかった（{type(e).__name__}）。iCalにする")
+    cal, overlaps, notes = calendar(os.environ.get("MORNING_ICALS", ""), now, api)
     ln = line(media, now.strftime("%Y-%m-%d"))
     gm = gmail(os.environ)
     attention = list(overlaps) + list(notes)

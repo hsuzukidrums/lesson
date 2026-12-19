@@ -83,8 +83,9 @@ def _gain_for(src, start, dur, info):
 
 
 def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, auto_head=True, log=print, progress=None, frame=None,
-                src_crop=None, rotate=0):
-    """layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)
+                src_crop=None, rotate=0, copy_audio=False):
+    """copy_audio: 公開版と同じ中身に切り直すときなど、音量も上げずに元のまま写す(12/19)。
+    layout: horizontal(横のまま) / crop(縦に切る) / fit(横を中央・上下ぼかし) / vertical(縦撮りをそのまま)
     frame: [x,y,w,h](0〜1)。引きの画を、メンバー全員が映る範囲でなるべくアップにする枠(12/16 鈴木さんの決まり)。
     枠は元と同じ縦横比で、切り取ってから元の大きさに戻す。
     src_crop: [x,y,w,h](ピクセル)。元の映像の一部だけを使う(例: 縦の書き出しの中央に置いた横の映像だけを取り出す)。
@@ -103,6 +104,8 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
     if start + dur > info["duration"] + 0.01:
         dur = info["duration"] - start
     gain, lufs, tp = _gain_for(src, start, dur, info)
+    if copy_audio:
+        gain = 0.0
     log(f"  音量 {lufs:.1f} LUFS / ピーク {tp:.1f} dB → {'そのまま（コピー）' if not gain else f'全体を一律に {gain:+.1f} dB'}")
     td = tempfile.mkdtemp(prefix="ve_live_")
     try:

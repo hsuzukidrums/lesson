@@ -386,7 +386,8 @@ def job_live(req, log, progress):
     note_out(out)
     layout = "horizontal" if long_ else req.get("layout", "crop")
     rep = live.render_live(src, start, dur, out, layout=layout, cx=float(req.get("cx", 0.5)), zoom=float(req.get("zoom", 1.0)),
-                           auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"), rotate=req.get("rotate", 0))
+                           auto_head=req.get("auto_head", True), log=log, progress=progress, frame=req.get("frame"), src_crop=req.get("src_crop"), rotate=req.get("rotate", 0),
+                           copy_audio=bool(req.get("copy_audio")))
     if not long_:
         _autocheck(rep, "live", log)
     return rep

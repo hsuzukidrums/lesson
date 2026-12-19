@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/H3ih49IaTyw.mov",
  "keep": false,
  "ok": "鈴木さんOK済み（FB・Threads 1日3本 12/10「ok」×2。文は予定表 fb_threads.json のまま）",
- "yt": "H3ih49IaTyw"
+ "yt": "H3ih49IaTyw",
+ "result": {
+  "id": "1114273154977275",
+  "url": "https://www.facebook.com/100347286253225/videos/1114273154977275",
+  "status": "posted",
+  "posted_at": "2026-12-19T09:00+09:00"
+ }
 }

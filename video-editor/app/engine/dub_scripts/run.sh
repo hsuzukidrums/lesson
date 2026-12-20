@@ -32,7 +32,13 @@ if [ -z "$TL" ] || [ "$TL" = "-" ]; then
     step "画面の文字が見つかりました：$(($(grep -c . $W/telop_list.tsv)-1)) 件"
   fi
 fi
-[ -f $W/ja.tsv ] && [ -f $W/cn_lines.txt ] || fail "訳（cn_lines.txt）がまだありません"
+[ -f $W/ja.tsv ] || fail "日本語の字幕（ja.tsv）がありません"
+# 訳がまだなければ、Macの中のAIで作る（Claudeを使わない。昼はメモリが空くまで待つので、ふだんは夜1時から）
+if [ ! -f $W/cn_lines.txt ] || { [ -n "$AUTO_TL" ] && awk -F'\t' 'NR>1 && $4!="en" && $14==""{f=1} END{exit !f}' $W/telop_list.tsv; }; then
+  step "訳を作っています（MacのAI。メモリが空くのを待つことがあります）"
+  $S/cn_auto.sh $D >> $O/cn_auto.log 2>&1 || fail "訳を作れませんでした（cn_auto.log）"
+  step "訳ができました：見てほしい行 $(($(grep -c . $W/review.tsv)-1)) 行（work/review.tsv）"
+fi
 NJ=$(grep -c . $W/ja.tsv); NC=$(grep -c . $W/cn_lines.txt)
 [ $NJ -eq $NC ] || fail "日本語 $NJ 行と訳 $NC 行の数が合いません"
 
@@ -47,7 +53,8 @@ if [ ! -f $W/script.tsv ]; then
   $PY $S/02_timing.py $D || fail "置く位置を決められません"
 fi
 $PY $S/cn_check.py $D > $W/cn_check.log 2>&1 && step "訳の見直し: $(tail -1 $W/cn_check.log)（くわしくは work/cn_check.tsv）"
-N=$(grep -c . $W/script.tsv); mkdir -p $W/gen
+N=$($PY -c "import re,sys;print(sum(1 for l in open(sys.argv[1],encoding='utf-8') if l.strip() and not re.fullmatch(r'（[^）]*）',l.rstrip(chr(10)).split(chr(9))[5].strip())))" $W/script.tsv)  # （演奏）だけの行は声にしないので数えない
+mkdir -p $W/gen
 # Mac 1台で声づくりは同時に1本だけ（ほかの声づくりが終わるまで待つ）
 G=$(ls $W/gen | grep -c '^l.*\.wav$')
 if [ $G -lt $N ] && pgrep -f "03_gen.py" >/dev/null; then step "ほかの動画の声づくりが終わるのを待っています"; while pgrep -f "03_gen.py" >/dev/null; do sleep 60; done; fi
@@ -61,6 +68,13 @@ for i in {1..300}; do
 done
 G=$(ls $W/gen | grep -c '^l.*\.wav$'); [ $G -ge $N ] || fail "声が $G/$N 行で止まりました"
 step "声を作り終えました $N/$N 行"
+# 声を聞き取って訳と合うか確かめる（できなくても止めない）
+AP=$DS/jacc/venv/bin/python
+if [ -x $AP ]; then
+  step "声を聞き取って確かめています"
+  (export PATH=$DS/bin:$PATH; hv 吹き替え_声の点検 $AP $S/cn_asr.py $D) >> $O/asr.log 2>&1 && step "声の点検: $(tail -1 $O/asr.log)" || step "声の点検はできませんでした（asr.log）"
+  $PY $S/cn_auto.py $D --step review >> $O/asr.log 2>&1
+fi
 
 step "声以外の音と新しい声を重ねています"
 hv 吹き替え_合成 $PY $S/04_mix.py $D "$V" > $O/mix.log 2>&1 || fail "合成に失敗しました"

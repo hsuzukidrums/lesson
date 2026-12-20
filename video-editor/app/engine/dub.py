@@ -113,8 +113,10 @@ def start(d, telop=None, out=None, video=None):
     st = status(d, o)
     if st["running"]:
         raise EditError("この動画はもう作っている途中です")
-    if not st["cn"] or st["cn"] != st["ja"]:
-        raise EditError("訳（cn_lines.txt）がまだないか、行数が日本語と合いません。訳はClaudeに頼んでください")
+    if not st["ja"]:
+        raise EditError("日本語の字幕（ja.tsv）がありません")
+    if st["cn"] and st["cn"] != st["ja"]:  # 訳がまだないときは run.sh が MacのAIで作る
+        raise EditError("訳（cn_lines.txt）の行数が日本語と合いません")
     tl = telop if telop is not None else (find_telop(d) or "-")
     os.makedirs(o, exist_ok=True)
     # アプリ（動画編集）の子として動かす：ダウンロードフォルダの許可がアプリに付いているため

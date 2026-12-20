@@ -41,6 +41,22 @@ CACHE_DIR = re.compile(r"cache", re.I)
 TOOL_MARK = {".git", "pyvenv.cfg", "requirements.txt", "package.json", "setup.py", "pyproject.toml"}
 
 
+def from_web(p):
+    """ブラウザ等でネットから落としたファイルか（落とし元の印がある）。印があれば消さない。"""
+    marks = ("kMDItemWhereFroms", "com.apple.quarantine")
+    try:
+        if hasattr(os, "listxattr"):
+            return any(m in x for x in os.listxattr(p, follow_symlinks=False) for m in marks)
+    except OSError:
+        return True  # 読めなければ安全側（消さない）
+    try:
+        import subprocess
+        out = subprocess.run(["xattr", p], capture_output=True, text=True, timeout=10).stdout
+        return any(m in out for m in marks)
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def human(n):
     return f"{n/1e9:.2f}GB" if n >= 1e9 else f"{n/1e6:.1f}MB"
 
@@ -180,6 +196,9 @@ def plan(home, now):
                     why = "作業の一時ファイル・古い控え"
                 elif (base == downloads and d == downloads and WORKSTILL.search(name)
                       and os.path.splitext(name)[1].lower() in IMAGE_EXT and age >= 2):
+                    if from_web(p):  # ネットから落としたものかもしれない：消さずにゴミ箱へ
+                        move.append((p, "確認用の静止画に似た名前だが、ネットから落とした印がある"))
+                        continue
                     why = "確認用の静止画（動画から抜いたコマ・比べ画像）"
                 elif REVIEW.search(name) and age >= 14 and (
                         os.path.splitext(name)[1].lower() in MEDIA_EXT | IMAGE_EXT or name in ds):
@@ -204,7 +223,7 @@ def plan(home, now):
         print(f"⚠ ダウンロードフォルダを開けません（{e}）。システム設定 > プライバシーとセキュリティ > ファイルとフォルダ で「整理係」を許可してください")
         top = []
     if top:
-        planned = {p for p, _ in delete}
+        planned = {p for p, _ in delete} | {p for p, _ in move}
         for name in top:
             p = os.path.join(downloads, name)
             if name.startswith(".") or os.path.islink(p) or p in planned:

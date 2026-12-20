@@ -84,6 +84,10 @@ def run(rep, kind, out_root):
         items.append(_item("K11", not odd, "助詞で始まる行: " + "／".join(odd[:4]) if odd else "", warn=True))
     else:
         items.append(_item("K7", bool(rep.get("still")), os.path.basename(rep.get("still") or "")))
+    # 名前を出さないバンドの名前がファイル名に入っていない(12/20 鈴木さん、Yucco Miller)
+    from . import rules as _rules
+    hid = [x for x in (out, rep.get("preview") or "") if _rules.has_hidden_name(os.path.basename(x))]
+    items.append(_item("K14", not hid, "名前を出さないバンドの名前がファイル名にあります: " + os.path.basename(hid[0]) if hid else ""))
     pv = rep.get("preview") or ""
     ok8 = False
     if pv.endswith(".mp4") and os.path.exists(pv):
@@ -140,7 +144,7 @@ def run(rep, kind, out_root):
 
 
 LABEL = {"K1": "縦1080x1920", "K2": "59.5秒以内", "K3": "音は音量以外そのまま", "K4": "被り(型の見える範囲)",
-         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない", "K12": "字幕の左右の余裕", "K13": "字幕の抜けなし"}
+         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない", "K12": "字幕の左右の余裕", "K13": "字幕の抜けなし", "K14": "出さない名前がない"}
 
 
 def summary_text(res):

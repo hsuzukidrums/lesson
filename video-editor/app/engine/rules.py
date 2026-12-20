@@ -105,6 +105,33 @@ GROUP_WORDS = ("Trio", "Quartet", "Quintet", "Sextet", "Septet", "Octet", "Duo",
                "Ensemble", "artifact", "EBBB", "トリオ", "カルテット", "クインテット", "バンド")
 
 
+# 名前を出さないバンド(12/20 鈴木さん「Yucco Miller Bandは本人に許可取れてないので名前載せないで」)。
+# 題名の案・説明・投稿文・確認用や配布用のファイル名に入れない(日付だけにする)。
+NAME_HIDDEN = ("Yucco Miller", "YuccoMiller", "Yucco_Miller", "Yucco", "ユッコ・ミラー", "ユッコミラー", "ユッコ")
+# 名前を出してよいと分かっているバンド(鈴木さん本人のリーダーと、許可の記録があるもの)。ほかは「名前の許可を確認」と注意を出す
+NAME_OK = ("artifact", "EBBB", "Electric BeBoplicity Band", "鈴木宏紀", "Hiroki Suzuki", "速水真理", "Mari Hayami")
+
+
+def hide_names(text):
+    """名前を出さないバンドの名前を消す(前後の _ や空白も整える)"""
+    import re as _re
+    t = text or ""
+    for n in sorted(NAME_HIDDEN, key=len, reverse=True):
+        t = _re.sub(_re.escape(n) + r"(\s*(Band|バンド))?", "", t, flags=_re.I)
+    return _re.sub(r"[_ ]{2,}", "_", t).strip("_ ")
+
+
+def has_hidden_name(text):
+    t = (text or "").lower()
+    return any(n.lower() in t for n in NAME_HIDDEN)
+
+
+def name_needs_permission(band):
+    """リーダーのバンド名を出してよいか記録が無ければ True(題名の案に注意を出す)"""
+    b = (band or "").lower()
+    return bool(b) and not any(n.lower() in b for n in NAME_OK)
+
+
 def band_name(name):
     n = (name or "").strip()
     if not n:

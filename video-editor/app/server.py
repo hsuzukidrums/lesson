@@ -387,6 +387,11 @@ def job_live(req, log, progress):
     name = req.get("name") or os.path.splitext(os.path.basename(src))[0]
     if req.get("band"):   # バンド名が人の名前だけなら「Band」を付ける(12/16 鈴木さん)
         name = "_".join(x for x in [req.get("date", ""), rules.band_name(req["band"]), req.get("venue", "")] if x)
+    if rules.has_hidden_name(name):   # 名前を出さないバンドはファイル名に入れない(12/20)
+        log("  名前を出さないバンドなので、ファイル名から名前を外します（日付だけにする）")
+        name = rules.hide_names(name) or "ライブ"
+    elif req.get("band") and rules.name_needs_permission(req["band"]):
+        log(f"  △ 名前の許可を確認: 「{req['band']}」は名前を出してよい記録がありません（題名の案に入れる前に確かめる）")
     base = safe_name(name)
     out = os.path.join(od, f"{_stamp()}_{base}_{int(start)}秒から.mp4")
     note_out(out)
@@ -551,6 +556,8 @@ class H(BaseHTTPRequestHandler):
                 src, rel = os.path.realpath(b["src"]), b["rel"]
                 if not src.startswith(os.path.realpath(out_dir()) + "/") or ".." in rel or not rel.startswith(("sns_queue/確認用_", "確認用/")):
                     return self._json({"error": "写せる場所ではありません"})
+                if rules.has_hidden_name(rel):   # 名前を出さないバンド(12/20)
+                    return self._json({"error": "名前を出さないバンドの名前がファイル名に入っています。日付だけの名前にしてください"})
                 dst = os.path.join(db, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(src, dst + ".part")

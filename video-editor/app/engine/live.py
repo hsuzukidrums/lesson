@@ -187,7 +187,8 @@ def render_live(src, start, dur, out, layout="horizontal", cx=0.5, zoom=1.0, aut
     v = verify_same(out, src, start, dur, gain)
     rep = {"out": out, "start": round(start, 3), "duration": round(dur, 3), "layout": layout, "gain_db": gain,
            "loudness_before": round(lufs, 1), "audio_check": v, "ok": v["pass"],
-           "still": still, "preview": preview, "rotate": rot}
+           "still": still, "preview": preview, "rotate": rot,
+           "src_crop": list(src_crop) if src_crop else None, "frame": list(frame) if frame and float(frame[2]) < 0.995 else None}
     from . import prefs
     rep["prefs"] = prefs.summary(prefs.check_live(rep, frame if frame and float(frame[2]) < 0.995 else None, layout,
                                                   on if on is not None and abs(on - start - rules.LIVE_HEAD) < 0.05 else None))

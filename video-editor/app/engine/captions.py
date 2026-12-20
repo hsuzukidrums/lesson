@@ -209,3 +209,38 @@ def sync_check(caps, words, tol=0.3):
         elif abs(v - t) > tol:
             bad.append({"text": x.replace("\n", "／"), "at": round(t, 2), "voice": round(v, 2)})
     return bad
+
+
+_COUNT = {"ワン", "ツー", "スリー", "フォー", "1", "2", "3", "4", "いち", "に", "さん", "し", "よん", "せーの", "はい"}
+
+
+def gap_check(caps, words, dur, tail=0.0, min_words=4, min_sec=1.0):
+    """字幕の抜け(12/20 鈴木さんOKの方針「機械でできる点検」)。
+    声(聞き取った言葉)があるのに、どの字幕も出ていない所を探す。口ぐせと、最後の生徒募集の間は数えない。
+    返り値: [{"t":始め, "e":終わり, "text":聞き取った言葉}]。min_words 語以上かつ min_sec 秒以上続く所だけ。"""
+    from .jetcut import is_filler
+    end = dur - (tail or 0.0)
+    pad = 0.15
+    def covered(m):
+        return any(t - pad <= m <= e + pad for t, e, _ in caps)
+    out, run = [], []
+    for w in words:
+        s, e, x = float(w[0]), float(w[1]), str(w[2]).strip()
+        if not _nz(x) or is_filler(x) or _nz(x) in {_nz(c) for c in _COUNT}:
+            continue
+        m = (s + e) / 2
+        if m >= end:
+            break
+        if covered(m) or (run and s - run[-1][1] > 1.0):
+            if run:
+                out.append(run)
+            run = []
+        if not covered(m):
+            run.append((s, e, x))
+    if run:
+        out.append(run)
+    res = []
+    for r in out:
+        if len(r) >= min_words and r[-1][1] - r[0][0] >= min_sec:
+            res.append({"t": round(r[0][0], 2), "e": round(r[-1][1], 2), "text": "".join(x for _, _, x in r)[:30]})
+    return res

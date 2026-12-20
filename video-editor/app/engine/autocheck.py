@@ -14,6 +14,7 @@
   K6 字幕と声: 字幕の出る時刻が声と 0.3 秒以内(聞き取りが言葉を拾えなかった字幕は数えない。参考として出す)
   K7 向き: 絵が横に寝ていない(ライブは向きの静止画を残す。縦長の素材を回さずに横の書き出しにしていない)
   K8 確認用: 確認用の mp4(H.264+AAC)ができていて、再生できる長さがある
+  K13 字幕の抜け: 声があるのに字幕が出ていない所がない(4語・1秒以上。口ぐせ・カウント・最後の募集の間は数えない。注意として出し、Claudeの確認に回す)
   K9 黒い帯: 画の上下左右に、意図しない黒い帯がない(ライブの上下ぼかしの作りは除く)
 """
 import json
@@ -77,6 +78,8 @@ def run(rep, kind, out_root):
         items.append(_item("K6", not hard, note, warn=True))
         # 聞き取りのままの字幕は確認待ちに回さない(12/17 動画編集プロ)
         items.append(_item("K10", rep.get("caps_from") != "auto", "字幕が聞き取りのままです。文を直して(字幕の指示書)から作り直してください" if rep.get("caps_from") == "auto" else ""))
+        gaps = rep.get("cap_gaps") or []
+        items.append(_item("K13", not gaps, "／".join(f"{g['t']}〜{g['e']}秒「{g['text']}」" for g in gaps[:4]), warn=True))
         odd = [ln for c in caps for ln in c["text"].split("\n") if re.match(r"^[はがをへ](?![ぁ-ん])|^[はがをへ][、 ]", ln)]
         items.append(_item("K11", not odd, "助詞で始まる行: " + "／".join(odd[:4]) if odd else "", warn=True))
     else:
@@ -121,20 +124,30 @@ def run(rep, kind, out_root):
         f.write(("合格" if res["pass"] else "不合格") + "\n")
         for i in items:
             f.write(f"{'○' if i['ok'] else ('△' if i['warn'] else '×')} {i['id']} {LABEL.get(i['id'], '')} {i['note']}\n")
+    # Claude が見るかどうか(12/20 鈴木さん OK の方針。engine/review.py)
+    try:
+        from . import review
+        res["claude"] = review.decide(out_root, kind, rep, res)
+    except Exception as e:
+        res["claude"] = {"review": True, "reason": f"判定できませんでした({e})"}
+    with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_点検.txt"), "a") as f:
+        f.write(("Claudeの確認: 要 " if res["claude"]["review"] else "Claudeの確認: なし ") + res["claude"]["reason"] + "\n")
     # 投稿に使うのは音が元のままの仕上がり(out)。確認用 mp4 は見るだけ(点検係 12/16)
     with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_点検.json"), "w") as f:
         json.dump({"pass": res["pass"], "kind": kind, "out": out, "preview": pv, "duration": round(dur, 2),
-                   "items": items}, f, ensure_ascii=False, indent=1)
+                   "items": items, "claude": res.get("claude")}, f, ensure_ascii=False, indent=1)
     return res
 
 
 LABEL = {"K1": "縦1080x1920", "K2": "59.5秒以内", "K3": "音は音量以外そのまま", "K4": "被り(型の見える範囲)",
-         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない"}
+         "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない", "K12": "字幕の左右の余裕", "K13": "字幕の抜けなし"}
 
 
 def summary_text(res):
     bad = [i for i in res["items"] if not i["ok"]]
+    c = res.get("claude")
+    tail = (("（Claudeの確認: 要 " if c["review"] else "（Claudeの確認: なし ") + c["reason"] + "）") if c else ""
     if not bad:
-        return "自動点検 合格"
+        return "自動点検 合格" + tail
     return "自動点検 " + ("合格(注意あり)" if res["pass"] else "不合格") + ": " + "／".join(
-        f"{LABEL.get(i['id'], i['id'])} {i['note']}" for i in bad)
+        f"{LABEL.get(i['id'], i['id'])} {i['note']}" for i in bad) + tail

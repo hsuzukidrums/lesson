@@ -273,6 +273,12 @@ def job_lesson_short(req, log, progress):
             log(f"  ✕ 声とずれている字幕 {len(rep['cap_sync'])}枚: " + "／".join(f"{b['text']}({b['at']}→{b['voice']})" for b in rep["cap_sync"][:4]))
         else:
             log("  ✓ 字幕の時刻は全部、声と0.3秒以内です")
+        # 字幕の抜け: 声があるのに字幕が出ていない所(12/20)
+        from engine.common import probe as _probe
+        _d = float(_probe(rep.get("out") or out).get("duration") or 0)
+        rep["cap_gaps"] = captions.gap_check(caps2, ow, _d, tail or 0.0)
+        if rep["cap_gaps"]:
+            log(f"  △ 字幕が出ていない声 {len(rep['cap_gaps'])}か所: " + "／".join(f"{g['t']}〜{g['e']}秒「{g['text']}」" for g in rep["cap_gaps"][:4]))
     except Exception as e:
         rep["cap_sync_error"] = str(e)
     rep["src_info"] = {"w": info["width"], "h": info["height"]}
@@ -551,6 +557,13 @@ class H(BaseHTTPRequestHandler):
                 os.replace(dst + ".part", dst)
                 _filelog(f"Dropboxへ写した {src} → {rel}")
                 return self._json({"ok": True, "dst": dst})
+            if u.path == "/api/mistake":
+                # 鈴木さんの直しが入ったときの記録(12/20)。kind は lesson / live:縦 / live:寄せ / long など
+                from engine import review
+                return self._json(review.mistake(out_dir(), b.get("kind") or "lesson", b.get("note", "")))
+            if u.path == "/api/review_state":
+                from engine import review
+                return self._json(review.load(out_dir()))
             if u.path == "/api/check_safe":
                 return self._json({"job": new_job(job_check_safe, b)})
             if u.path == "/api/check_audio":

@@ -22,6 +22,7 @@ import media  # noqa: E402
 ROOTS = ["/sns_queue", "/post-queue"]
 CHECK_DAYS = 7      # 確認用_* フォルダ
 FILE_DAYS = 30      # それ以外
+STILL_DAYS = 14     # 静止画（確認用・写し）。予約に使う予定のものは消さない
 LOG = os.path.join(ROOT, "tidy-log", "dropbox.md")
 
 
@@ -77,6 +78,9 @@ def main():
             if e[".tag"] != "file" or any(e["path_lower"].startswith(d) for d in done_dirs):
                 continue
             if e["path_lower"] in keep:
+                continue
+            if e["path_lower"].endswith((".jpg", ".jpeg", ".png")) and age_days(e, now) >= STILL_DAYS:
+                targets.append((e["path_display"], e.get("size", 0), "使い終わった静止画の写し"))
                 continue
             if age_days(e, now) >= FILE_DAYS:
                 # 消さない：大元の録画や、まだ使うかもしれない物の可能性がある。一覧に出して人が決める

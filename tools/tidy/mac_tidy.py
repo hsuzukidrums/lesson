@@ -8,9 +8,10 @@
    - ダウンロードの途中で止まったファイル（.crdownload .part .download）で1日以上前
    - __pycache__、.pyc、*.bak*、*.tmp、名前に _tmp / tmp_ を含むもの で7日以上前
    - 名前に「確認用」「見本」「preview」「sample」「試し」を含む書き出しで14日以上前
+   - ダウンロード直下の確認用の静止画（i7t_ や _hd _strip _thumb _f860 などの型の画像）で2日以上前
    - 中身が空のフォルダ
 2) 「ゴミ箱へ」に移す（迷うもの。鈴木さんが見て消す）
-   - ダウンロードフォルダの直下で、60日以上変更されていないもの（ファイルもフォルダの中身も）
+   - ダウンロードフォルダの直下で、60日以上変更されていないもの（ファイルもフォルダの中身も）。画像・.fcpxml は7日以上
 3) 絶対に触らない
    - 録音・録画の大元らしいもの（.wav .aif .aiff .braw .mts .m2ts .r3d、カメラの名前 IMG_ MVI_ DSC C0 GH0 GX0 DJI_ ZOOM など）
    - 名前に「素材」「元」「録画」「録音」「ライブ」「live」「raw」「original」を含むフォルダの中
@@ -27,6 +28,9 @@ PROTECT_DIR = re.compile(r"(素材|元|録画|録音|ライブ|live|raw|original
 PARTIAL = re.compile(r"\.(crdownload|part|download)$", re.I)
 JUNK = re.compile(r"(\.pyc$|\.bak\d*$|\.bak_|\.tmp$|(^|[_.-])tmp([_.-]|$)|^tmp_)", re.I)
 REVIEW = re.compile(r"(確認用|見本|preview|sample|試し)", re.I)
+# 確認用の静止画（動画から抜いたコマ・比べ画像・サムネの試し）。名前の型で見つける（2026/12/20 鈴木さんの依頼）
+WORKSTILL = re.compile(r"(^(i\d+t_|frame[_-]?\d|still|contact|strip|orig_|cmp_|compare|shot_)|"
+                       r"[_-](hd|strip|orig_thumb|f\d{1,4}|frame\d*|still|contact|compare|check)\.(png|jpe?g)$)", re.I)
 BUSY_HOURS = 48
 # 音声・動画（大元やYouTubeの元動画の可能性がある）。ダウンロードでは一切触らない。消すのは「クロード」の中の確認用だけ
 MEDIA_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".mxf", ".m4a", ".mp3", ".aac", ".flac", ".ogg", ".opus"}
@@ -35,6 +39,22 @@ TOOL_DIR = {"venv", ".venv", "env", "site-packages", "node_modules", "hf", "hugg
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".tif", ".tiff"}
 CACHE_DIR = re.compile(r"cache", re.I)
 TOOL_MARK = {".git", "pyvenv.cfg", "requirements.txt", "package.json", "setup.py", "pyproject.toml"}
+
+
+def from_web(p):
+    """ブラウザ等でネットから落としたファイルか（落とし元の印がある）。印があれば消さない。"""
+    marks = ("kMDItemWhereFroms", "com.apple.quarantine")
+    try:
+        if hasattr(os, "listxattr"):
+            return any(m in x for x in os.listxattr(p, follow_symlinks=False) for m in marks)
+    except OSError:
+        return True  # 読めなければ安全側（消さない）
+    try:
+        import subprocess
+        out = subprocess.run(["xattr", p], capture_output=True, text=True, timeout=10).stdout
+        return any(m in out for m in marks)
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def human(n):
@@ -174,6 +194,12 @@ def plan(home, now):
                     why = "途中で止まったダウンロード"
                 elif JUNK.search(name) and age >= 7:
                     why = "作業の一時ファイル・古い控え"
+                elif (base == downloads and d == downloads and WORKSTILL.search(name)
+                      and os.path.splitext(name)[1].lower() in IMAGE_EXT and age >= 2):
+                    if from_web(p):  # ネットから落としたものかもしれない：消さずにゴミ箱へ
+                        move.append((p, "確認用の静止画に似た名前だが、ネットから落とした印がある"))
+                        continue
+                    why = "確認用の静止画（動画から抜いたコマ・比べ画像）"
                 elif REVIEW.search(name) and age >= 14 and (
                         os.path.splitext(name)[1].lower() in MEDIA_EXT | IMAGE_EXT or name in ds):
                     why = "確認用・見本の書き出し"
@@ -197,7 +223,7 @@ def plan(home, now):
         print(f"⚠ ダウンロードフォルダを開けません（{e}）。システム設定 > プライバシーとセキュリティ > ファイルとフォルダ で「整理係」を許可してください")
         top = []
     if top:
-        planned = {p for p, _ in delete}
+        planned = {p for p, _ in delete} | {p for p, _ in move}
         for name in top:
             p = os.path.join(downloads, name)
             if name.startswith(".") or os.path.islink(p) or p in planned:
@@ -206,7 +232,9 @@ def plan(home, now):
                 age = (now - newest_mtime(p)) / DAY
             except OSError:
                 continue
-            if age >= 60 and not contains_protected(p, downloads) and not contains_media(p) and not toolish(p):
+            ext = os.path.splitext(name)[1].lower()
+            quick = os.path.isfile(p) and (ext in IMAGE_EXT or ext in (".fcpxml", ".xml")) and age >= 7  # 画像・書き出しXMLは早めに
+            if (age >= 60 or quick) and not contains_protected(p, downloads) and not contains_media(p) and not toolish(p):
                 move.append((p, f"ダウンロードに{int(age)}日置きっぱなし"))
     return delete, move, trashbox
 

@@ -64,8 +64,15 @@ def _wait(url, token, field, ok, bad, minutes=15):
 # ---------- Instagram ----------
 def instagram(it):
     tok = page_token()
-    kind, url = it["kind"], media.temp_link(it["media"])
-    is_video = it["media"].lower().endswith(VIDEO_EXT)
+    kind = it["kind"]
+    if it.get("reel_id"):  # 過去のリールをそのままストーリーに：その日に元の動画のURLを取り直す
+        info = _call("GET", f"{GRAPH}/{it['reel_id']}", {"fields": "media_url,media_type", "access_token": tok})
+        url, is_video = info.get("media_url"), True
+        if not url:
+            raise RuntimeError("元のリールの動画URLを取れませんでした（投稿していません）")
+    else:
+        url = media.temp_link(it["media"])
+        is_video = it["media"].lower().endswith(VIDEO_EXT)
     p = {"access_token": tok}
     if kind in ("reel", "trial"):
         p.update(media_type="REELS", video_url=url, caption=it.get("caption", ""), share_to_feed="true")

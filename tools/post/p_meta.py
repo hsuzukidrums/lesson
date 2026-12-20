@@ -66,7 +66,11 @@ def instagram(it):
     tok = page_token()
     kind = it["kind"]
     if it.get("reel_id"):  # 過去のリールをそのままストーリーに：その日に元の動画のURLを取り直す
-        info = _call("GET", f"{GRAPH}/{it['reel_id']}", {"fields": "media_url,media_type", "access_token": tok})
+        info = _call("GET", f"{GRAPH}/{it['reel_id']}", {"fields": "media_url,media_type,owner,media_product_type", "access_token": tok})
+        if str((info.get("owner") or {}).get("id")) != str(IG_USER_ID):  # 自分のアカウントの投稿だけ
+            raise RuntimeError("元の投稿が鈴木さんのアカウントのものと確認できません（投稿していません）")
+        if info.get("media_type") != "VIDEO":
+            raise RuntimeError(f"元の投稿が動画ではありません（{info.get('media_type')}）。投稿していません")
         url, is_video = info.get("media_url"), True
         if not url:
             raise RuntimeError("元のリールの動画URLを取れませんでした（投稿していません）")

@@ -2,8 +2,7 @@
 """インスタのストーリー（毎日19:07）の投稿を作る。過去のリールをそのまま動画で出す（12/20から）。
 予定は tools/post/story_plan.json（日付→元リールの media_id）。予定のない日は作らない。
 
-画像は https://hsuzukidrums.github.io/lesson/story/d1.jpg〜d4.jpg（文面は画像に入っている）。
-リンクスタンプはインスタのAPIでは付けられないので、画像だけで出す（プロフィールのリンクへ案内）。
+元のリールの動画URLは出す日に Graph API で取り直す（自分のアカウントの動画だけ）。音も映像も元のまま、文字なし。
 鈴木さんの指示でインスタ担当から引き継ぎ（12/17）。毎朝の告知係の実行で、その日の分を items に置く。
 """
 import datetime as dt
@@ -13,8 +12,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 JST = dt.timezone(dt.timedelta(hours=9))
-BASE = dt.date(2026, 12, 11)
-OK = "鈴木さん本人の依頼（12/20 cmsg_014uYHzasiiMhVoX92aXRruMHyWFFH3AFgnBwHMW4ZuLZp ほか）：過去リールをそのままストーリーに。7本の選定は鈴木さん確認済みの1週間案"
 
 
 def main():
@@ -26,8 +23,8 @@ def main():
     if now.time() > dt.time(19, 37):
         print("今日の19:07を30分過ぎたので作らない"); return
     plan = json.loads((ROOT / "tools" / "post" / "story_plan.json").read_text()).get(str(d))
-    if not plan:
-        print(f"{d} の動画ストーリーの予定がない（tools/post/story_plan.json）。作らない"); return
+    if not plan or not plan.get("ok"):
+        print(f"{d} の動画ストーリーの予定、または鈴木さんのOKの記録（ok）がない（tools/post/story_plan.json）。作らない"); return
     p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"
     if p.exists() or (ROOT / "post-queue" / "done" / p.name).exists():
         print(f"{p.name} はもうある"); return
@@ -42,7 +39,7 @@ def main():
         print(f"（表示だけ）{p.name}（{plan['title']}）"); return
     p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",
                              "reel_id": plan["reel_id"], "memo": plan["title"],
-                             "keep": True, "ok": OK}, ensure_ascii=False, indent=1) + "\n")
+                             "keep": True, "ok": plan["ok"]}, ensure_ascii=False, indent=1) + "\n")
     print(f"作成 {p.name}（{plan['title']}）")
 
 

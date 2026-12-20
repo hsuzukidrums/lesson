@@ -381,6 +381,19 @@ def job_live(req, log, progress):
     dur = (float(req["end"]) - start) if long_ else float(req.get("dur", rules.LIVE_SHORT_LEN))
     if dur <= 0:
         raise EditError("終わりが始まりより前になっています")
+    # 他の人の曲は、メロディ(テーマ)を避けてソロなどアドリブから切り出す(12/20 鈴木さん。YouTubeの著作権の検出で収益化が止まるのを防ぐ)
+    if not long_ and req.get("cover"):
+        for a, b in req.get("theme") or []:   # テーマの区間(元の録画の秒)
+            if start < float(b) and float(a) < start + dur:
+                raise EditError(f"テーマ（メロディ）の所 {float(a):.0f}〜{float(b):.0f}秒にかかっています。他の人の曲はソロなどアドリブの所から切り出してください")
+        if not req.get("theme"):
+            ss, se = req.get("song_start"), req.get("song_end")
+            if ss is not None and se is not None:
+                L = float(se) - float(ss)
+                if start < float(ss) + L * rules.COVER_HEAD_PART or start + dur > float(se) - L * rules.COVER_TAIL_PART:
+                    log("  △ 他の人の曲：曲の頭か終わりの近くです。テーマ（メロディ）が入っていないか確かめてください")
+            else:
+                log("  △ 他の人の曲：テーマの所が指定されていません。メロディを避けてアドリブの所か、目で確かめてください")
     if not long_ and dur > 59.5:
         raise EditError("ショートは59秒までにしてください")
     od = os.path.join(out_dir(), "ライブ_1曲" if long_ else "ライブ切り抜き")

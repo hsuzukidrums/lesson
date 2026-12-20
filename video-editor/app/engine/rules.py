@@ -112,6 +112,12 @@ NAME_HIDDEN = ("Yucco Miller", "YuccoMiller", "Yucco_Miller", "Yucco", "ユッ�
 NAME_OK = ("artifact", "EBBB", "Electric BeBoplicity Band", "鈴木宏紀", "Hiroki Suzuki", "速水真理", "Mari Hayami")
 
 
+# 他の人の曲のライブ切り抜きは、テーマ(メロディ)を避けてソロなどアドリブから(12/20 鈴木さん)。
+# テーマはふつう曲の頭と終わりにあるので、テーマの区間が分からないときは、頭の25%・終わりの20%にかかると注意を出す
+COVER_HEAD_PART = 0.25
+COVER_TAIL_PART = 0.20
+
+
 def hide_names(text):
     """名前を出さないバンドの名前を消す(前後の _ や空白も整える)"""
     import re as _re

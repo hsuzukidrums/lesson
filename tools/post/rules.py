@@ -47,7 +47,7 @@ def check(it):
         e.append("鈴木さんのOKの記録（ok）がない。OK前の投稿は置かない決まり")
     if not it.get("at"):
         e.append("時刻（at）がない")
-    if k in NEEDS_MEDIA and not it.get("media"):
+    if k in NEEDS_MEDIA and not it.get("media") and not (k == "story" and it.get("reel_id")):
         e.append("動画・画像（media）がない")
     m = it.get("media") or ""
     if "://" in m and not m.startswith("https://hsuzukidrums.github.io/lesson/"):

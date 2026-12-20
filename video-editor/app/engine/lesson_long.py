@@ -176,3 +176,39 @@ def relevel(keep_json, log=print, progress=None):
     if progress:
         progress(1.0)
     return {"out": path, "clips": n, "gain": lv["gain"], "ok": True}
+
+
+def fcpxml_part(keep_json, max_sec, log=print):
+    """_残す範囲.json の頭から max_sec 秒だけを Final Cut 用に書き出す(12/20 鈴木さん「final cutでok版に編集するのでxml出して」)。
+    素材(カメラ・録音)はそのまま参照する。場面ごとの音量・あいさつの印・名前のテロップも全体版と同じ。
+    鈴木さんが直した版は「鈴木さんの直し」フォルダに置いてもらい、あとで比べて決まりに入れる(アプリの決まり G)。"""
+    from .fcpxml import export_cuts
+    J = json.load(open(keep_json))
+    src, audio, voff = J["src"], J.get("audio"), float(J.get("voff") or 0)
+    cut, acc = [], 0.0
+    for a, b in J["ranges"]:
+        if acc >= max_sec - 1e-3:
+            break
+        b = min(b, a + (max_sec - acc))
+        cut.append([a, b])
+        acc += b - a
+    lv = J.get("level")
+    gains = None
+    if lv and lv.get("zones"):
+        from . import level
+        rk = level.split_ranges(cut, lv["zones"])
+        cut = [r[:2] for r in rk]
+        gains = [level.zone_gain(r, lv["gain"]) for r in rk]
+    end = cut[-1][1] if cut else 0
+    takes = [t for t in J.get("greeting_takes") or [] if t[0] < end]
+    m, s = divmod(int(round(max_sec)), 60)
+    tag = f"最初{m}分{s}秒" if s else f"最初{m}分"
+    path = keep_json.replace("_残す範囲.json", f"_{tag}.fcpxml")
+    name = os.path.splitext(os.path.basename(src))[0]
+    n, total = export_cuts(src, cut, path, name=f"{name} ジェットカット {tag}",
+                           markers=[(a, f"あいさつ{i}") for i, (a, _) in enumerate(takes, 1)],
+                           titles=[(a, rules.LONG_NAME_SEC, rules.LONG_NAME_TELOP) for a, _ in takes],
+                           audio=audio, voff=voff, gains=gains)
+    os.makedirs(os.path.join(os.path.dirname(keep_json), "鈴木さんの直し"), exist_ok=True)
+    log(f"  Final Cut 用({tag}、{n}クリップ、{total:.1f}秒)を書き出しました")
+    return {"out": path, "clips": n, "sec": round(total, 2), "ok": True}

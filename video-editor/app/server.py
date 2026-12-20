@@ -374,6 +374,10 @@ def job_spec(path, log, progress, suffix=None):
     return rep
 
 
+def job_long_fcpxml(req, log, progress):
+    return lesson_long.fcpxml_part(req["keep"], float(req.get("max_sec") or 100), log=log)
+
+
 def job_live(req, log, progress):
     src = req["src"]
     long_ = req.get("mode") == "long"
@@ -577,6 +581,8 @@ class H(BaseHTTPRequestHandler):
                 os.replace(dst + ".part", dst)
                 _filelog(f"Dropboxへ写した {src} → {rel}")
                 return self._json({"ok": True, "dst": dst})
+            if u.path == "/api/long_fcpxml":   # ロングの頭から max_sec 秒だけの Final Cut 用 {"keep": _残す範囲.json, "max_sec": 100}
+                return self._json({"job": new_job(job_long_fcpxml, b)})
             if u.path == "/api/mistake":
                 # 鈴木さんの直しが入ったときの記録(12/20)。kind は lesson / live:縦 / live:寄せ / long など
                 from engine import review

@@ -1,0 +1,25 @@
+name: 本人X 今日の告知を今すぐ（12/21だけ、鈴木さんOK済み）
+on:
+  push:
+    branches: [claude/x-now-1221]
+    paths: [".github/workflows/x-now-1221.yml"]
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
+          SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
+          SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
+          SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          sys.path.insert(0, "tools/post")
+          import p_x
+          it = json.load(open("post-queue/once/2026-12-21_x_announce_now.json", encoding="utf-8"))
+          print(p_x.post(it))
+          PY

@@ -72,8 +72,8 @@ def check(it):
     if p == "x":
         if weighted_len(it.get("text") or "") > 280:
             e.append(f"X の本文が長すぎ（{weighted_len(it.get('text') or '')}/280）")
-        if it.get("announce") and not re.search(r"T12:", it.get("at") or ""):
-            e.append("本人Xのライブ告知は昼12時台に出す決まり")
+        if it.get("announce") and not re.search(r"T0?8:", it.get("at") or ""):
+            e.append("本人Xのライブ告知は朝8時台に出す決まり")
     if p == "x" and k == "video" and not (it.get("media") or "").lower().endswith(".mp4"):
         e.append("X の動画は mp4")
     return e

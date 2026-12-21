@@ -20,7 +20,7 @@ for k in ("caption", "text", "reply", "title"):
     a.add_argument(f"--{k}")
     a.add_argument(f"--{k}-file")
 a.add_argument("--link")
-a.add_argument("--announce", action="store_true", help="本人Xのライブ告知（昼12時台だけ可）")
+a.add_argument("--announce", action="store_true", help="本人Xのライブ告知（朝8時台だけ可）")
 a.add_argument("--memo", help="人が読むためのメモ（投稿には使わない）")
 a.add_argument("--dir", help="置き場（ふだんは指定しない）")
 o = a.parse_args()

@@ -19,7 +19,7 @@ HORIZON = 92          # 約3ヶ月先まで
 SHIFT = 2             # 目安の日は前後2日までずらしてよい
 LEADER_T = [90, 60, 30, 21, 14, 7, 3]   # 前日(1)・当日(0)は別扱い
 OTHER_T = [90, 60, 30]
-TIME = "12:17"        # 昼12時台（:00 と :30 は避ける）
+TIME = "08:17"        # 朝8時台（12/21 鈴木さん「朝ライブ告知分」。:00 と :30 は避ける）
 
 
 def load(root=ROOT):
@@ -36,22 +36,22 @@ def md(d):
 
 
 def post_time(g, days):
-    """出す時刻。当日は開演の2時間以上前で、昼12時台に収まらなければ None（当日は出さない）。"""
+    """出す時刻。当日は開演の2時間以上前で、朝8時台に収まらなければ None（当日は出さない）。"""
     if days != 0 or not g.get("start"):
         return TIME
     h, m = map(int, g["start"].split(":"))
     lim = h * 60 + m - 120
-    if lim >= 12 * 60 + 17:
+    if lim >= 8 * 60 + 17:
         return TIME
-    if lim >= 12 * 60:
-        return f"{lim // 60}:{lim % 60:02d}"
+    if lim >= 8 * 60:
+        return f"{lim // 60:02d}:{lim % 60:02d}"
     return None
 
 
 def tier_of(gig, days, history, today):
     """今日がこのライブの「告知する日」なら (優先順位, 目安の日数) を返す。小さいほど先。"""
     if days == 0 and post_time(gig, 0) is None:
-        return None   # 開演が早く、昼12時台では2時間前に間に合わない
+        return None   # 開演が早く、朝8時台では2時間前に間に合わない
     if gig["leader"]:
         if days == 1:
             return 1, 1

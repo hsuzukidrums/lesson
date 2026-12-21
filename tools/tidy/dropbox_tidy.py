@@ -8,12 +8,11 @@ Dropbox を無料枠のまま使い続けるためのルール（鈴木さん 20
   - 確認用* フォルダ（鈴木さんに見せるための写し）の中のファイル。1本ずつ見る。
       名前やフォルダに日付（1224 など）があるもの: その日を3日過ぎたら
       日付がないもの: 置いてから14日たったら
-      OK待ちのフォルダ（「10_確認_…」）は、最後の日付を14日過ぎるまで残す（7割を超えたら7日）
       使用が7割を超えたときは早める（1日・7日）。古いものから、6割を下回るまで
   - それ以外のファイルは消さない。30日以上使われていないものは記録に一覧で出すだけ（大元の録画などに触れないため）
 消さないもの:
   - 予約・アップ係（post-queue/items）でまだ使う予定のファイル
-  - OK待ち（「確認」の付く番号フォルダ）と OK済み で、日付がないもの。「ストック」のフォルダ。「_残す.txt」を置いたフォルダ（一覧に出すだけ）
+  - OK待ち（「10_確認_…」のフォルダ）。OK済み で日付がないもの。「ストック」のフォルダ。「_残す.txt」を置いたフォルダ（一覧に出すだけ）
   - 上の2つの置き場の外のものすべて（共有フォルダ・大元の素材など）
 消したものは Dropbox の「削除済みファイル」に30日残る（容量には数えない）。
 使い方: python3 tools/tidy/dropbox_tidy.py [--dry-run]
@@ -95,13 +94,13 @@ def judge(parts, age, today, full):
     folders = parts[:-1]
     if any("ストック" in x for x in folders):
         return False, "ストック"
+    if any(re.match(r"\d+_確認", x) for x in folders):   # OK待ちは消さない（12/21 鈴木さん）
+        return False, "OK待ち"
     d = last_date(parts, today)
-    if d and any(re.match(r"\d+_確認", x) for x in folders):   # OK待ちは、日付を過ぎてもしばらく残す
-        after = 7 if full else 14
     if d:
         return (today - d).days > after and age > after, f"{d:%m/%d} を過ぎた確認用の写し"
-    if any(re.match(r"\d+_確認", x) or x.startswith("OK済み") for x in folders):
-        return False, "OK待ち・投稿待ちかもしれない（日付なし）"
+    if any(x.startswith("OK済み") for x in folders):
+        return False, "投稿待ちかもしれない（日付なし）"
     return age >= undated, "確認用の写し"
 
 

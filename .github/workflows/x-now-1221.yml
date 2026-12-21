@@ -21,5 +21,6 @@ jobs:
           sys.path.insert(0, "tools/post")
           import p_x
           it = json.load(open("post-queue/once/2026-12-21_x_announce_now.json", encoding="utf-8"))
-          print(p_x.post(it))
+          import post_suzuki_x as base
+          print(base.post(it["reply"], reply_to="2134807488310686046"))
           PY

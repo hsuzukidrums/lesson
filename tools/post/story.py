@@ -2,7 +2,7 @@
 """インスタのストーリー（毎日19:07）の投稿を作る。過去のリールをそのまま動画で出す（12/20から）。
 予定は tools/post/story_plan.json（日付→元リールの media_id）。予定のない日は作らない。
 
-元のリールの動画URLは出す日に Graph API で取り直す（自分のアカウントの動画だけ）。音も映像も元のまま、文字なし。
+元のリールの動画は、Dropbox /sns_queue/story/ に置いたファイル（media）で出す。reel_id の形は、インスタの配信用URLが受け付けられなかったので使わない。音も映像も元のまま、文字なし。
 鈴木さんの指示でインスタ担当から引き継ぎ（12/17）。毎朝の告知係の実行で、その日の分を items に置く。
 """
 import datetime as dt
@@ -38,8 +38,8 @@ def main():
     if "--dry-run" in sys.argv:
         print(f"（表示だけ）{p.name}（{plan['title']}）"); return
     p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",
-                             "reel_id": plan["reel_id"], "memo": plan["title"],
-                             "keep": True, "ok": plan["ok"]}, ensure_ascii=False, indent=1) + "\n")
+                             **({"media": plan["media"]} if plan.get("media") else {"reel_id": plan["reel_id"]}),
+                             "memo": plan["title"], "keep": True, "ok": plan["ok"]}, ensure_ascii=False, indent=1) + "\n")
     print(f"作成 {p.name}（{plan['title']}）")
 
 

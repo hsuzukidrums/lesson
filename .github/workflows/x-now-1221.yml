@@ -10,7 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || true
       - env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
           SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}
           SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
           SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
@@ -18,9 +22,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, sys
-          sys.path.insert(0, "tools/post")
+          sys.path[:0] = ["tools/post"]
           import p_x
-          it = json.load(open("post-queue/once/2026-12-21_x_announce_now.json", encoding="utf-8"))
-          import post_suzuki_x as base
-          print(base.post(it["reply"], reply_to="2134807488310686046"))
+          it = json.load(open("post-queue/once/2026-12-20_x_archive_hamamatsu.json", encoding="utf-8"))
+          print(p_x.post(it))
           PY

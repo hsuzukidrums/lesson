@@ -183,3 +183,12 @@ W['MiXDeRQEeGU']['en'][1]='BENDY BEATER?'; W['MiXDeRQEeGU']['th'][1]='บีท�
 W['Qi1vDzVVtc8']['en'][1]='FULL PROCESS!'
 W['YPpL2aDXOL0']['en'][1]='PIECE III "RETRO"'; W['YPpL2aDXOL0']['id'][1]='RETRO (WAJIB III)'
 W['YPpL2aDXOL0']['en'][2]='PRACTICE TIPS'
+# frame-based batch 4
+_T=['WHAT AM I THINKING?','연주 중 무슨 생각?','演奏時在想什麼？','APA YANG KUPIKIRKAN?','ตอนเล่นคิดอะไรอยู่?']
+_LL=['en','ko','zhTW','id','th']
+W['_oKRyRWIX8g']={l:[y,_T[k],b,g] for k,(l,y,b,g) in enumerate(zip(_LL,['JAZZ/FUSION BAND','재즈/퓨전 밴드','爵士/融合樂團','BAND JAZZ/FUSION','วงแจ๊ส/ฟิวชัน'],['ARTIFACT: "NIGHT MARKET"','ARTIFACT「야시장」','ARTIFACT「夜市」','ARTIFACT: "PASAR MALAM"','ARTIFACT "ตลาดกลางคืน"'],['SONG BREAKDOWN','곡 해설','樂曲解說','BEDAH LAGU','อธิบายเพลง']))}
+W['aIa9NLmNe1o']={l:[y,_T[k],'THE THEME','MILES DAVIS'] for k,(l,y) in enumerate(zip(_LL,['JAZZ SESSION','재즈 세션','爵士即興','SESI JAZZ','เซสชันแจ๊ส']))}
+W['cID3W-nMR_g']={l:['CANOPUS','NV50-M1',b,g] for l,b,g in zip(_LL,['NEW BUT VINTAGE?','새것인데 빈티지?','新品卻是老聲？','BARU TAPI VINTAGE?','ใหม่แต่เสียงวินเทจ?'],['GEAR GEEK REVIEW','장비 덕후 리뷰','器材宅評測','REVIEW MANIAK','รีวิวโดยคนบ้าอุปกรณ์'])}
+W['fJWB9pVgCEY']={l:[W['YPpL2aDXOL0'][l][0],W['YPpL2aDXOL0'][l][1],W['YPpL2aDXOL0'][l][2],'PART 1 "BRIGHT ROCK"'] for l in _LL}
+W['gk9tSQJv1_E']={l:['CUSTOM SHOP CANOPUS','NV60-M1',b,g] for l,b,g in zip(_LL,['NEO VINTAGE SNARE','네오 빈티지 스네어','新復古小鼓','SNARE NEO VINTAGE','สแนร์นีโอวินเทจ'],['PART 2','2편','第2集','BAGIAN 2','ตอนที่ 2'])}
+for _l in _LL: W['gk9tSQJv1_E'][_l][0]='CANOPUS'

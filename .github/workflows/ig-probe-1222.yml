@@ -1,0 +1,15 @@
+name: IG probe (one-shot, read only)
+on:
+  push:
+    branches: [claude/ig-probe-1222]
+    paths: ['.github/workflows/ig-probe-1222.yml','tools/sns/ig_probe.py']
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/sns/ig_probe.py

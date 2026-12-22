@@ -144,7 +144,7 @@ def choose(gigs, history, today):
     # 日曜は来週のライブの一覧
     if today.weekday() == 6:
         mon = today + dt.timedelta(days=1)
-        nxt = [g for g in gigs if g.get("announce", True) and mon <= g["_d"] <= mon + dt.timedelta(days=6)]
+        nxt = [g for g in gigs if usable(g) and mon <= g["_d"] <= mon + dt.timedelta(days=6)]
         if nxt:
             return {"id": "weekly-" + str(today), "weekly": nxt}, "日曜なので来週のライブの一覧"
     # 当てはまる日がない日：前日と違うライブ（リーダー多め・しばらく出していないもの・近いもの）

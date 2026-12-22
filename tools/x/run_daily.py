@@ -16,7 +16,7 @@ if not os.path.isdir(d): print(f"{day}: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day}: 投稿済み"); sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
-r = subprocess.run(cmd, capture_output=True, text=True)
+r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
 print(r.stdout, r.stderr)
 if r.returncode != 0: sys.exit(r.returncode)
 if not dry:

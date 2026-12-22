@@ -22,6 +22,7 @@ permissions: { contents: write }
 jobs:
   post:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null) || echo "ffmpeg なしで続行"
@@ -44,7 +45,15 @@ jobs:
           QUEUE_DAY: ${{ inputs.day }}
         run: python3 tools/x/run_noon.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
       - name: record
+        if: always()
         run: |
           git config user.name "x-archive-bot"; git config user.email "actions@users.noreply.github.com"
           git add -A x-queue tools/x/*.jsonl 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "本人X 投稿記録" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "本人X 投稿記録"
+          for i in 1 2 3 4; do
+            git push && exit 0
+            git pull --no-rebase -X ours --no-edit origin main || { git merge --abort 2>/dev/null; true; }
+            sleep 5
+          done
+          echo "記録を保存できませんでした（同じ動画を二度出さないための記録です）"; exit 1

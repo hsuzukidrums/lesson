@@ -402,7 +402,9 @@ def _dropbox_cleanup(name):
     gone, keep = [], []
     for x in L:
         d = x.get("dst", "")
-        if stem and stem in os.path.basename(x.get("src", "")) and "/Dropbox/確認用/" in d:
+        sb = os.path.splitext(os.path.basename(x.get("src", "")))[0]
+        # 名前が同じか、名前のすぐ後ろが「_」のものだけ(「レッスン1」で「レッスン10」を消さない。12/22 点検係)
+        if stem and (sb == stem or sb.startswith(stem + "_")) and "/Dropbox/確認用/" in d:
             try:
                 os.remove(d)
                 gone.append(d)

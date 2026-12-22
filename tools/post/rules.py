@@ -87,6 +87,26 @@ def drink_errors(alltext):
     return out
 
 
+PLUS_LIVE = re.compile(r"\[Live Archive\]|ライブ映像アーカイブ")
+BAND_NAMES = re.compile(r"(Erisa\s+Itaya|Erisa|板谷薫)(?!\s*(Band|バンド))")
+MARI_WRONG = re.compile(r"Hayami\s+Mari")
+DONATION = re.compile(r"donation|pay[\s-]*what[\s-]*you", re.I)
+
+
+def upcoming_dates(alltext, at):
+    """文の中の M/D（出す日以降のもの）の数。"""
+    try:
+        at_date = dt.datetime.fromisoformat(at).date()
+    except (ValueError, TypeError):
+        return 0
+    n = 0
+    for mm in re.finditer(r"(?<![\d/.])(\d{1,2})/(\d{1,2})(?![\d/])", alltext):
+        x = _resolve(at_date, int(mm.group(1)), int(mm.group(2)))
+        if x and x >= at_date:
+            n += 1
+    return n
+
+
 def texts(it):
     return [it.get(k) or "" for k in ("caption", "text", "reply", "title")]
 
@@ -127,6 +147,17 @@ def check(it):
             e.append(f"表記の誤り「{rx.search(alltext).group(0)}」→「{right}」")
     if "Electric BeBoplicity Band" in alltext and not re.search(r"Electric BeBoplicity Band \(EBBB\)", alltext):
         e.append("バンド名は「Electric BeBoplicity Band (EBBB)」と (EBBB) まで付ける")
+    if BAND_NAMES.search(alltext):
+        e.append(f"「{BAND_NAMES.search(alltext).group(1)}」の後ろに Band を付ける決まり（Erisa … Band / 板谷薫 … Band）")
+    if MARI_WRONG.search(alltext):
+        e.append("Mari Hayami の並び（「Hayami Mari」ではなく「Mari Hayami」）")
+    if p == "instagram" and DONATION.search(alltext):
+        e.append("インスタの英語で donation / pay what you は使わない（投げ銭は tips）")
+    if it.get("content") == "talk" and p in ("instagram", "x"):
+        e.append("トーク系の動画はインスタと本人Xには出さない決まり")
+    if p in ("instagram", "x") and it.get("kind") in ("reel", "trial", "video") and PLUS_LIVE.search(alltext) \
+            and not upcoming_dates(alltext, it.get("at")):
+        e.append("ライブ映像の投稿には今後のライブの告知を入れる決まり（出す日以降の日付がない）")
     e += date_errors(alltext, it.get("at"))
     e += drink_errors(alltext)
     if re.search(r"(^|\s)@\w", alltext):

@@ -52,11 +52,14 @@ def _call(method, url, params):
 
 def _wait(url, token, field, ok, bad, minutes=15):
     for _ in range(minutes * 6):
-        st = _call("GET", url, {"fields": field, "access_token": token}).get(field)
+        r = _call("GET", url, {"fields": field + ",status", "access_token": token}) if field == "status_code" else \
+            _call("GET", url, {"fields": field, "access_token": token})
+        st = r.get(field)
         if st == ok:
             return
         if st in bad:
-            raise RuntimeError(f"処理に失敗しました（{st}）。投稿していません")
+            why = str(r.get("status") or "")[:300]  # インスタが返すエラーの文（鍵は含まれない）
+            raise RuntimeError(f"処理に失敗しました（{st}）{('：' + why) if why else ''}。投稿していません")
         time.sleep(10)
     raise RuntimeError("処理が終わらないので中止しました。投稿していません")
 

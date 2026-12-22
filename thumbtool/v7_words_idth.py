@@ -79,3 +79,4 @@ W['U1_Yf1yeDNQ']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGI
 W['ICTW8qGVGGA']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGIAN 3'],'th':['ELVIN JONES','ร่วมสมัย','แจ๊สดรัมมิ่ง','ตอนที่ 3']}
 W['AJEQAKr5WQw']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGIAN 4'],'th':['ELVIN JONES','ร่วมสมัย','แจ๊สดรัมมิ่ง','ตอนที่ 4']}
 W['dpo_vOpeQdQ']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGIAN 5'],'th':['ELVIN JONES','ร่วมสมัย','แจ๊สดรัมมิ่ง','ตอนที่ 5']}
+W['iLxlbmWSH9w']={'id':['STAND HI-HAT','SETELAN','BAUT INI?','BAHAS TUNTAS'],'th':['ขาไฮแฮท','วิธีตั้ง','น็อตนี้คือ?','สอนละเอียด']}

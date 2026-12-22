@@ -35,3 +35,4 @@ W['U1_Yf1yeDNQ']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PAR
 W['ICTW8qGVGGA']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PART 3'],'ko':['ELVIN JONES 직전','컨템퍼러리','재즈 드러밍','PART 3'],'zhTW':['ELVIN JONES 嫡傳','當代風格','爵士鼓技法','第3集']}
 W['AJEQAKr5WQw']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PART 4'],'ko':['ELVIN JONES 직전','컨템퍼러리','재즈 드러밍','PART 4'],'zhTW':['ELVIN JONES 嫡傳','當代風格','爵士鼓技法','第4集']}
 W['dpo_vOpeQdQ']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PART 5'],'ko':['ELVIN JONES 직전','컨템퍼러리','재즈 드러밍','PART 5'],'zhTW':['ELVIN JONES 嫡傳','當代風格','爵士鼓技法','第5集']}
+W['iLxlbmWSH9w']={'en':['HI-HAT STAND','SETUP','THIS SCREW?','FULL GUIDE'],'ko':['하이햇 스탠드','세팅법','이 나사는?','상세 해설'],'zhTW':['腳踏鈸架','設定方法','這顆螺絲？','詳細解說']}

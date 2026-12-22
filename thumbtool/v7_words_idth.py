@@ -173,3 +173,13 @@ for _l,_y,_r in [('en','SNARE WIRES','WHICH IS BEST?'),('ko','스내피 검증',
     W['8YXGHoA-YiU'][_l][0]=_y; W['8YXGHoA-YiU'][_l][1]=_r
 for _l,_b in [('en','MUSIC NOW'),('ko','요즘 음악'),('zhTW','音樂近況'),('id','MUSIK KINI'),('th','ดนตรีตอนนี้')]: W['J_Lmzf0TJCQ'][_l][2]=_b
 W['AaJory-u550']['id'][3]='KE CUSTOM SHOP'
+# frame-based batch 3
+W['MiXDeRQEeGU']=_d(['DRUMS','A BENDING BEATER?','MY HONEST REVIEW','KICK DRUM FIX'],['드럼','휘는 비터?','써 본 후기','베이스 드럼 해결'],['打鼓','會彎的鼓槌？','使用心得','大鼓問題解決'],['DRUM','BEATER LENTUR?','ULASAN JUJUR','SOLUSI BASS DRUM'],['กลอง','บีทเตอร์ที่งอได้?','รีวิวจากการใช้','แก้ปัญหากลองเบส'])
+W['Qi1vDzVVtc8']=_d(['DRUMMER COMPOSING','THE WHOLE PROCESS!','PART 3','FINALE'],['드러머의 작곡','전 과정 공개!','3편','완결편'],['鼓手作曲','全程公開！','第3集','完結篇'],['DRUMMER MENCIPTA','PROSES LENGKAP!','BAGIAN 3','FINAL'],['มือกลองแต่งเพลง','เปิดทุกขั้นตอน!','ตอนที่ 3','ตอนจบ'])
+W['RTZBV6LOwDI']=_d(['FOR GEEKS ONLY!','JAZZ RIDE','THE REAL WAY','AUTHENTIC FEEL'],['마니아 주의!','재즈 라이드','진짜 치는 법','본고장 리듬감'],['硬核注意！','爵士疊音鈸','真正的打法','道地律動感'],['KHUSUS MANIAK!','RIDE JAZZ','CARA YANG BENAR','FEEL ASLI'],['สำหรับคอตัวยง!','ไรด์แจ๊ส','วิธีตีที่แท้จริง','ฟีลแบบต้นตำรับ'])
+W['VaFs8a5nWnY']=_d(['JAZZ DRUMMER','WHAT AM I THINKING?','BRILLIANT CORNERS','THELONIOUS MONK'],['재즈 드러머','연주 중 무슨 생각?','BRILLIANT CORNERS','THELONIOUS MONK'],['爵士鼓手','演奏時在想什麼？','BRILLIANT CORNERS','THELONIOUS MONK'],['DRUMMER JAZZ','APA YANG KUPIKIRKAN?','BRILLIANT CORNERS','THELONIOUS MONK'],['มือกลองแจ๊ส','ตอนเล่นคิดอะไรอยู่?','BRILLIANT CORNERS','THELONIOUS MONK'])
+W['YPpL2aDXOL0']=_d(['ALL-JAPAN BAND CONTEST 2023','RETRO (TEST PIECE III)','HOW TO PRACTICE','PART 3 "CROSSOVER"'],['전일본 취주악 콩쿠르 2023','과제곡 III 레트로','해설 & 연습법','PART 3 "CROSSOVER"'],['全日本管樂大賽 2023','指定曲III 復古','解說與練習法','PART 3 "CROSSOVER"'],['KONTES BAND JEPANG 2023','RETRO (LAGU WAJIB III)','CARA LATIHAN','PART 3 "CROSSOVER"'],['ประกวดวงโยธวาทิตญี่ปุ่น 2023','เพลงบังคับ III เรโทร','อธิบาย & วิธีซ้อม','PART 3 "CROSSOVER"'])
+W['MiXDeRQEeGU']['en'][1]='BENDY BEATER?'; W['MiXDeRQEeGU']['th'][1]='บีทเตอร์งอได้?'
+W['Qi1vDzVVtc8']['en'][1]='FULL PROCESS!'
+W['YPpL2aDXOL0']['en'][1]='PIECE III "RETRO"'; W['YPpL2aDXOL0']['id'][1]='RETRO (WAJIB III)'
+W['YPpL2aDXOL0']['en'][2]='PRACTICE TIPS'

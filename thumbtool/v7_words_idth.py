@@ -80,3 +80,7 @@ W['ICTW8qGVGGA']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGI
 W['AJEQAKr5WQw']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGIAN 4'],'th':['ELVIN JONES','ร่วมสมัย','แจ๊สดรัมมิ่ง','ตอนที่ 4']}
 W['dpo_vOpeQdQ']={'id':['METODE ELVIN JONES','KONTEMPORER','JAZZ DRUMMING','BAGIAN 5'],'th':['ELVIN JONES','ร่วมสมัย','แจ๊สดรัมมิ่ง','ตอนที่ 5']}
 W['iLxlbmWSH9w']={'id':['STAND HI-HAT','SETELAN','BAUT INI?','BAHAS TUNTAS'],'th':['ขาไฮแฮท','วิธีตั้ง','น็อตนี้คือ?','สอนละเอียด']}
+W['n4BkydKTeJE']={'id':['DINAMIKA DRUM','AKSEN','4 JENIS STROKE','LANJUTAN'],'th':['เบา-ดังกลอง','แอคเซนต์','4 สโตรก','ภาคต่อ']}
+W['fo0xpMqBt0A']={'id':['JAZZ 300+ BPM','SUSAH RILEKS?','INI SEBABNYA','SOLUSINYA'],'th':['แจ๊สเร็วสุดๆ','เกร็งไม่หาย?','เพราะอะไร','วิธีแก้']}
+W['PdOQI0OfJZs']={'id':['ALA DRUMMER JAZZ','SUARA SNARE','TUNING','MUTE & SNARE'],'th':['สไตล์มือกลองแจ๊ส','เสียงสแนร์','จูนกลอง','มิวท์+สายสแนร์']}
+W['eAgShJYrfAg']={'id':['DRUM JAZZ','KAKI KIRI','HI-HAT','BAGIAN 2'],'th':['กลองแจ๊ส','เท้าซ้าย','ไฮแฮท','ภาคจบ']}

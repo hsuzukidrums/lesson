@@ -36,3 +36,7 @@ W['ICTW8qGVGGA']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PAR
 W['AJEQAKr5WQw']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PART 4'],'ko':['ELVIN JONES 직전','컨템퍼러리','재즈 드러밍','PART 4'],'zhTW':['ELVIN JONES 嫡傳','當代風格','爵士鼓技法','第4集']}
 W['dpo_vOpeQdQ']={'en':['ELVIN JONES METHOD','CONTEMPORARY','JAZZ DRUMMING','PART 5'],'ko':['ELVIN JONES 직전','컨템퍼러리','재즈 드러밍','PART 5'],'zhTW':['ELVIN JONES 嫡傳','當代風格','爵士鼓技法','第5集']}
 W['iLxlbmWSH9w']={'en':['HI-HAT STAND','SETUP','THIS SCREW?','FULL GUIDE'],'ko':['하이햇 스탠드','세팅법','이 나사는?','상세 해설'],'zhTW':['腳踏鈸架','設定方法','這顆螺絲？','詳細解說']}
+W['n4BkydKTeJE']={'en':['DRUM DYNAMICS','ACCENTS','4 STROKES','PART 2'],'ko':['드럼 강약','악센트','4가지 스트로크','PART 2'],'zhTW':['鼓的強弱','重音','4種擊法','續集']}
+W['fo0xpMqBt0A']={'en':["300+ BPM JAZZ","CAN'T RELAX?","HERE'S WHY",'THE FIX'],'ko':['300+ BPM 재즈','힘이 안 빠진다?','그 이유','해결법'],'zhTW':['300+ BPM 爵士','放不鬆？','原因在這','解決法']}
+W['PdOQI0OfJZs']={'en':["JAZZ DRUMMER'S",'SNARE SOUND','TUNING','MUTE & SNARES'],'ko':['재즈 드러머의','스네어 사운드','튜닝','뮤트 & 스내피'],'zhTW':['爵士鼓手的','小鼓音色','調音','悶音・響線']}
+W['eAgShJYrfAg']={'en':['JAZZ DRUMS','LEFT FOOT','HI-HAT','PART 2'],'ko':['재즈 드럼','왼발','하이햇','후편'],'zhTW':['爵士鼓','左腳技巧','腳踏鈸','下集']}

@@ -73,6 +73,28 @@ def missing_keys(it):
     return [k for k in need if not os.environ.get(k)]
 
 
+ALERTS = os.path.join(os.path.dirname(DONE), "alerts.md")
+ALERT_STATE = os.path.join(os.path.dirname(DONE), "alert_state.txt")  # 「name|種類」を1行ずつ（予約ファイルは書き換えない。gitattributesで行を足し合わせる）
+
+
+def alert(name, kind, msg, t):
+    """Pが読む知らせを1件につき1回だけ alerts.md に書く。印は別ファイルに持つ（人が直した予約ファイルを巻き戻さないため）。"""
+    key = f"{name}|{kind}"
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
+    if key in seen:
+        return
+    try:
+        with open(ALERTS, "a", encoding="utf-8") as f:
+            f.write(f"- {t:%m/%d %H:%M} {name}：{msg}\n")
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write(key + "\n")
+    except OSError:
+        pass
+
+
 def save(path, item):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(item, f, ensure_ascii=False, indent=1)
@@ -139,10 +161,31 @@ def process(items, dry, used, failed_media):
     t = now()
     failed = 0
     for path, it in items:
-        if rules.check(it):
-            continue  # 決まりに合わないものは出さない（--check で理由が見える）
+        bad = rules.check(it)
+        if bad:  # 決まりに合わないものは出さない。時刻が来たら赤くして、理由つきで知らせる
+            try:
+                at_ng = parse_at(it["at"])
+                if at_ng <= t:
+                    nm = os.path.basename(path)
+                    alert(nm, "ng", "決まりに合わないので出していません：" + " / ".join(bad)[:300], t)
+                    if t - at_ng > LATE_LIMIT and not dry:  # 6時間たったNGは done に移す（赤が続いて本当の失敗が埋もれないように）
+                        it["result"] = {"status": "ng", "reasons": bad, "checked_at": t.isoformat(timespec="minutes")}
+                        save(path, it); shutil.move(path, os.path.join(DONE, nm))
+                    else:
+                        failed += 1
+            except Exception:  # noqa: BLE001
+                pass
+            continue
         at = parse_at(it["at"])
         if at > t:
+            # 前もっての点検：3時間以内に出す予定なのに動画・画像がDropboxにまだ無ければ、時刻の前にPへ知らせる（1件1回）
+            if not dry and it.get("media") and at - t <= dt.timedelta(hours=3) and "://" not in it["media"]:
+                try:
+                    present = media_mod().exists(it["media"])
+                except Exception:  # noqa: BLE001
+                    present = True  # 確かめられないときは知らせない
+                if not present:
+                    alert(os.path.basename(path), "pre", f"{it['at']} に出す予定なのに、動画・画像がまだDropboxにありません（{it['media']}）", t)
             continue
         name = os.path.basename(path)
         if t - at > LATE_LIMIT:
@@ -167,11 +210,7 @@ def process(items, dry, used, failed_media):
                 if t - parse_at(it["at"]) > dt.timedelta(minutes=30):  # 置き場所の書き間違いなどに気づけるよう赤くする
                     print(f"  ⚠ {name}: 予定の時刻から30分たっても動画・画像がない")
                     failed += 1
-                    if not it.get("alerted"):  # Pが読む知らせ（1件につき1回だけ）
-                        with open(os.path.join(os.path.dirname(DONE), "alerts.md"), "a") as f:
-                            f.write(f"- {t:%m/%d %H:%M} {name}：予定の時刻から30分たっても動画・画像がDropboxにない（{it['media']}）。出ていません\n")
-                        it["alerted"] = True
-                        save(path, it)
+                    alert(name, "late", f"予定の時刻から30分たっても動画・画像がDropboxにない（{it['media']}）。出ていません", t)
                 continue
         # 二重投稿の防止：出す前に Dropbox の台帳に「出し始めた」と書く。台帳にあれば出さない
         #（記録の保存に失敗して同じ予約がもう一度残っても、二度は出ない）
@@ -203,6 +242,7 @@ def process(items, dry, used, failed_media):
             failed += 1
             failed_media.add(it.get("media"))
             it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            alert(name, "error", f"出せませんでした（{type(e).__name__}）。自動では出し直しません", t)  # 鍵や本文は書かない
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))

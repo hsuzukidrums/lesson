@@ -1,5 +1,6 @@
 """投稿前の点検（プロジェクトの決まりごとを機械で確かめる）。合わないものは投稿しない。
 決まりが増えたらここに足す。"""
+import datetime as dt
 import re
 
 KINDS = {
@@ -9,7 +10,7 @@ KINDS = {
     "x": {"text", "video"},
 }
 NEEDS_MEDIA = {"reel", "trial", "story", "image", "video", "photo"}
-JP = re.compile(r"[぀-ヿ㐀-䶿一-鿿ｦ-ﾟ　-〿]")
+JP = re.compile(r"[぀-ヿ㐀-䶿一-鿿＀-￯　-〿]")  # かな・漢字・全角（かっこ・コロン・数字など U+FF00〜FFEF）
 URL = re.compile(r"https?://|www\.", re.I)
 
 # 表記の決まり（誤 → 正）
@@ -20,6 +21,70 @@ WRONG_NAMES = [
     (re.compile(r"渡辺修二"), "渡邊修二"),
     (re.compile(r"(?i:Beboplicity)(?<!BeBoplicity)"), "BeBoplicity"),  # BとBは大文字
 ]
+
+
+WD_JA = "月火水木金土日"
+WD_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+DATE_JA = re.compile(r"(\d{1,2})/(\d{1,2})\s*[\(（]\s*([月火水木金土日]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*[\)）]")
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+DATE_EN = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b(?!\s*[,:]?\s*\d{4})")
+DRINK = re.compile(r"ドリンク|drink", re.I)
+DRINK_OK = re.compile(r"\(1DRINK付\)|\(1 drink included\)")
+
+
+def _resolve(at_date, m, d):
+    """M/D を、出す日に近い年の日付にする（12月に出す 1/10 は来年）。"""
+    try:
+        x = dt.date(at_date.year, m, d)
+    except ValueError:
+        return None
+    if (x - at_date).days < -180:
+        try:
+            x = dt.date(at_date.year + 1, m, d)
+        except ValueError:
+            return None
+    return x
+
+
+def date_errors(alltext, at):
+    """文の中の日付が、出す日より前（過ぎたライブ）でないか、曜日が合っているか。"""
+    out = []
+    try:
+        at_date = dt.datetime.fromisoformat(at).date()
+    except (ValueError, TypeError):
+        return out
+    for mm in DATE_JA.finditer(alltext):
+        m, d, wd = int(mm.group(1)), int(mm.group(2)), mm.group(3)
+        x = _resolve(at_date, m, d)
+        if not x:
+            continue
+        want = WD_JA[x.weekday()] if wd in WD_JA else WD_EN[x.weekday()]
+        if wd != want:
+            out.append(f"曜日の誤り「{mm.group(0)}」（{x:%Y-%m-%d} は{WD_JA[x.weekday()]}曜日）")
+        elif x < at_date:
+            out.append(f"過ぎたライブが入っている「{mm.group(0)}」（出す日は {at_date}）")
+    for mm in DATE_EN.finditer(alltext):
+        m, d = MONTHS.index(mm.group(1)) + 1, int(mm.group(2))
+        x = _resolve(at_date, m, d)
+        before = alltext[:mm.start()][-40:]
+        past_phrase = re.search(r"(from our|from the|recorded|filmed|taken|last|archive|back in|since)\b[\w\s,']{0,25}$", before, re.I)
+        if x and x < at_date and not past_phrase:
+            out.append(f"過ぎた日付「{mm.group(0)}」（出す日は {at_date}）")
+    return out
+
+
+def drink_errors(alltext):
+    """ドリンクは書かない決まり。PIT INN のブロックだけ「(1DRINK付)」「(1 drink included)」の形で書く。"""
+    out = []
+    for block in re.split(r"\n\s*\n", alltext):
+        if not DRINK.search(block):
+            continue
+        rest = DRINK_OK.sub("", block)
+        if DRINK.search(rest):
+            out.append("ドリンクの書き方が決まりと違う（PIT INN 以外は書かない。PIT INN は「(1DRINK付)」「(1 drink included)」の形だけ）")
+        elif not re.search(r"pit\s*inn", block, re.I):
+            out.append("PIT INN 以外の会場の文にドリンクが入っている（書かない決まり）")
+    return out
 
 
 def texts(it):
@@ -62,6 +127,8 @@ def check(it):
             e.append(f"表記の誤り「{rx.search(alltext).group(0)}」→「{right}」")
     if "Electric BeBoplicity Band" in alltext and not re.search(r"Electric BeBoplicity Band \(EBBB\)", alltext):
         e.append("バンド名は「Electric BeBoplicity Band (EBBB)」と (EBBB) まで付ける")
+    e += date_errors(alltext, it.get("at"))
+    e += drink_errors(alltext)
     if re.search(r"(^|\s)@\w", alltext):
         e.append("@ での名前の付け足し（タグ付け）はしない決まり")
 

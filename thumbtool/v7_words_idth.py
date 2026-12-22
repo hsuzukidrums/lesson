@@ -67,3 +67,4 @@ W['TN2NyDjVIyE']={'id':['DI STUDIO','SETELAN DRUM','SUDUT TOM','DARI NOL'],'th':
 W['zMgzDOLfdWI']={'id':['DRUM','RUTIN DASAR','AKSEN','BAGIAN 2'],'th':['กลอง','ซ้อมพื้นฐาน','แอคเซนต์','ตอนที่ 2']}
 W['A-k7QjwW_ZE']={'id':['DRUM','RIMSHOT','ANTI MELESET','SEBAB & CARA'],'th':['กลอง','RIMSHOT','ตีไม่พลาด','สาเหตุ+วิธี']}
 W['vUj_N58l9bM']={'id':['DRUM JAZZ','STOP MENGULANG','FRASA ITU LAGI?','LEVEL LANJUT'],'th':['กลองแจ๊ส','เลิกเล่นซ้ำ','วลีเดิมๆ?','ขั้นสูง']}
+W['vUj_N58l9bM']={'id':['DRUM JAZZ','FRASA ITU LAGI?','STOP MENGULANG','LEVEL LANJUT'],'th':['กลองแจ๊ส','วลีเดิมๆ?','เลิกเล่นซ้ำ','ขั้นสูง']}

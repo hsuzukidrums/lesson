@@ -23,3 +23,4 @@ W['TN2NyDjVIyE']={'en':['IN THE STUDIO','DRUM SETUP','TOM ANGLES','STEP BY STEP'
 W['zMgzDOLfdWI']={'en':['DRUMS','ROUTINE','ACCENTS','PART 2'],'ko':['드럼','기초 루틴','악센트','PART 2'],'zhTW':['打鼓','基礎練習','重音','第2集']}
 W['A-k7QjwW_ZE']={'en':['DRUMS','RIMSHOT','NEVER MISS','WHY + HOW'],'ko':['드럼','RIMSHOT','실수 제로','원인과 해결'],'zhTW':['打鼓','RIMSHOT','不失手訣竅','原因解說']}
 W['vUj_N58l9bM']={'en':['JAZZ DRUMS','STOP REPEATING','SAME LICKS?','ADVANCED'],'ko':['재즈 드럼','반복 탈출','같은 프레이즈?','상급편'],'zhTW':['爵士鼓','擺脫重複','老是同樣樂句？','進階篇']}
+W['vUj_N58l9bM']={'en':['JAZZ DRUMS','SAME LICKS?','STOP REPEATING','ADVANCED'],'ko':['재즈 드럼','같은 프레이즈?','반복 탈출','상급편'],'zhTW':['爵士鼓','老是同樣樂句？','擺脫重複','進階篇']}

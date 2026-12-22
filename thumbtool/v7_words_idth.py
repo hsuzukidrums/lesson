@@ -154,3 +154,12 @@ W['ZFab6HEdtSM']=_L(['WITH A NY PRO','뉴욕 프로와 함께','與紐約職業�
 W['GBbYQXm6qUA']['en'][2]='IS BOSSA LATIN?'; W['GBbYQXm6qUA']['ko'][2]='보사노바도 라틴?'; W['GBbYQXm6qUA']['zhTW'][2]='巴薩諾瓦算拉丁？'; W['GBbYQXm6qUA']['id'][2]='BOSSA = LATIN?'; W['GBbYQXm6qUA']['th'][2]='บอสซาคือละติน?'
 for _l in ['en','ko','zhTW','id','th']: W['DryJIgQ-SSU'][_l][1]='SON vs RUMBA'
 W['ZFab6HEdtSM']['en'][1]='LATIN TERMS!'; W['ZFab6HEdtSM']['id'][1]='ISTILAH LATIN!'
+# frame-based batch 2
+W['3T5F9ox-Cio']=_d(['COMPOSING','A DRUMMER WRITES SONGS?','HOW DO I DO IT?','GEAR & HOW-TO'],['작곡','드러머가 작곡?','어떻게 할까?','장비 & 사용법'],['作曲','鼓手也作曲？','到底怎麼做？','器材與用法'],['KOMPOSISI','DRUMMER MENCIPTA LAGU?','BAGAIMANA CARANYA?','ALAT & CARA PAKAI'],['แต่งเพลง','มือกลองแต่งเพลง?','ทำยังไงนะ?','อุปกรณ์ & วิธีใช้'])
+W['3VzSwu1b7Z4']=_d(['CUSTOM SHOP CANOPUS','MAPLE SNARES','MO & 1-PLY MAPLE','PART 1'],['CUSTOM SHOP CANOPUS','메이플 스네어','MO & 1-PLY MAPLE','1편'],['CUSTOM SHOP CANOPUS','楓木小鼓','MO & 1-PLY MAPLE','第1集'],['CUSTOM SHOP CANOPUS','SNARE MAPLE','MO & 1-PLY MAPLE','BAGIAN 1'],['CUSTOM SHOP CANOPUS','สแนร์เมเปิล','MO & 1-PLY MAPLE','ตอนที่ 1'])
+W['8YXGHoA-YiU']=_d(['WORK VIDEO','BEST SNARE WIRES','CANOPUS NEO VINTAGE M1','CUSTOM 10" SNARE'],['작업 영상','최적의 스내피','CANOPUS NEO VINTAGE M1','특주 10" 스네어'],['工作影片','最佳響線','CANOPUS NEO VINTAGE M1','訂製10"小鼓'],['VIDEO KERJA','SNARE WIRE TERBAIK','CANOPUS NEO VINTAGE M1','SNARE 10" CUSTOM'],['วิดีโอทำงาน','สายสแนร์ที่ดีที่สุด','CANOPUS NEO VINTAGE M1','สแนร์ 10" สั่งทำ'])
+W['AaJory-u550']=_d(['THEY MOVED!','NEW CANOPUS SHOP','FULL OF NEWS!','CUSTOM SHOP VISIT'],['이사했다!','새 CANOPUS 매장','새 소식 가득!','커스텀 숍 방문'],['搬家了！','全新 CANOPUS 店','滿滿新消息！','造訪訂製店'],['PINDAH!','TOKO CANOPUS BARU','BANYAK BERITA!','KUNJUNGI CUSTOM SHOP'],['ย้ายร้านแล้ว!','ร้าน CANOPUS ใหม่','ข่าวใหม่เพียบ!','เยือนคัสตอมช็อป'])
+W['GI6G8aMuNoE']=_d(['PART 2','TOTALLY DIFFERENT!','12 WIRES','KO KIMURA'],['후편','완전 딴판!','스내피 12종','KO KIMURA'],['下集','完全不一樣！','12款響線','KO KIMURA'],['BAGIAN 2','BEDA TOTAL!','12 SNARE WIRE','KO KIMURA'],['ตอนจบ','ต่างกันสุดๆ!','สายสแนร์ 12 แบบ','KO KIMURA'])
+W['J_Lmzf0TJCQ']=_d(['TALK','BERKLEE CLASSMATES','MUSIC LIFE NOW','KO KIMURA'],['대담','버클리 동기와 토크','요즘 음악 활동','KO KIMURA'],['對談','與伯克利同學聊聊','近期音樂活動','KO KIMURA'],['OBROLAN','TEMAN BERKLEE','MUSIK SEKARANG','KO KIMURA'],['คุยกัน','เพื่อนร่วมรุ่นเบิร์กลี','ชีวิตดนตรีตอนนี้','KO KIMURA'])
+W['3T5F9ox-Cio']['en'][1]='DRUMMER COMPOSING?'; W['3T5F9ox-Cio']['id'][1]='DRUMMER BIKIN LAGU?'
+W['GI6G8aMuNoE']['th'][2]='12 แบบ'; W['GI6G8aMuNoE']['ko'][2]='12종 비교'

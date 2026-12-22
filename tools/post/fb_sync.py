@@ -63,9 +63,9 @@ def make_still(media, video, yt):
     with tempfile.TemporaryDirectory() as d:
         v = media.download(video, os.path.join(d, "v"))
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v],
-                                   capture_output=True, text=True, check=True).stdout.strip())
+                                   capture_output=True, text=True, check=True, timeout=60).stdout.strip())
         jpg = os.path.join(d, "s.jpg")
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{dur * 0.4:.2f}", "-i", v, "-frames:v", "1", "-q:v", "2", jpg], check=True)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{dur * 0.4:.2f}", "-i", v, "-frames:v", "1", "-q:v", "2", jpg], check=True, timeout=120)
         path = f"/sns_queue/threads_{yt}.jpg"
         media.upload(path, open(jpg, "rb").read())
         return path

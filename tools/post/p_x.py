@@ -15,7 +15,7 @@ def post(it):
         with tempfile.TemporaryDirectory() as d:
             path = media.download(it["media"], os.path.join(d, "video.mp4"))
             r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--post", path, text],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, timeout=1200)  # 固まっても20分で止める
             print(r.stdout, r.stderr)
             if r.returncode != 0:
                 raise RuntimeError("X への動画投稿に失敗: " + (r.stderr or r.stdout)[-400:])

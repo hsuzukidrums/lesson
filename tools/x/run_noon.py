@@ -11,6 +11,9 @@ if dry:
     try: print("鍵OK: @" + base.get_json("https://api.x.com/2/users/me", {})["data"]["username"])
     except urllib.error.HTTPError as e: sys.exit(f"鍵NG: HTTP {e.code}")
 day = os.environ.get("QUEUE_DAY") or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d")
+import glob
+if glob.glob(os.path.join(ROOT, "post-queue", "items", f"{day}_x_announce*.json")) or glob.glob(os.path.join(ROOT, "post-queue", "done", f"{day}_x_announce*.json")):
+    print(f"{day} 昼: 予約・アップ係の告知がある（1日1本の決まり）。こちらは出さない"); sys.exit(0)
 d = os.path.join(ROOT, "x-queue", day + "-noon")
 if not os.path.isdir(d): print(f"{day} 昼: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day} 昼: 投稿済み"); sys.exit(0)

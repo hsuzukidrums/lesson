@@ -111,3 +111,18 @@ W['UNJygi8uOZg']=_C(6,'OLD K',_d('SIZZLE TEST','시즐 비교','鉚釘聲比較'
 W['0mrW-y_3VuQ']=_C(7,'K CUSTOM','LEFT SIDE RIDE',_d('HIDDEN GEM','숨은 명작','隱藏名作','HARTA KARUN','ของดีที่ซ่อนอยู่'))
 W['HBSa73IGKkI']=_C(8,'ARTCYMBAL',_d('FLAT RIDE 21"','FLAT RIDE 21"','平面叮叮鑔 21"','FLAT RIDE 21"','FLAT RIDE 21"'),_d('FULLY CUSTOM','완전 오더메이드','完全訂製','FULL CUSTOM','สั่งทำทั้งใบ'))
 W['XksbmrzvqVg']=_C(9,_d('EFFECTS','이펙트','效果鑔','EFEK','เอฟเฟกต์'),_d('& STACKS','& 스택','& 疊鑔','& STACK','& สแต็ก'),_d('ALL THE REST','나머지 총정리','其餘總整理','SISANYA','ที่เหลือทั้งหมด'))
+# 12/23 snare series: shorter green words (they sit in the narrow gap beside the snare)
+for _i,_g in {'iTjrGx2YzoE':['CLASSIC','스네어 정석','經典款','KLASIK','คลาสสิก'],'W9qjZjJk42Y':['THAT SOUND!','그 소리!','就是這聲音','SUARA ITU!','เสียงนี้แหละ!'],
+ 'J4EAaZlRxJA':['LIMITED OAK','한정 오크','限定橡木','OAK LIMITED','โอ๊คลิมิเต็ด'],'N9tGFx8-woc':['12" LEGEND','12인치 명기','12吋經典','LEGENDA 12"','ตำนาน 12"'],
+ 'tZCemrJhj80':['CUSTOM ORDER','오더메이드','訂製款','CUSTOM','สั่งทำพิเศษ']}.items():
+    for _l,_w in zip(['en','ko','zhTW','id','th'],_g): W[_i][_l][3]=_w
+# 12/23: zhTW terms follow mt/terms_multi.tsv (台湾華語): 小鼓=snare, 疊音鈸=ride, 腳踏鈸=hi-hat, 落地鼓=floor tom, 鈸=cymbal
+W['nNCQiMe3Tgw']=_S(3,'CANOPUS','NEO VINTAGE M1',['MASTERPIECE!','걸작!','傑作！','MAHAKARYA!','สุดยอดผลงาน!'])
+W['xRHLrjbqwEk']=_S(7,'LUDWIG','VINTAGE 14"x10"',['ALSO A FLOOR TOM','플로어 탐으로도','也能當落地鼓','JUGA FLOOR TOM','ใช้เป็นฟลอร์ทอมได้'])
+for _i in ['iTjrGx2YzoE','W9qjZjJk42Y','J-WbM_307Js','J4EAaZlRxJA','N9tGFx8-woc','tZCemrJhj80','nNCQiMe3Tgw','xRHLrjbqwEk']:
+    W[_i]['zhTW'][0]=W[_i]['zhTW'][0].replace('軍鼓','小鼓')
+_cy={'鑔片':'鈸片','叮叮鑔':'疊音鈸','踩鑔':'腳踏鈸','老鑔':'老鈸','效果鑔':'效果鈸','疊鑔':'疊鈸'}
+for _i in ['_RQoG3ZFkxw','GtKAitJrIIA','4n7NQAXPtxE','ytDzj5CsmVo','zV7nIedQeQ0','UNJygi8uOZg','0mrW-y_3VuQ','HBSa73IGKkI','XksbmrzvqVg']:
+    _w=W[_i]['zhTW']
+    for _a,_b in _cy.items(): _w=[t.replace(_a,_b) for t in _w]
+    W[_i]['zhTW']=_w

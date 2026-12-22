@@ -50,3 +50,25 @@ BOX5['UNJygi8uOZg']=[b+('l',) for b in BOX5['UNJygi8uOZg']]
 BOX5['_RQoG3ZFkxw']=[(36,28,700,108,'l'),(36,114,700,256,'l'),(36,262,700,404,'l'),(36,410,700,480,'l')]
 BOX5['GtKAitJrIIA']=[(36,28,640,108,'l'),(36,114,640,256,'l'),(36,262,640,404,'l'),(36,410,640,480,'l')]
 BOX5['HBSa73IGKkI']=[(36,28,720,108,'l'),(36,114,720,256,'l'),(36,262,720,404,'l'),(36,410,720,480,'l')]
+# 12/23 fix (鈴木さん): snare series - no text on the snare drum. 3 lines above the snare, green in the gap between the snare and the person
+_T3=[(36,20,600,80,'l'),(36,86,820,216,'l'),(36,222,820,350,'l')]
+_T2=[(36,16,600,70,'l'),(36,74,800,180,'l'),(36,184,800,290,'l')]
+BOX5['iTjrGx2YzoE']=_T3+[(575,372,830,440,'l')]
+BOX5['W9qjZjJk42Y']=_T3+[(575,372,840,440,'l')]
+BOX5['J-WbM_307Js']=_T3+[(455,362,820,430,'l')]
+BOX5['J4EAaZlRxJA']=_T3+[(575,372,830,440,'l')]
+BOX5['N9tGFx8-woc']=_T2+[(575,306,815,376,'l')]
+BOX5['tZCemrJhj80']=_T2+[(575,505,830,585,'l')]
+BOX5['iTjrGx2YzoE'][3]=(565,368,895,460,'l'); BOX5['W9qjZjJk42Y'][3]=(570,368,850,460,'l'); BOX5['J4EAaZlRxJA'][3]=(570,368,825,455,'l')
+BOX5['N9tGFx8-woc'][3]=(565,300,815,385,'l'); BOX5['tZCemrJhj80'][3]=(565,505,835,592,'l')
+# 12/23 (2nd fix): green goes in the top row, right of the yellow, so nothing touches the snares
+def _top(y0,y1,yx,red_y,blue_y,x1):
+    return [(36,y0,yx,y1,'l'),(36,red_y[0],x1,red_y[1],'l'),(36,blue_y[0],x1,blue_y[1],'l'),(yx+24,y0,x1,y1,'l')]
+for _i in ['iTjrGx2YzoE','W9qjZjJk42Y','J4EAaZlRxJA']: BOX5[_i]=_top(20,84,330,(90,218),(224,350),820)
+BOX5['J-WbM_307Js']=_top(20,84,330,(90,218),(224,352),820)
+for _i in ['N9tGFx8-woc','tZCemrJhj80']: BOX5[_i]=_top(14,70,300,(76,182),(186,290),800)
+BOX5['nNCQiMe3Tgw']=_top(20,84,330,(90,214),(218,336),720); FACE['nNCQiMe3Tgw']=(640,150,1280,600)
+BOX5['xRHLrjbqwEk']=_top(20,80,330,(86,204),(208,326),740); FACE['xRHLrjbqwEk']=(640,0,1280,600)
+for _i in ['iTjrGx2YzoE','W9qjZjJk42Y','J4EAaZlRxJA']: BOX5[_i]=_top(20,84,330,(90,214),(218,340),820)
+for _i in ['N9tGFx8-woc','tZCemrJhj80']: BOX5[_i]=_top(14,68,300,(72,174),(178,280),800)
+BOX5['xRHLrjbqwEk']=_top(16,72,330,(76,174),(178,270),740)

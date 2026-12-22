@@ -164,9 +164,15 @@ def process(items, dry, used, failed_media):
         bad = rules.check(it)
         if bad:  # 決まりに合わないものは出さない。時刻が来たら赤くして、理由つきで知らせる
             try:
-                if parse_at(it["at"]) <= t:
-                    alert(os.path.basename(path), "ng", "決まりに合わないので出していません：" + " / ".join(bad)[:300], t)
-                    failed += 1
+                at_ng = parse_at(it["at"])
+                if at_ng <= t:
+                    nm = os.path.basename(path)
+                    alert(nm, "ng", "決まりに合わないので出していません：" + " / ".join(bad)[:300], t)
+                    if t - at_ng > LATE_LIMIT and not dry:  # 6時間たったNGは done に移す（赤が続いて本当の失敗が埋もれないように）
+                        it["result"] = {"status": "ng", "reasons": bad, "checked_at": t.isoformat(timespec="minutes")}
+                        save(path, it); shutil.move(path, os.path.join(DONE, nm))
+                    else:
+                        failed += 1
             except Exception:  # noqa: BLE001
                 pass
             continue

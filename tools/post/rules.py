@@ -66,7 +66,9 @@ def date_errors(alltext, at):
     for mm in DATE_EN.finditer(alltext):
         m, d = MONTHS.index(mm.group(1)) + 1, int(mm.group(2))
         x = _resolve(at_date, m, d)
-        if x and x < at_date and "Archive" not in alltext.split(mm.group(0))[0][-40:]:
+        before = alltext[:mm.start()][-40:]
+        past_phrase = re.search(r"(from our|from the|recorded|filmed|taken|last|archive|back in|since)\b[\w\s,']{0,25}$", before, re.I)
+        if x and x < at_date and not past_phrase:
             out.append(f"過ぎた日付「{mm.group(0)}」（出す日は {at_date}）")
     return out
 

@@ -18,7 +18,14 @@ text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
 r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
 print(r.stdout, r.stderr)
-if r.returncode != 0: sys.exit(r.returncode)
+if r.returncode != 0:
+    try:  # 出せなかったことをPに知らせる（残高切れ402も。買い足しは鈴木さんの判断）
+        msg = "本人Xの動画が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if "402" in (r.stderr + r.stdout) else "")
+        with open(os.path.join(ROOT, "post-queue", "alerts.md"), "a", encoding="utf-8") as af:
+            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day}：{msg}\n")
+    except OSError:
+        pass
+    sys.exit(r.returncode)
 if not dry:
     tid = r.stdout.strip().splitlines()[-1]
     json.dump({"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}, open(os.path.join(d, "posted.json"), "w"))

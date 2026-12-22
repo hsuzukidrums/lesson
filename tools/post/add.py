@@ -20,6 +20,7 @@ for k in ("caption", "text", "reply", "title"):
     a.add_argument(f"--{k}")
     a.add_argument(f"--{k}-file")
 a.add_argument("--link")
+a.add_argument("--content", choices=["live", "talk"], help="動画の種類（talk はインスタと本人Xには出さない）")
 a.add_argument("--announce", action="store_true", help="本人Xのライブ告知（朝8時台だけ可）")
 a.add_argument("--memo", help="人が読むためのメモ（投稿には使わない）")
 a.add_argument("--dir", help="置き場（ふだんは指定しない）")
@@ -32,7 +33,7 @@ for k in ("caption", "text", "reply", "title"):
         v = open(f, encoding="utf-8").read().rstrip("\n")
     if v:
         it[k] = v
-for k in ("media", "link", "memo"):
+for k in ("media", "link", "memo", "content"):
     if getattr(o, k):
         it[k] = getattr(o, k)
 if o.announce:

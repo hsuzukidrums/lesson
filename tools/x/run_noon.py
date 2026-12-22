@@ -22,7 +22,15 @@ rp = os.path.join(d, "reply.txt")
 reply = open(rp, encoding="utf-8").read() if os.path.exists(rp) else None
 print(f"文字数 {base.weighted_len(text)}/280", "（返信あり）" if reply else "")
 if dry: print("dry-run: 送信していません"); sys.exit(0)
-tid = base.post(text)
+try:
+    tid = base.post(text)
+except Exception as ex:  # 出せなかったことをPに知らせてから落とす（402は買い足しが要る。鈴木さんの判断）
+    try:
+        with open(os.path.join(ROOT, "post-queue", "alerts.md"), "a", encoding="utf-8") as af:
+            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day} 昼：本人Xの告知が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if "402" in str(ex) else "") + "\n")
+    except OSError:
+        pass
+    raise
 out = {"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}
 json.dump(out, open(os.path.join(d, "posted.json"), "w"))   # 返信に失敗しても二度出さない
 if reply: out["reply_id"] = base.post(reply, reply_to=tid); json.dump(out, open(os.path.join(d, "posted.json"), "w"))

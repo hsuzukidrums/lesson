@@ -203,6 +203,11 @@ def process(items, dry, used, failed_media):
             failed += 1
             failed_media.add(it.get("media"))
             it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            try:  # 出せなかった投稿もPに知らせる（赤い実行だけだと見落とす）。鍵や本文は書かない
+                with open(os.path.join(os.path.dirname(DONE), "alerts.md"), "a") as f:
+                    f.write(f"- {t:%m/%d %H:%M} {name}：出せませんでした（{type(e).__name__}）。自動では出し直しません\n")
+            except OSError:
+                pass
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))

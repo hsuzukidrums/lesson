@@ -59,5 +59,10 @@ jobs:
           git add -A post-queue
           git diff --cached --quiet && exit 0
           git commit -m "予約・アップ係 投稿記録"
-          for i in 1 2 3 4; do git push && exit 0; git pull --rebase && continue; sleep 5; done
+          for i in 1 2 3 4; do
+            git push && exit 0
+            # 別の実行が同じ記録ファイルを先に書いていたら、こちらの記録を優先して重ねる（止まった状態を残さない）
+            git pull --no-rebase -X ours --no-edit origin main || { git merge --abort 2>/dev/null; true; }
+            sleep 5
+          done
           echo "記録を保存できませんでした"; exit 1

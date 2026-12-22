@@ -90,6 +90,28 @@ def ingest(plan, media):
             e = media.read_json(f"{ADD_DIR}/{f['name']}")
             assert all(e.get(k) for k in ("date", "time", "yt", "text", "ok")), "date/time/yt/text/ok（鈴木さんのOKの記録）が要る"
             cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
+            if e.get("text_fix"):  # 文の直しだけ：作成済み（まだ出ていない）の投稿の文と、FBに予約済みの動画の文も直す
+                assert cur and cur["yt"] == e["yt"], "直す枠が予定表にない（日付・時刻・yt が合わない）"
+                if cur.get("threads") or cur.get("shared"):
+                    print(f"⚠ {f['name']}: Threadsに出し済み・シェア済みの枠の文は直せない")
+                    continue
+                if cur["text"] != e["text"]:
+                    if cur.get("fb_video"):  # すでにFBに予約済み：その動画の説明を直す。直せなければ何も変えない
+                        import p_meta
+                        p_meta._call("POST", f"{p_meta.GRAPH}/{cur['fb_video']}", {"description": e["text"], "access_token": p_meta.page_token()})
+                        print(f"FBの予約済み動画の文を直した {cur['fb_video']}")
+                    for platform in ("facebook", "threads"):
+                        ip = Q / "items" / item_path(cur, platform).name
+                        if ip.exists():
+                            it = json.loads(ip.read_text())
+                            it["text"] = e["text"]
+                            ip.write_text(json.dumps(it, ensure_ascii=False, indent=1) + "\n")
+                    cur["text"] = e["text"]
+                    cur["text_note"] = e.get("note") or "文の直し（text_fix）"
+                    changed = True
+                    print(f"文を直した {f['name']}")
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"{DONE_DIR}/{f['name']}", "autorename": True})
+                continue
             if cur and cur["yt"] != e["yt"]:
                 if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
                     print(f"⚠ {f['name']}: 同じ日時に出し済み・作成済みの枠があるので置き換えない")

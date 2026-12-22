@@ -98,7 +98,18 @@ def ingest(plan, media):
                 if cur["text"] != e["text"]:
                     if cur.get("fb_video"):  # すでにFBに予約済み：その動画の説明を直す。直せなければ何も変えない
                         import p_meta
-                        p_meta._call("POST", f"{p_meta.GRAPH}/{cur['fb_video']}", {"description": e["text"], "access_token": p_meta.page_token()})
+                        try:
+                            p_meta._call("POST", f"{p_meta.GRAPH}/{cur['fb_video']}", {"description": e["text"], "access_token": p_meta.page_token()})
+                        except Exception as gx:  # noqa: BLE001  直せなかった：何も変えず、1回だけ知らせて failed に移す（毎回くり返さない）
+                            print(f"⚠ {f['name']}: FBの予約済み動画の文を直せなかった（{str(gx)[:160]}）")
+                            with open(Q / "alerts.md", "a", encoding="utf-8") as af:
+                                af.write(f"- {dt.datetime.now(JST):%m/%d %H:%M} {f['name']}：FBに予約済みの動画の文を直せませんでした。人が直す必要があります（{e['date']} {e['time']}）\n")
+                            try:
+                                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/sns_queue/fb_plan_add_failed/{f['name']}", "autorename": True})
+                            except Exception:  # noqa: BLE001
+                                media._rpc("files/create_folder_v2", {"path": "/sns_queue/fb_plan_add_failed"})
+                                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"/sns_queue/fb_plan_add_failed/{f['name']}", "autorename": True})
+                            continue
                         print(f"FBの予約済み動画の文を直した {cur['fb_video']}")
                     for platform in ("facebook", "threads"):
                         ip = Q / "items" / item_path(cur, platform).name

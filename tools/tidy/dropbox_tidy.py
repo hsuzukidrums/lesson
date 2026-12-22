@@ -58,6 +58,33 @@ def pending_media():
     return s
 
 
+def planned_media():
+    """まだ使う予定のファイル：FB・Threadsの予定表（Dropbox）と、ストーリーの予定（story_plan.json）が使うもの。"""
+    s = set()
+    try:
+        plan = media.read_json("/post-bot/fb_plan.json") or []
+        for e in plan:
+            yt = e.get("yt")
+            if not yt:
+                continue
+            for ext in ("mp4", "mov"):
+                s.add(f"/sns_queue/fb/{yt}.{ext}".lower())
+            s.add(f"/sns_queue/threads_{yt}.jpg".lower())
+            if e.get("src"):
+                s.add(e["src"].lower())
+    except Exception as x:  # noqa: BLE001  読めないときは安全側：画像も消さない
+        print("予定表を読めなかったので、静止画も今日は消さない:", type(x).__name__)
+        s.add("*")
+    try:
+        with open(os.path.join(ROOT, "tools", "post", "story_plan.json"), encoding="utf-8") as f:
+            for v in json.load(f).values():
+                if v.get("media"):
+                    s.add(v["media"].lower())
+    except (OSError, ValueError):
+        pass
+    return s
+
+
 def age_days(entry, now):
     t = entry.get("server_modified") or entry.get("client_modified")
     return (now - dt.datetime.fromisoformat(t.replace("Z", "+00:00"))).days if t else 0
@@ -76,7 +103,14 @@ def last_date(parts, today):
     """名前の中の月日（1224 など）のうち一番あとの日。なければ None。年は今日にいちばん近いものとする。"""
     ds = []
     for x in parts:
-        for m, d in re.findall(r"(?<![\d-])(\d{2})(\d{2})(?!\d)", x) + re.findall(r"\d{4}-(\d{2})(\d{2})(?!\d)", x):
+        full = re.findall(r"(\d{4})-(\d{2})-(\d{2})", x)
+        for y, m, d in full:  # 「2026-12-22_1212」は 12/22（後ろの 1212 は時刻なので日付に使わない）
+            try:
+                ds.append(dt.date(int(y), int(m), int(d)))
+            except ValueError:
+                pass
+        x = re.sub(r"\d{4}-\d{2}-\d{2}(_\d{4})?", " ", x)
+        for m, d in re.findall(r"(?<![\d-])(\d{2})(\d{2})(?!\d)", x) + re.findall(r"\d{4}-(\d{2})(\d{2})(?!\d)", x) + re.findall(r"(?<!\d)(\d{1,2})/(\d{1,2})(?!\d)", x):
             c = []
             for y in (today.year - 1, today.year, today.year + 1):
                 try:
@@ -120,7 +154,9 @@ def main():
     dry = "--dry-run" in sys.argv
     now = dt.datetime.now(dt.timezone.utc)
     today = now.astimezone(dt.timezone(dt.timedelta(hours=9))).date()
-    keep = pending_media()
+    keep = pending_media() | planned_media()
+    if "*" in keep:
+        keep = keep  # 予定表が読めなかった：下で静止画の消去をやめる
     used0, alloc = usage()
     targets, early, freed, old_files = [], [], 0, []
     for root in ROOTS:
@@ -150,7 +186,7 @@ def main():
                 continue
             if e["path_lower"] in keep:
                 continue
-            if e["path_lower"].endswith((".jpg", ".jpeg", ".png")) and age_days(e, now) >= STILL_DAYS:
+            if "*" not in keep and e["path_lower"].endswith((".jpg", ".jpeg", ".png")) and age_days(e, now) >= STILL_DAYS:
                 targets.append((e["path_display"], e.get("size", 0), "使い終わった静止画の写し"))
                 continue
             if age_days(e, now) >= FILE_DAYS:

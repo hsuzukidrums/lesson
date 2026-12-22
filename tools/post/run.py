@@ -143,6 +143,18 @@ def process(items, dry, used, failed_media):
             continue  # 決まりに合わないものは出さない（--check で理由が見える）
         at = parse_at(it["at"])
         if at > t:
+            # 前もっての点検：3時間以内に出す予定なのに動画・画像がDropboxにまだ無ければ、時刻の前にPへ知らせる（1件1回）
+            if not dry and it.get("media") and not it.get("prealerted") and at - t <= dt.timedelta(hours=3) \
+                    and "://" not in it["media"]:
+                try:
+                    present = media_mod().exists(it["media"])
+                except Exception:  # noqa: BLE001
+                    present = True  # 確かめられないときは知らせない
+                if not present:
+                    with open(os.path.join(os.path.dirname(DONE), "alerts.md"), "a") as f:
+                        f.write(f"- {t:%m/%d %H:%M} {os.path.basename(path)}：{it['at']} に出す予定なのに、動画・画像がまだDropboxにありません（{it['media']}）\n")
+                    it["prealerted"] = True
+                    save(path, it)
             continue
         name = os.path.basename(path)
         if t - at > LATE_LIMIT:

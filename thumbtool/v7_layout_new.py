@@ -26,3 +26,6 @@ BOX5['n3DLM9AJEg4']=_RG
 FACE['n3DLM9AJEg4']=(500,20,860,500)
 BOX5['E28MKNfo76I']=[(36,28,560,118,'l'),(36,170,1244,340,'l'),(36,440,1244,590,'l'),(820,28,1244,118,'r')]
 FACE['E28MKNfo76I']=(480,0,900,440)
+# Elvin Jones series: the photo inset (x>=880, y<358) is kept from the JP thumbnail
+_EJ=[(36,28,600,110,'l'),(36,400,1244,590,'l'),(36,215,870,330,'l'),(36,600,880,692,'l')]
+for _i in ['i7t-Rwf7_h8','U1_Yf1yeDNQ','ICTW8qGVGGA','AJEQAKr5WQw','dpo_vOpeQdQ']: BOX5[_i]=_EJ; FACE[_i]=(480,60,900,420)

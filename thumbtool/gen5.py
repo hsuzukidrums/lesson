@@ -30,7 +30,8 @@ def lab(im,t):
 for ID in IDS:
     bg=Image.open(f'clean/{ID}.png').convert('RGBA')
     if os.path.exists(f'clean/{ID}_keep.png'):   # parts of the JP thumbnail kept as is (e.g. a photo inset)
-        jp=Image.open(f'src/jpthumb_{ID}.jpg').convert('RGBA').resize((1280,720)); k=Image.open(f'clean/{ID}_keep.png').convert('L')
+        ks=f'clean/{ID}_keepsrc.png'   # JP thumbnail with text inpainted inside the kept part
+        jp=Image.open(ks if os.path.exists(ks) else f'src/jpthumb_{ID}.jpg').convert('RGBA').resize((1280,720)); k=Image.open(f'clean/{ID}_keep.png').convert('L')
         bg=Image.composite(jp,bg,k)
     ims={}
     for lang in LANGS:

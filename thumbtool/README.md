@@ -40,3 +40,9 @@
 - 実行（thumbwork フォルダで）：PYTHONPATH=$PWD python ../gh_lesson/thumbtool/gen5.py ../gh_lesson/en_thumbs <ID>...
 - 出力：en_thumbs/v7/<ID>_<lang>.jpg、en_thumbs/check_<ID>_v7.jpg（日本語＋5言語）、en_thumbs/compare/compare_<ID>.jpg（元｜英語、顔・手の拡大）。
 - 360pしかない動画（vUj_N58l9bM、zMgzDOLfdWI）は背景が少し甘い。
+
+## 残り58本（new58.tsv、2026/12/23）
+- 日本語サムネ：src/jpthumb_<ID>.jpg（i.ytimg.com の maxresdefault）。
+- 文字の範囲：macOS の文字認識（ocr_boxes.swift、swiftc でビルド）で文字の枠を取り → ocrmask.py（枠を縁取りぶん広げる。OCRDIR に ocr.tsv）→ lama_batch.py（LaMa で消す、chatterbox の venv）→ clean/<ID>.png。
+- 消すと人物が崩れるもの（文字が顔・体にかかる）は本編のコマが要る。
+- 言葉は v7_words_idth.py の末尾（5言語まとめて）、配置は v7_layout_new.py の末尾。

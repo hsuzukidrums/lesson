@@ -84,3 +84,14 @@ W['n4BkydKTeJE']={'id':['DINAMIKA DRUM','AKSEN','4 JENIS STROKE','LANJUTAN'],'th
 W['fo0xpMqBt0A']={'id':['JAZZ 300+ BPM','SUSAH RILEKS?','INI SEBABNYA','SOLUSINYA'],'th':['แจ๊สเร็วสุดๆ','เกร็งไม่หาย?','เพราะอะไร','วิธีแก้']}
 W['PdOQI0OfJZs']={'id':['ALA DRUMMER JAZZ','SUARA SNARE','TUNING','MUTE & SNARE'],'th':['สไตล์มือกลองแจ๊ส','เสียงสแนร์','จูนกลอง','มิวท์+สายสแนร์']}
 W['eAgShJYrfAg']={'id':['DRUM JAZZ','KAKI KIRI','HI-HAT','BAGIAN 2'],'th':['กลองแจ๊ส','เท้าซ้าย','ไฮแฮท','ภาคจบ']}
+
+# 2026/12/23 remaining lesson videos (new58.tsv): all 5 languages here. [yellow=topic, red=core, blue=core, green=add-on]
+# zhTW drum terms follow drum_terms.tsv (Traditional): 軍鼓=snare, 叮叮鑔=ride, 底鼓=bass drum, 踩鑔=hi-hat, 鼓棒=stick, 鼓刷=brush, 響弦=snares, 錘印=hammering
+def _S(n,brand,model,g):
+    return {'en':['SNARE #%d'%n,brand,model,g[0]],'ko':['스네어 #%d'%n,brand,model,g[1]],'zhTW':['軍鼓 #%d'%n,brand,model,g[2]],'id':['SNARE #%d'%n,brand,model,g[3]],'th':['สแนร์ #%d'%n,brand,model,g[4]]}
+W['iTjrGx2YzoE']=_S(6,'LUDWIG','LM400',['THE CLASSIC','스네어의 정석','經典軍鼓','SNARE KLASIK','สแนร์คลาสสิก'])
+W['W9qjZjJk42Y']=_S(4,'GRETSCH','4103',['THAT SOUND!','바로 그 소리!','就是那個聲音！','SUARA ITU!','เสียงนั้นแหละ!'])
+W['J-WbM_307Js']=_S(8,'YAMAHA','STEVE GADD',['DREAM SOUND','꿈의 사운드','夢幻音色','SUARA IMPIAN','เสียงในฝัน'])
+W['J4EAaZlRxJA']=_S(1,'YAMAHA','AKIRA JIMBO',['LIMITED OAK','한정 오크 쉘','限定橡木款','OAK LIMITED','รุ่นโอ๊คลิมิเต็ด'])
+W['N9tGFx8-woc']=_S(5,'YAMAHA','PETER ERSKINE',['LEGENDARY 12"','12인치 명기','12吋經典','LEGENDA 12"','ตำนาน 12 นิ้ว'])
+W['tZCemrJhj80']=_S(2,'YAMAHA','MAPLE CUSTOM',['CUSTOM ORDER','오더메이드','客製訂做','PESANAN KHUSUS','สั่งทำพิเศษ'])

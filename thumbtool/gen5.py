@@ -47,3 +47,14 @@ for ID in IDS:
     bot=np.hstack([lab(z(jp),'original: face/hands'),lab(z(b),'new background')])
     cv2.imwrite(f'{OUT}/compare/compare_{ID}.jpg',cv2.resize(np.vstack([top,bot]),None,fx=0.5,fy=0.5,interpolation=cv2.INTER_AREA),[cv2.IMWRITE_JPEG_QUALITY,88])
     print(ID,'ok',flush=True)
+# checks (12/23): green line letter height (fill only) >= 34px, no leftover black box in the background
+for ID in IDS:
+    bgc=cv2.imread(f'clean/{ID}.png'); dk=(bgc.max(2)<18).astype(np.uint8)
+    nl,lab_,st,_=cv2.connectedComponentsWithStats(dk)
+    big=[tuple(st[k][:4]) for k in range(1,nl) if st[k][4]>15000 and st[k][4]>0.6*st[k][2]*st[k][3]]
+    if big: print('  CHECK',ID,'black box in background',big)
+    for lang in LANGS:
+        a=np.array(layer(ID,lang,True)[0]).astype(int)   # final layer, after the margin fixes
+        f=(a[...,3]>200)&(a[...,1]>150)&(a[...,0]<120)&(a[...,2]<120)   # green fill only
+        ys=np.where(f.sum(1)>2)[0]; h=ys.max()-ys.min()+1 if len(ys) else 0
+        if h<int(os.environ.get("GMIN","34")): print('  CHECK',ID,lang,'green too small',h,W2[ID][lang][3])

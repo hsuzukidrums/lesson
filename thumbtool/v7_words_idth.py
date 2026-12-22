@@ -126,3 +126,8 @@ for _i in ['_RQoG3ZFkxw','GtKAitJrIIA','4n7NQAXPtxE','ytDzj5CsmVo','zV7nIedQeQ0'
     _w=W[_i]['zhTW']
     for _a,_b in _cy.items(): _w=[t.replace(_a,_b) for t in _w]
     W[_i]['zhTW']=_w
+# 12/23 green lines must be >= 34px tall: shorter words
+for _l in ['en','ko','zhTW','id','th']: W['GtKAitJrIIA'][_l][3]='TONY WILLIAMS'
+for _l,_w in zip(['en','ko','zhTW','id','th'],['RARE ONE!','환상의 한 장','夢幻逸品','LANGKA!','หายากมาก!']): W['4n7NQAXPtxE'][_l][3]=_w
+W['ytDzj5CsmVo']['ko'][3]='최고 빈티지'; W['ytDzj5CsmVo']['id'][3]='VINTAGE TOP'
+W['xRHLrjbqwEk']['th'][3]='ใช้เป็นฟลอร์ทอม'; W['tZCemrJhj80']['th'][3]='สั่งทำ'; W['tZCemrJhj80']['en'][3]='CUSTOM'

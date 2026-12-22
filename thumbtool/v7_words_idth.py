@@ -60,3 +60,10 @@ W={
 'xlFkGLkw_Cg':{'id':['BASS DRUM','1 KAKI','KECEPATAN','MATA KAKI'],'th':['กระเดื่อง','เท้าเดียว','ความเร็ว','ใช้ข้อเท้า']},
 'ybg-poRt6II':{'id':['DRUM JAZZ','HI-HAT','BEAT & FILL','UNTUK PEMULA'],'th':['กลองแจ๊ส','ไฮแฮท','บีท & ฟิล','สำหรับมือใหม่']},
 }
+# added 2026/12/22 (new videos, 5 languages)
+W['wWuQ7yux0Ww']={'id':['DRUM JAZZ','SIMBAL RIDE','SETELAN','SUDUT TERBAIK?'],'th':['กลองแจ๊ส','ฉาบไรด์','ตั้งยังไง','มุมที่ดีที่สุด?']}
+W['AmXNht1-MT8']={'id':['DRUM','TRADITIONAL GRIP','KELILING TOM','BAHAS TUNTAS'],'th':['กลอง','TRADITIONAL GRIP','ตีไล่ทอม','สอนละเอียด']}
+W['TN2NyDjVIyE']={'id':['DI STUDIO','SETELAN DRUM','SUDUT TOM','DARI NOL'],'th':['ในห้องซ้อม','เซ็ตกลอง','มุมทอม','สอนตั้งแต่ต้น']}
+W['zMgzDOLfdWI']={'id':['DRUM','RUTIN DASAR','AKSEN','BAGIAN 2'],'th':['กลอง','ซ้อมพื้นฐาน','แอคเซนต์','ตอนที่ 2']}
+W['A-k7QjwW_ZE']={'id':['DRUM','RIMSHOT','ANTI MELESET','SEBAB & CARA'],'th':['กลอง','RIMSHOT','ตีไม่พลาด','สาเหตุ+วิธี']}
+W['vUj_N58l9bM']={'id':['DRUM JAZZ','STOP MENGULANG','FRASA ITU LAGI?','LEVEL LANJUT'],'th':['กลองแจ๊ส','เลิกเล่นซ้ำ','วลีเดิมๆ?','ขั้นสูง']}

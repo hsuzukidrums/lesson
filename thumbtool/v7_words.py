@@ -15,3 +15,11 @@ W={
 'tkEED1m6sdM':{'en':['LEFT FOOT','GHOST','MOTION','MASTER IT ALL'],'ko':['왼발','고스트','모션','완전 정복'],'zhTW':['左腳','Ghost','Motion','完全攻略'],'es':['PIE IZQUIERDO','GHOST','MOTION','GUÍA COMPLETA']},
 'AcUnmxE32jw':{'en':['JAZZ DRUMS','FEATHERING','YES OR NO?','BERKLEE FACULTY'],'ko':['재즈 드럼','페더링','할까? 말까?','버클리 교수진 견해'],'zhTW':['爵士鼓','Feathering','踩不踩？','柏克萊教授怎麼說'],'es':['BATERÍA JAZZ','FEATHERING','¿SÍ O NO?','PROFESORES BERKLEE']},
 }
+
+# added 2026/12/22 (new videos, 5 languages; id/th in v7_words_idth.py)
+W['wWuQ7yux0Ww']={'en':['JAZZ DRUMS','RIDE CYMBAL','SETUP','BEST ANGLE?'],'ko':['재즈 드럼','라이드 심벌','세팅','최적의 각도는?'],'zhTW':['爵士鼓','疊音鈸','怎麼擺','最佳角度？']}
+W['AmXNht1-MT8']={'en':['DRUMS','TRADITIONAL GRIP','TOM FILLS','FULL GUIDE'],'ko':['드럼','TRADITIONAL GRIP','탐 돌리기 요령','완벽 해설'],'zhTW':['打鼓','TRADITIONAL GRIP','繞鼓訣竅','完整解說']}
+W['TN2NyDjVIyE']={'en':['IN THE STUDIO','DRUM SETUP','TOM ANGLES','STEP BY STEP'],'ko':['연습실에서','드럼 세팅','탐 각도','처음부터 해설'],'zhTW':['進練團室時','鼓組設定','中鼓角度','從頭解說']}
+W['zMgzDOLfdWI']={'en':['DRUMS','ROUTINE','ACCENTS','PART 2'],'ko':['드럼','기초 루틴','악센트','PART 2'],'zhTW':['打鼓','基礎練習','重音','第2集']}
+W['A-k7QjwW_ZE']={'en':['DRUMS','RIMSHOT','NEVER MISS','WHY + HOW'],'ko':['드럼','RIMSHOT','실수 제로','원인과 해결'],'zhTW':['打鼓','RIMSHOT','不失手訣竅','原因解說']}
+W['vUj_N58l9bM']={'en':['JAZZ DRUMS','STOP REPEATING','SAME LICKS?','ADVANCED'],'ko':['재즈 드럼','반복 탈출','같은 프레이즈?','상급편'],'zhTW':['爵士鼓','擺脫重複','老是同樣樂句？','進階篇']}

@@ -33,3 +33,10 @@
 - 配置・色・縁取り・背景は英語の v7 版と同じ（英語版を作り直して一致を確かめてから作る）。英語版と背景が違う動画（別のコマ・STUDENT の丸など）は、英語版の画像の文字以外の部分を背景に使う。
 - フォント：インドネシア語と、タイ語の中の英語だけの行（技術名）は Anton。タイ語は Noto Sans Thai の Black（wght 900）。タイ語は HarfBuzz で組んでから描く（上下の記号が正しい位置に来る）。
 - 文字（縁取り込み）は端から28px以上あけ、右下（x>900 かつ y>590）にかけない。はみ出す行だけ、その行の枠を少しずつ縮めて収める（英語版より少し小さくなる行がある）。
+
+## 5言語（en, ko, zhTW, id, th）を新しい動画で作る（gen5.py）
+- 背景：automask.py で日本語の文字の大まかな範囲 → findframe2.py でカメラ合わせ → personmatch.py（EDGE=1 で輪郭の一致、人物の範囲だけを比べる）で同じ瞬間のコマ → fullbg.py。固定カメラの動画は findframe2 だけだと部屋だけ合って人物のポーズがずれるので、必ず personmatch を通す。
+- 配置：v7_layout_new.py の BOX5（黄・赤・青・緑の順）と FACE（比較画像の拡大範囲）。言葉：v7_words.py（en/ko/zhTW）と v7_words_idth.py（id/th）。
+- 実行（thumbwork フォルダで）：PYTHONPATH=$PWD python ../gh_lesson/thumbtool/gen5.py ../gh_lesson/en_thumbs <ID>...
+- 出力：en_thumbs/v7/<ID>_<lang>.jpg、en_thumbs/check_<ID>_v7.jpg（日本語＋5言語）、en_thumbs/compare/compare_<ID>.jpg（元｜英語、顔・手の拡大）。
+- 360pしかない動画（vUj_N58l9bM、zMgzDOLfdWI）は背景が少し甘い。

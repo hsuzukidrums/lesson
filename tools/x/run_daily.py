@@ -20,8 +20,12 @@ r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
 print(r.stdout, r.stderr)
 if r.returncode != 0:
     try:  # 出せなかったことをPに知らせる（残高切れ402も。買い足しは鈴木さんの判断）
-        msg = "本人Xの動画が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if "402" in (r.stderr + r.stdout) else "")
-        with open(os.path.join(ROOT, "post-queue", "alerts.md"), "a", encoding="utf-8") as af:
+        msg = "本人Xの動画が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if __import__("re").search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", r.stderr + r.stdout, __import__("re").I) else "")
+        ap = os.path.join(ROOT, "post-queue", "alerts.md")
+        mark = f"x-archive {day}："
+        if mark in (open(ap, encoding="utf-8").read() if os.path.exists(ap) else ""):  # 1日1回だけ（12:12・12:42・13:12で同じ知らせを重ねない）
+            sys.exit(r.returncode)
+        with open(ap, "a", encoding="utf-8") as af:
             af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day}：{msg}\n")
     except OSError:
         pass

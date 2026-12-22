@@ -102,38 +102,47 @@ def save(path, item):
 
 
 def horizon(items, t):
-    """予定が何日先まであるかを数え、3日を切ったらPに知らせる（1日1回）。"""
+    """予定が何日先まであるかを数え、3日を切ったらPに知らせる（1日1回）。
+    出し終わった予約（done）も数えるので、全部出終わって0件になった種類も「残り0日」と気づける。"""
     today = t.date()
+    kinds = ("インスタの通常リール",)  # 0件でも必ず数える種類
     last = {}  # 名前 -> 最後の日付
-    for _, it in items:
+
+    def put(key, d):
+        last[key] = max(last.get(key, d), d)
+
+    def kind_of(it):
+        if it.get("platform") == "instagram" and it.get("kind") in ("reel", "trial"):
+            return "インスタの通常リール"
+        return None  # ストーリー（毎日アプリが作る）・FB・Threads（予定表で見る）・本人Xの告知（毎朝その日の分を作る）は数えない
+
+    rows = [it for _, it in items]
+    for pth in glob.glob(os.path.join(DONE, "*.json")):
         try:
-            d = parse_at(it["at"]).date()
+            rows.append(json.load(open(pth, encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    for it in rows:
+        k = kind_of(it)
+        if not k:
+            continue
+        try:
+            put(k, parse_at(it["at"]).date())
         except Exception:  # noqa: BLE001
             continue
-        key = f"{it['platform']}（{it.get('kind', '')}）"
-        if it["platform"] == "x":
-            key = "本人Xの告知" if it.get("announce") or it.get("kind") == "text" else "本人Xの動画（予約）"
-        if it.get("kind") in ("story",):
-            continue  # ストーリーは毎日アプリが作る
-        if it["platform"] == "instagram" and it.get("kind") in ("reel", "trial"):
-            key = "インスタの通常リール"
-        elif it["platform"] == "instagram":
-            continue
-        elif it["platform"] in ("facebook", "threads"):
-            continue  # FB・Threadsは予定表（下）で見る
-        last[key] = max(last.get(key, d), d)
+    for k in kinds:
+        last.setdefault(k, today - dt.timedelta(days=1))
     try:  # FB・Threadsの予定表（Dropbox）
         plan = media_mod().read_json("/post-bot/fb_plan.json") or []
         ds = [dt.date.fromisoformat(e["date"]) for e in plan if e.get("date")]
         if ds:
-            last["FB・Threadsの予定表"] = max(ds)
+            put("FB・Threadsの予定表", max(ds))
     except Exception:  # noqa: BLE001
         pass
     xq = os.path.join(ROOT, "x-queue")  # 本人Xの動画（x-queue/YYYY-MM-DD）
     try:
         ds = [dt.date.fromisoformat(n) for n in os.listdir(xq) if len(n) == 10 and n[4] == "-"]
-        if ds:
-            last["本人Xのライブ映像"] = max(ds)
+        put("本人Xのライブ映像", max(ds) if ds else today - dt.timedelta(days=1))
     except (OSError, ValueError):
         pass
     for key, d in last.items():
@@ -289,7 +298,7 @@ def process(items, dry, used, failed_media):
             failed_media.add(it.get("media"))
             it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
             alert(name, "error", f"出せませんでした（{type(e).__name__}）。自動では出し直しません", t)  # 鍵や本文は書かない
-            if it["platform"] == "x" and "402" in str(e):  # Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）
+            if it["platform"] == "x" and re.search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(e), re.I):  # Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）
                 alert("x_balance", "402", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue

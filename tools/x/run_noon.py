@@ -27,7 +27,7 @@ try:
 except Exception as ex:  # 出せなかったことをPに知らせてから落とす（402は買い足しが要る。鈴木さんの判断）
     try:
         with open(os.path.join(ROOT, "post-queue", "alerts.md"), "a", encoding="utf-8") as af:
-            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day} 昼：本人Xの告知が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if "402" in str(ex) else "") + "\n")
+            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day} 昼：本人Xの告知が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if __import__("re").search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(ex), __import__("re").I) else "") + "\n")
     except OSError:
         pass
     raise

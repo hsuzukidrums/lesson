@@ -14,6 +14,7 @@ PLAY_JOIN = 1.5        # これより近い演奏の場面はつなぐ(秒)
 TARGET_DB = -20.0      # 話も演奏も、この平均の大きさにそろえる(dBFS RMS。過去の動画の -17 LUFS 前後)
 PEAK_MAX = -1.5        # 上げたあとのピークの上限(dBFS)
 MAX_UP = 24.0
+STEP_MAX = -45.0       # 切り替えの瞬間の音の大きさ(dBFS、上げたあと)の上限。これより大きいと段差が聞こえるおそれ(12/22)
 EDGE = 0.07            # 演奏の場面の前後に足す余裕(秒)
 
 
@@ -116,6 +117,8 @@ def plan(audio, t0=0.0, t1=None, log=print):
         # 演奏の側を 2 コマぶん広げ、上げた話の側に一打が入らないようにする(12/18)
         s = quiet(a * BLK, 0.4, 0.0) - EDGE
         e = quiet((b + 1) * BLK, 0.0, 0.3) + EDGE
+        # 余裕を足したあと、もう一度いちばん静かな瞬間(前後30ms)に寄せる。切り替えの段差で「プチ」と鳴らないように(12/22 点検係)
+        s, e = quiet(s, 0.03, 0.03), quiet(e, 0.03, 0.03)
         if e <= pos or s >= t_end:
             continue
         s, e = max(s, pos), min(e, t_end)
@@ -137,9 +140,21 @@ def plan(audio, t0=0.0, t1=None, log=print):
                 g = round(PEAK_MAX - pz, 1)
                 low += 1
         ZG.append([round(a, 3), round(b, 3), k, g])
+    # 切り替えの段差の点検: 境目の前後10msの音の大きさ(上げたあと)。STEP_MAX を超える所は「プチ」のおそれ(12/22 点検係)
+    steps = []
+    for (a0, b0, k0, g0), (a1, b1, k1, g1) in zip(ZG, ZG[1:]):
+        if abs(g1 - g0) < 0.5:
+            continue
+        i = int(b0 / 0.02)
+        lv_at = float(env[max(0, i - 1):i + 2].max()) if i < len(env) else -120.0
+        db = lv_at + max(g0, g1)
+        if db > STEP_MAX:
+            steps.append({"t": round(b0, 3), "db": round(db, 1), "jump": round(abs(g1 - g0), 1)})
+    if steps:
+        log(f"  △ 切り替えで段差が聞こえるおそれ {len(steps)}か所: " + "、".join(f"{x['t']:.2f}秒({x['db']}dB)" for x in steps[:5]))
     log(f"  演奏の場面 {sum(1 for z in Z if z[2] == 'play')}か所、話の場面 {sum(1 for z in Z if z[2] == 'talk')}か所"
         + (f"(割れないよう {low}か所は少し控えめ)" if low else ""))
-    return {"zones": ZG, "gain": out, "talk_level_db": round(float(talk_lv), 1)}
+    return {"zones": ZG, "gain": out, "talk_level_db": round(float(talk_lv), 1), "steps": steps}
 
 
 def split_ranges(ranges, zones):

@@ -57,7 +57,7 @@ def make(src, out_dir, strength="ロング", remove_fillers=True, use_words=True
     if progress:
         progress(1.0)
     return {"out": path, "clips": n, "before_min": round(info["duration"] / 60, 1), "after_min": round(total / 60, 1),
-            "greeting_takes": takes, "ok": True}
+            "greeting_takes": takes, "ok": True, "level_steps": (lv or {}).get("steps") or []}
 
 
 GREET_WITHIN = 600.0   # 冒頭のあいさつを探す範囲(秒)

@@ -136,15 +136,35 @@ def run(rep, kind, out_root):
         res["claude"] = {"review": True, "reason": f"判定できませんでした({e})"}
     with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_点検.txt"), "a") as f:
         f.write(("Claudeの確認: 要 " if res["claude"]["review"] else "Claudeの確認: なし ") + res["claude"]["reason"] + "\n")
+    # 鈴木さんへの確認カードに添える文(12/22 点検係)。Claude が見ないで出すときも、点検の結果と元の音との比べを必ず添える
+    res["card"] = card_text(res, rep, kind)
+    with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_確認カード.txt"), "w") as f:
+        f.write(res["card"] + "\n")
     # 投稿に使うのは音が元のままの仕上がり(out)。確認用 mp4 は見るだけ(点検係 12/16)
     with open(os.path.join(dst, os.path.splitext(os.path.basename(src))[0] + "_点検.json"), "w") as f:
         json.dump({"pass": res["pass"], "kind": kind, "out": out, "preview": pv, "duration": round(dur, 2),
-                   "items": items, "claude": res.get("claude")}, f, ensure_ascii=False, indent=1)
+                   "items": items, "claude": res.get("claude"), "card": res.get("card")}, f, ensure_ascii=False, indent=1)
     return res
 
 
 LABEL = {"K1": "縦1080x1920", "K2": "59.5秒以内", "K3": "音は音量以外そのまま", "K4": "被り(型の見える範囲)",
          "K5": "0.8秒未満の字幕なし", "K6": "字幕と声が0.3秒以内", "K7": "向き", "K8": "確認用mp4", "K9": "黒い帯なし", "K10": "字幕は直した文", "K11": "行の頭が助詞でない", "K12": "字幕の左右の余裕", "K13": "字幕の抜けなし", "K14": "出さない名前がない"}
+
+
+def card_text(res, rep, kind):
+    """確認カードに添える短い文: 自動点検の全項目と、元の音との比べ。投稿の前の鈴木さんの OK は今までどおり要る"""
+    a = rep.get("audio_check") or {}
+    if kind == "live":
+        snd = ("元の音と比べて、音量以外の違いはありません" if a.get("pass") else "元の音と違いがあります（要直し）") + (
+            f"（最大の差 {a['max_diff']:.1e}）" if isinstance(a.get("max_diff"), (int, float)) else "")
+    else:
+        snd = ("元の音と比べて、音量以外の違いはありません" if a.get("pass") else "元の音と違いがあります（要直し）") + (
+            f"（雑音との差 {a['snr_db']}dB）" if a.get("snr_db") is not None else "")
+    rows = [f"{'○' if i['ok'] else ('△' if i['warn'] else '×')} {LABEL.get(i['id'], i['id'])}" + (f"：{i['note']}" if i["note"] and not i["ok"] else "")
+            for i in res["items"]]
+    c = res.get("claude") or {}
+    who = ("Claudeも確認します（" + c.get("reason", "") + "）") if c.get("review") else ("Claudeの確認はなし（" + c.get("reason", "") + "）。自動点検だけで出しています")
+    return "\n".join(["自動点検 " + ("合格" if res["pass"] else "不合格"), snd, *rows, who, "投稿の前に鈴木さんのOKが要ります"])
 
 
 def summary_text(res):

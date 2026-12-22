@@ -374,6 +374,47 @@ def job_spec(path, log, progress, suffix=None):
     return rep
 
 
+def _dropbox_list_path():
+    return os.path.join(out_dir(), "確認待ち", "_Dropboxへの写し.json")
+
+
+def _dropbox_note(src, dst):
+    """Dropbox へ写した記録(あとで OK が出たら消すため)。最新 500 件まで"""
+    p = _dropbox_list_path()
+    try:
+        L = json.load(open(p))
+    except (OSError, ValueError):
+        L = []
+    L.append({"src": src, "dst": dst, "date": time.strftime("%Y-%m-%d %H:%M")})
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    json.dump(L[-500:], open(p + ".tmp", "w"), ensure_ascii=False, indent=1)
+    os.replace(p + ".tmp", p)
+
+
+def _dropbox_cleanup(name):
+    """日本語OKが出たロングについて、Dropbox の 確認用/ に写した確認用を消す(アプリが写したものだけ)"""
+    p = _dropbox_list_path()
+    try:
+        L = json.load(open(p))
+    except (OSError, ValueError):
+        return []
+    stem = os.path.splitext(os.path.basename(name))[0]
+    gone, keep = [], []
+    for x in L:
+        d = x.get("dst", "")
+        if stem and stem in os.path.basename(x.get("src", "")) and "/Dropbox/確認用/" in d:
+            try:
+                os.remove(d)
+                gone.append(d)
+                _filelog(f"日本語OKのあと Dropbox の確認用を消した {d}")
+            except OSError:
+                pass
+        else:
+            keep.append(x)
+    json.dump(keep, open(p, "w"), ensure_ascii=False, indent=1)
+    return gone
+
+
 def job_long_fcpxml(req, log, progress):
     return lesson_long.fcpxml_part(req["keep"], float(req.get("max_sec") or 100), log=log)
 
@@ -575,11 +616,20 @@ class H(BaseHTTPRequestHandler):
                     return self._json({"error": "写せる場所ではありません"})
                 if rules.has_hidden_name(rel):   # 名前を出さないバンド(12/20)
                     return self._json({"error": "名前を出さないバンドの名前がファイル名に入っています。日付だけの名前にしてください"})
+                if rel.startswith("確認用/"):
+                    # Dropbox の無料の枠を守る(アプリの決まり C、12/22 点検係): 大きい全編は写さず「最初の数分」版にする。名前の頭に日付を付け、整理係が日付で片付けられるようにする
+                    mb = os.path.getsize(src) / 1e6
+                    if mb > rules.DROPBOX_CHECK_MAX_MB:
+                        return self._json({"error": f"{mb:.0f}MB あって大きすぎます（{rules.DROPBOX_CHECK_MAX_MB}MBまで）。最初の数分の確認用（/api/long_preview の max_sec）を写してください"})
+                    bn = os.path.basename(rel)
+                    if not re.match(r"\d{4}-\d{2}-\d{2}_", bn):
+                        rel = os.path.join(os.path.dirname(rel), time.strftime("%Y-%m-%d_") + bn)
                 dst = os.path.join(db, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(src, dst + ".part")
                 os.replace(dst + ".part", dst)
                 _filelog(f"Dropboxへ写した {src} → {rel}")
+                _dropbox_note(src, dst)
                 return self._json({"ok": True, "dst": dst})
             if u.path == "/api/long_fcpxml":   # ロングの頭から max_sec 秒だけの Final Cut 用 {"keep": _残す範囲.json, "max_sec": 100}
                 return self._json({"job": new_job(job_long_fcpxml, b)})
@@ -624,6 +674,8 @@ class H(BaseHTTPRequestHandler):
                 except ValueError as e:
                     return self._json({"error": str(e)})
                 _filelog(f"日本語OK 鈴木さんが画面で押した {b['name']}")
+                # OK が出たロングの確認用は、Dropbox の 確認用/ からすぐ消す(無料の枠を守る。12/22 点検係)
+                it = dict(it, dropbox_removed=_dropbox_cleanup(b["name"]))
                 return self._json(it)
             if u.path == "/api/cancel":   # {"id":..} で1本、なしで全部止める
                 return self._json({"stopped": cancel(b.get("id"))})

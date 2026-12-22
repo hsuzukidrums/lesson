@@ -115,6 +115,7 @@ NAME_OK = ("artifact", "EBBB", "Electric BeBoplicity Band", "鈴木宏紀", "Hir
 # 他の人の曲のライブ切り抜きは、テーマ(メロディ)を避けてソロなどアドリブから(12/20 鈴木さん)。
 # テーマはふつう曲の頭と終わりにあるので、テーマの区間が分からないときは、頭の25%・終わりの20%にかかると注意を出す
 COVER_HEAD_PART = 0.25
+DROPBOX_CHECK_MAX_MB = 300   # Dropbox の 確認用/ へ写せる大きさの上限(無料の枠を守る。12/22 点検係)
 COVER_TAIL_PART = 0.20
 
 

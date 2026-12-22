@@ -142,3 +142,15 @@ W['TmOqp59Na5g']=_d(['INNOVATIVE PERCUSSION','NEW ENDORSER!','MY ONE STICK','CON
 W['kks2zd6WrQQ']=_d(['DRUMS','MY TOP BRUSHES','BALANCE CUSTOM','2025'],['드럼','추천 브러시','밸런스 커스텀','2025'],['打鼓','推薦鼓刷','平衡改裝','2025'],['DRUM','BRUSH TERBAIK','MODIF BALANCE','2025'],['กลอง','แปรงที่แนะนำ','ปรับสมดุล','2025'])
 W['sQu7Y2EQzKU']=_d(['GUEST','NEW ALBUM: EVERY TRACK!','GEAR & STORIES','MAO SONE'],['게스트','새 앨범 전곡 해설!','장비 & 비화','MAO SONE'],['來賓','新專輯 全曲解說！','器材與幕後','MAO SONE'],['TAMU','ALBUM BARU: SEMUA LAGU!','ALAT & CERITA','MAO SONE'],['แขกรับเชิญ','อัลบั้มใหม่ ครบทุกเพลง!','อุปกรณ์ & เบื้องหลัง','MAO SONE'])
 W['sQu7Y2EQzKU']['th']=['แขกรับเชิญ','อัลบั้มใหม่ ครบทุกเพลง!','เบื้องหลัง','MAO SONE']
+# Latin series (frames from the video)
+_P=['NY PRO','뉴욕 프로','紐約職業樂手','PRO NEW YORK','มือโปรนิวยอร์ก']
+_A=['ASKING A REAL PRO!','찐 프로에게 질문!','請教真正的高手！','TANYA KE PRO!','ถามมือโปรตัวจริง!']
+def _L(y,r,b,g): return {l:[y[k],r[k],b[k],g[k]] for k,l in enumerate(['en','ko','zhTW','id','th'])}
+W['1GWcG6qL8Dw']=_L(['TOO MANY TERMS?','용어 너무 많지?','術語也太多？','BANYAK ISTILAH?','ศัพท์เยอะไปไหม?'],['LATIN RHYTHMS','라틴 리듬 패턴','拉丁節奏型','RITME LATIN','จังหวะละติน'],_A,_P)
+W['bALQ624N8XA']=_L(['SO MANY STYLES?','스타일이 많네?','風格好多？','BANYAK GAYA?','สไตล์เยอะจัง?'],['WHAT IS SALSA?','살사란 뭘까?','莎莎到底是什麼？','APA ITU SALSA?','ซัลซ่าคืออะไร?'],_A,_P)
+W['GBbYQXm6qUA']=_L(['LATIN SERIES','라틴 시리즈','拉丁系列','SERI LATIN','ซีรีส์ละติน'],['WHAT IS MAMBO?','맘보란 뭘까?','曼波是什麼？','APA ITU MAMBO?','แมมโบ้คืออะไร?'],['BOSSA & SAMBA = LATIN?','보사노바·삼바도 라틴?','巴薩諾瓦、森巴算拉丁？','BOSSA & SAMBA LATIN?','บอสซา·แซมบ้าคือละติน?'],['FINALE!','완결편!','完結篇！','FINAL!','ตอนจบ!'])
+W['DryJIgQ-SSU']=_L(['CLAVE','클라베','克拉維','CLAVE','คลาเว'],['SON vs RUMBA CLAVE','SON vs RUMBA CLAVE','SON vs RUMBA CLAVE','SON vs RUMBA CLAVE','SON vs RUMBA CLAVE'],['HOW TO USE EACH?','쓰임새 차이는?','用法差在哪？','BEDANYA APA?','ใช้ต่างกันยังไง?'],['SAY IT RIGHT!','발음도 정확히!','正確發音！','CARA BACANYA!','ออกเสียงให้ถูก!'])
+W['ZFab6HEdtSM']=_L(['WITH A NY PRO','뉴욕 프로와 함께','與紐約職業樂手','BERSAMA PRO NY','กับมือโปรนิวยอร์ก'],['TOO MANY LATIN TERMS','라틴 용어 너무 많아','拉丁術語太多了','ISTILAH LATIN','ศัพท์ละตินเยอะไป'],['ALL EXPLAINED!','전부 해설!','全部解說！','SEMUA DIJELASKAN!','อธิบายครบ!'],['WITH LINKS','링크 포함','附連結','ADA LINK','มีลิงก์ครบ'])
+W['GBbYQXm6qUA']['en'][2]='IS BOSSA LATIN?'; W['GBbYQXm6qUA']['ko'][2]='보사노바도 라틴?'; W['GBbYQXm6qUA']['zhTW'][2]='巴薩諾瓦算拉丁？'; W['GBbYQXm6qUA']['id'][2]='BOSSA = LATIN?'; W['GBbYQXm6qUA']['th'][2]='บอสซาคือละติน?'
+for _l in ['en','ko','zhTW','id','th']: W['DryJIgQ-SSU'][_l][1]='SON vs RUMBA'
+W['ZFab6HEdtSM']['en'][1]='LATIN TERMS!'; W['ZFab6HEdtSM']['id'][1]='ISTILAH LATIN!'

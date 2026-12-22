@@ -95,6 +95,8 @@ def ingest(plan, media):
                 if cur.get("threads") or cur.get("shared"):
                     print(f"⚠ {f['name']}: Threadsに出し済み・シェア済みの枠の文は直せない")
                     continue
+                if e.get("fb_video") and not cur.get("fb_video"):  # 出した記録（印）がまだ予定表に反映されていないとき、文を直す側が動画のidを渡せる
+                    cur["fb_video"] = e["fb_video"]
                 if cur["text"] != e["text"]:
                     if cur.get("fb_video"):  # すでにFBに予約済み：その動画の説明を直す。直せなければ何も変えない
                         import p_meta

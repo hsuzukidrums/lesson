@@ -109,6 +109,29 @@ def ig_section(hist):
                 cand.append(f"- **シェア候補** {p['title']}（{p['time']:%m/%d %H:%M}）{vw:,}回・保存{sv}・シェア{sh}・離脱{skt}。インスタ既出なら昔の投稿を上回っているか要確認。{p.get('permalink','')}")
     L.append("\n### 今日動くこと")
     L += cand or ["- なし"]
+    # 出だしの見直し（12/22：再生は3秒離脱で決まる。45%未満 中央値6,183回、65%超 1,901回）
+    recut, good, sks = [], [], []
+    for p in sorted(posts, key=lambda x: x["time"]):
+        age = (NOW - p["time"]).total_seconds() / 86400
+        sk = p.get("reels_skip_rate")
+        sk = sk / 100 if isinstance(sk, (int, float)) and sk > 1 else sk
+        if p["kind"] != "トライアル" or not isinstance(sk, (int, float)) or age < 0.5 or (p.get("views") or 0) < 50:
+            continue
+        if age <= 7:
+            sks.append(sk)
+        if age <= 3:
+            line = f"- {p['title'][:40]}（{p['time']:%m/%d %H:%M}）離脱{sk*100:.0f}%・{p.get('views') or 0:,}回"
+            if sk > 0.65:
+                recut.append(line)
+            elif sk < 0.45:
+                good.append(line)
+    L.append("\n### トライアルの出だし（3秒離脱）")
+    if sks:
+        L.append(f"- 直近7日の中央値 {med([round(x*100) for x in sks])}%（{len(sks)}本。目標55%以下）")
+    L.append("- 出だしを切り直す候補（65%超）: " + ("" if recut else "なし"))
+    L += recut
+    L.append("- 通常投稿の候補（45%未満）: " + ("" if good else "なし"))
+    L += good
     L.append("\n### 直近9日のリール\n| 投稿 | 種類 | 題 | 再生 | 保存 | シェア | 3秒離脱 | 経過 |\n|---|---|---|---|---|---|---|---|")
     L += rows
     slots = {}

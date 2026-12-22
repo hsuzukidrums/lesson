@@ -19,7 +19,7 @@ WRONG_NAMES = [
     (re.compile(r"\bKoji\b"), "Terumichi（山田晃道さん）"),
     (re.compile(r"池戸裕太"), "池戸祐太"),
     (re.compile(r"渡[辺邉]修二"), "渡邊修二"),
-    (re.compile(r"ボー(?![ァ-ヴー])"), "ボウ（シンバルの面。ボーカル・ボールなどは対象外）"),
+    (re.compile(r"(?<![ァ-ヴー])ボー(?![ァ-ヴー])"), "ボウ（シンバルの面。ボーカル・ボールなどは対象外）"),
     (re.compile(r"(?i:Beboplicity)(?<!BeBoplicity)"), "BeBoplicity"),  # BとBは大文字
 ]
 

@@ -31,3 +31,5 @@ _EJ=[(36,28,600,110,'l'),(36,400,1244,590,'l'),(36,215,870,330,'l'),(36,600,880,
 for _i in ['i7t-Rwf7_h8','U1_Yf1yeDNQ','ICTW8qGVGGA','AJEQAKr5WQw','dpo_vOpeQdQ']: BOX5[_i]=_EJ; FACE[_i]=(480,60,900,420)
 BOX5['iLxlbmWSH9w']=[(36,28,620,118,'l'),(36,130,620,330,'l'),(560,410,1244,590,'r'),(700,28,1244,118,'r')]
 FACE['iLxlbmWSH9w']=(100,250,700,600)
+# 12/22 fix: keep text off the chin/neck (red to the bottom band, blue between neck and hands)
+BOX5['E28MKNfo76I']=[(36,28,540,118,'l'),(36,425,1244,590,'l'),(36,198,1244,296,'l'),(760,28,1244,118,'r')]

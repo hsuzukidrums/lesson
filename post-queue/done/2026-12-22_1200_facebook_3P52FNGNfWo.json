@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/3P52FNGNfWo.mp4",
  "keep": false,
  "ok": "cmsg_014uYHzasiiMhVoX92aXRruMFwkMGCNqi4kXM3559rWnpi",
- "yt": "3P52FNGNfWo"
+ "yt": "3P52FNGNfWo",
+ "result": {
+  "id": "2284783785420413",
+  "url": "https://www.facebook.com/100347286253225/videos/2284783785420413",
+  "status": "posted",
+  "posted_at": "2026-12-22T12:00+09:00"
+ }
 }

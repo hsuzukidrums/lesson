@@ -163,3 +163,13 @@ W['GI6G8aMuNoE']=_d(['PART 2','TOTALLY DIFFERENT!','12 WIRES','KO KIMURA'],['후
 W['J_Lmzf0TJCQ']=_d(['TALK','BERKLEE CLASSMATES','MUSIC LIFE NOW','KO KIMURA'],['대담','버클리 동기와 토크','요즘 음악 활동','KO KIMURA'],['對談','與伯克利同學聊聊','近期音樂活動','KO KIMURA'],['OBROLAN','TEMAN BERKLEE','MUSIK SEKARANG','KO KIMURA'],['คุยกัน','เพื่อนร่วมรุ่นเบิร์กลี','ชีวิตดนตรีตอนนี้','KO KIMURA'])
 W['3T5F9ox-Cio']['en'][1]='DRUMMER COMPOSING?'; W['3T5F9ox-Cio']['id'][1]='DRUMMER BIKIN LAGU?'
 W['GI6G8aMuNoE']['th'][2]='12 แบบ'; W['GI6G8aMuNoE']['ko'][2]='12종 비교'
+# 12/23 coordinator fixes: guest names, 8YXG yellow
+for _i in ['GI6G8aMuNoE','J_Lmzf0TJCQ']:
+    for _l in W[_i]: W[_i][_l][3]='HIRO KIMURA'
+for _i in ['1GWcG6qL8Dw','bALQ624N8XA']:
+    for _l in W[_i]: W[_i][_l][3]='TAKAFUMI NIKAIDO'
+for _l in W['ZFab6HEdtSM']: W['ZFab6HEdtSM'][_l][0]='TAKAFUMI NIKAIDO'
+for _l,_y,_r in [('en','SNARE WIRES','WHICH IS BEST?'),('ko','스내피 검증','최적은 어느 것?'),('zhTW','響線實測','哪個最好？'),('id','UJI SNARE WIRE','MANA TERBAIK?'),('th','ทดสอบสายสแนร์','แบบไหนดีที่สุด?')]:
+    W['8YXGHoA-YiU'][_l][0]=_y; W['8YXGHoA-YiU'][_l][1]=_r
+for _l,_b in [('en','MUSIC NOW'),('ko','요즘 음악'),('zhTW','音樂近況'),('id','MUSIK KINI'),('th','ดนตรีตอนนี้')]: W['J_Lmzf0TJCQ'][_l][2]=_b
+W['AaJory-u550']['id'][3]='KE CUSTOM SHOP'

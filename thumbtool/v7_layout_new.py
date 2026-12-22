@@ -44,3 +44,9 @@ FACE['eAgShJYrfAg']=(500,100,900,500)
 # 2026/12/23 remaining lesson videos (new58.tsv)
 _SN=[(36,28,760,108,'l'),(36,114,800,256,'l'),(36,262,800,404,'l'),(36,410,760,480,'l')]
 for _i in ['iTjrGx2YzoE','W9qjZjJk42Y','J-WbM_307Js','J4EAaZlRxJA','N9tGFx8-woc','tZCemrJhj80']: BOX5[_i]=_SN; FACE[_i]=(760,0,1280,500)
+for _i in ['_RQoG3ZFkxw','GtKAitJrIIA','4n7NQAXPtxE','ytDzj5CsmVo','zV7nIedQeQ0','UNJygi8uOZg','0mrW-y_3VuQ','HBSa73IGKkI','XksbmrzvqVg']: BOX5[_i]=_SN; FACE[_i]=(760,0,1280,500)
+BOX5['UNJygi8uOZg']=[(36,22,560,92),(36,98,590,196),(36,200,590,284),(36,620,560,700)]
+BOX5['UNJygi8uOZg']=[b+('l',) for b in BOX5['UNJygi8uOZg']]
+BOX5['_RQoG3ZFkxw']=[(36,28,700,108,'l'),(36,114,700,256,'l'),(36,262,700,404,'l'),(36,410,700,480,'l')]
+BOX5['GtKAitJrIIA']=[(36,28,640,108,'l'),(36,114,640,256,'l'),(36,262,640,404,'l'),(36,410,640,480,'l')]
+BOX5['HBSa73IGKkI']=[(36,28,720,108,'l'),(36,114,720,256,'l'),(36,262,720,404,'l'),(36,410,720,480,'l')]

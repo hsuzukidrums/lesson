@@ -95,3 +95,19 @@ W['J-WbM_307Js']=_S(8,'YAMAHA','STEVE GADD',['DREAM SOUND','꿈의 사운드','�
 W['J4EAaZlRxJA']=_S(1,'YAMAHA','AKIRA JIMBO',['LIMITED OAK','한정 오크 쉘','限定橡木款','OAK LIMITED','รุ่นโอ๊คลิมิเต็ด'])
 W['N9tGFx8-woc']=_S(5,'YAMAHA','PETER ERSKINE',['LEGENDARY 12"','12인치 명기','12吋經典','LEGENDA 12"','ตำนาน 12 นิ้ว'])
 W['tZCemrJhj80']=_S(2,'YAMAHA','MAPLE CUSTOM',['CUSTOM ORDER','오더메이드','客製訂做','PESANAN KHUSUS','สั่งทำพิเศษ'])
+# cymbal series: yellow=CYMBAL #n
+def _C(n,red,blue,green):
+    y={'en':'CYMBAL #%d','ko':'심벌 #%d','zhTW':'鑔片 #%d','id':'SIMBAL #%d','th':'ฉาบ #%d'}
+    L=['en','ko','zhTW','id','th']
+    f=lambda v,k: v[k] if isinstance(v,dict) else v
+    return {l:[y[l]%n,f(red,l),f(blue,l),f(green,l)] for l in L}
+def _d(*a): return dict(zip(['en','ko','zhTW','id','th'],a))
+W['_RQoG3ZFkxw']=_C(1,'ZILDJIAN K','CONSTANTINOPLE',_d('SO SOFT IT WARPS','휠 만큼 부드럽다','軟到會變形','SANGAT LENTUR','นิ่มจนบิดได้'))
+W['GtKAitJrIIA']=_C(2,'ZILDJIAN K',_d('MY MAIN RIDE','메인 라이드','我的主力叮叮鑔','RIDE ANDALAN','ไรด์ตัวหลัก'),_d('TONY WILLIAMS SOUND','TONY WILLIAMS 사운드','TONY WILLIAMS 音色','SUARA TONY WILLIAMS','เสียงแบบ TONY WILLIAMS'))
+W['4n7NQAXPtxE']=_C(3,'ZILDJIAN K','PROTOTYPE',_d('RARE, HAND-HAMMERED','환상의 핸드해머드','夢幻手工錘製','LANGKA, TEMPA TANGAN','หายาก ตีขึ้นรูปด้วยมือ'))
+W['ytDzj5CsmVo']=_C(4,'OLD K',_d('HI-HAT 15"','하이햇 15"','踩鑔 15"','HI-HAT 15"','ไฮแฮท 15"'),_d('FINEST VINTAGE','최고의 빈티지','頂級老鑔','VINTAGE TERBAIK','วินเทจขั้นเทพ'))
+W['zV7nIedQeQ0']=_C(5,'OLD K',_d('IT CRACKED…','깨져버렸다…','裂掉了…','RETAK…','แตกซะแล้ว…'),_d('ULTRA-THIN 20"','초박형 20"','超薄 20"','SUPER TIPIS 20"','บางเฉียบ 20"'))
+W['UNJygi8uOZg']=_C(6,'OLD K',_d('SIZZLE TEST','시즐 비교','鉚釘聲比較','TES SIZZLE','ลองเสียงซิซเซิล'),_d('EVERY PATTERN','전부 시험','全部試一遍','SEMUA POLA','ลองครบทุกแบบ'))
+W['0mrW-y_3VuQ']=_C(7,'K CUSTOM','LEFT SIDE RIDE',_d('HIDDEN GEM','숨은 명작','隱藏名作','HARTA KARUN','ของดีที่ซ่อนอยู่'))
+W['HBSa73IGKkI']=_C(8,'ARTCYMBAL',_d('FLAT RIDE 21"','FLAT RIDE 21"','平面叮叮鑔 21"','FLAT RIDE 21"','FLAT RIDE 21"'),_d('FULLY CUSTOM','완전 오더메이드','完全訂製','FULL CUSTOM','สั่งทำทั้งใบ'))
+W['XksbmrzvqVg']=_C(9,_d('EFFECTS','이펙트','效果鑔','EFEK','เอฟเฟกต์'),_d('& STACKS','& 스택','& 疊鑔','& STACK','& สแต็ก'),_d('ALL THE REST','나머지 총정리','其餘總整理','SISANYA','ที่เหลือทั้งหมด'))

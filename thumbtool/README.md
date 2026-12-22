@@ -26,3 +26,10 @@
 - 比較画像は en_thumbs/compare/compare_<ID>.jpg（上：元サムネ｜英語版、下：顔・手の拡大 元｜新しい背景）。
 
 - en_thumbs/v8/ は未採用（2026/12/12）。x_41YbagY1k は v7 の版（commit 4c0c470）が正。
+
+## インドネシア語・タイ語（2026/12/22）
+- en_thumbs/v7/<ID>_id.jpg（インドネシア語）と <ID>_th.jpg（タイ語）。確認用は en_thumbs/check_<ID>_idth.jpg（左から 英語・インドネシア語・タイ語）。
+- 作成：thumbwork フォルダで `python idth_run.py ../gh_lesson/en_thumbs <ID>...`（PIL, opencv, uharfbuzz, freetype-py が要る）。言葉は v7_words_idth.py。
+- 配置・色・縁取り・背景は英語の v7 版と同じ（英語版を作り直して一致を確かめてから作る）。英語版と背景が違う動画（別のコマ・STUDENT の丸など）は、英語版の画像の文字以外の部分を背景に使う。
+- フォント：インドネシア語と、タイ語の中の英語だけの行（技術名）は Anton。タイ語は Noto Sans Thai の Black（wght 900）。タイ語は HarfBuzz で組んでから描く（上下の記号が正しい位置に来る）。
+- 文字（縁取り込み）は端から28px以上あけ、右下（x>900 かつ y>590）にかけない。はみ出す行だけ、その行の枠を少しずつ縮めて収める（英語版より少し小さくなる行がある）。

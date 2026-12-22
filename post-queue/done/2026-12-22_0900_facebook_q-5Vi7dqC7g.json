@@ -6,5 +6,10 @@
  "media": "/sns_queue/fb/q-5Vi7dqC7g.mov",
  "keep": false,
  "ok": "既存の予定表の枠（鈴木さん12/10「ok」×2：1日3本。12/18に鈴木さんOKでDropboxの予定表へ切り替えた時点の表）",
- "yt": "q-5Vi7dqC7g"
+ "yt": "q-5Vi7dqC7g",
+ "result": {
+  "status": "skipped_manual",
+  "reason": "文に過ぎたライブ（12/21）が入っており、動画もDropboxにない。鈴木さんの判断（Pの連絡 12/22）で出さない",
+  "at": "2026-12-22T09:55"
+ }
 }

@@ -194,7 +194,9 @@ def compose(g, today, history):
     if g.get("members"):
         lines.append(g["members"])
     lines.append("")
-    ts = " / ".join(x for x in ([f"Open {g['open']}"] if g.get("open") else []) + ([f"Start {g['start']}"] if g.get("start") else []))
+    if g.get("times"):           # 1日2回公演など、時刻が2行になるもの（start には1回目の開演を入れる）
+        lines += g["times"]
+    ts = "" if g.get("times") else " / ".join(x for x in ([f"Open {g['open']}"] if g.get("open") else []) + ([f"Start {g['start']}"] if g.get("start") else []))
     if ts:
         lines.append(ts)
     if g.get("price"):

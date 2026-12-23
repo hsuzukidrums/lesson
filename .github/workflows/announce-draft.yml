@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "13 22 * * *"   # 毎朝 7:13 JST
   workflow_dispatch:
+    inputs:
+      models_only: { description: "モデルの確認だけ動かす", type: boolean, default: false }
   push:
     branches: ["claude/**"]
     paths: ["tools/announce/**", "announce/**", ".github/workflows/announce-draft.yml"]
@@ -11,6 +13,7 @@ permissions:
 concurrency: { group: announce, cancel-in-progress: false }
 jobs:
   draft:
+    if: ${{ !inputs.models_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

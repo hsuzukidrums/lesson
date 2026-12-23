@@ -19,6 +19,11 @@ def missed(now, d, why):
     print(f"{d}：{why}。作らない")
     if now.time() < dt.time(18, 30) or "--dry-run" in sys.argv:
         return
+    try:  # わざと休む日は知らせない
+        if str(d) in json.loads((ROOT / "post-queue" / "skip_days.json").read_text()):
+            return
+    except (OSError, ValueError):
+        pass
     mark = f"ストーリー {d}："
     ap = ROOT / "post-queue" / "alerts.md"
     if not ap.exists() or mark not in ap.read_text(encoding="utf-8"):

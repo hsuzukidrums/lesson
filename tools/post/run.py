@@ -243,6 +243,20 @@ def old_live_info(it):
         return False
 
 
+def x_text_ng(folder, day, kind):
+    """x-queue の文を、出す前の点検（sendmark.ng）に通す。"""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "x"))
+        import sendmark
+
+        def read(n):
+            p = os.path.join(folder, n)
+            return open(p, encoding="utf-8").read() if os.path.exists(p) else None
+        return sendmark.ng(day, kind, read("text.txt"), read("reply.txt"))
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def preview(items, t):
     """18時以降：翌日の分（予約・FBの予定表・ストーリー・本人X）で足りないものを1日1回まとめて知らせる。"""
     if t.hour < 18:
@@ -299,6 +313,10 @@ def preview(items, t):
             miss = [f for f in files if not os.path.exists(os.path.join(folder, f))]
             if miss:
                 add("x_" + sub, f"本人X {sub}：{'、'.join(miss)} がない")
+            else:
+                errs = x_text_ng(folder, d, "text" if sub.endswith("-noon") else "video")
+                if errs:
+                    add("x_ng_" + sub, f"本人X {sub}：文が決まりに合わない（{errs[0][:60]}）")
     alert_new(f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：", bad, t)
 
 

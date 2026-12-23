@@ -22,11 +22,13 @@ def alert(mark, msg):
         pass
 
 
-def ng(day, kind, text):
+def ng(day, kind, text, reply=None):
     """出す前の決まりの点検（名前・過ぎたライブ・曜日・ドリンクなど）。合わない点の一覧。"""
     sys.path.insert(0, os.path.join(ROOT, "tools", "post"))
     import rules
     it = {"platform": "x", "kind": kind, "at": f"{day}T12:12", "ok": "x-queue", "text": text}
+    if reply:
+        it["reply"] = reply  # 長さは本文だけ、名前などの点検は返信も見る
     if kind == "video":
         it["media"] = "video.mp4"
     return rules.check(it)

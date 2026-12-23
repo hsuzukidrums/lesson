@@ -273,10 +273,11 @@ def threads_section(hist):
 
 
 def main():
+    readable = True
     try:
         hist = media.read_json(f"{OUT}/history.json") or {}
-    except Exception:
-        hist = {}
+    except Exception:  # 読めないときは上書きしない（過去の数字を消さない）
+        hist, readable = {}, False
     ig, ig_h = ig_section(hist)
     yt, yt_h = yt_section(hist)
     th, th_h = threads_section(hist)
@@ -288,7 +289,10 @@ def main():
         return
     media.upload(f"{OUT}/daily.md", body.encode())
     media.upload(f"{OUT}/daily/{TODAY}.md", body.encode())
-    media.write_json(f"{OUT}/history.json", hist)
+    if readable:
+        media.write_json(f"{OUT}/history.json", hist)
+    else:
+        print("⚠ history.json を読めなかったので、今日は上書きしない")
     print("Dropbox に保存しました")
 
 

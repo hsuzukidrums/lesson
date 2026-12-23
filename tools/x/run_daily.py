@@ -2,7 +2,7 @@
 """x-queue/<今日の日本の日付>/ の video.mp4 と text.txt を本人Xに1回だけ投稿する。
 鈴木さんがOKを出した（YouTubeショートOK済みの）素材だけを x-queue に置くこと。
 投稿したら posted.json を置き、同じ日に二度出さない。今日の分がなければ何もしない。"""
-import datetime, json, os, subprocess, sys
+import datetime, json, os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 dry = "--dry-run" in sys.argv
 if dry:  # 鍵が今も通るかを読み取りだけで確かめる（投稿はしない）
@@ -15,28 +15,36 @@ d = os.path.join(ROOT, "x-queue", day)
 if not os.path.isdir(d): print(f"{day}: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day}: 投稿済み"); sys.exit(0)
 sys.path.insert(0, os.path.join(ROOT, "tools/x"))
-import dbx_ledger
+import dbx_ledger, sendmark
 old = None if dry else dbx_ledger.seen(day)
-if old:  # gitの記録の保存に失敗していた：記録を作り直すだけ
+if old and old.get("id"):  # gitの記録の保存に失敗していた：記録を作り直すだけ
     json.dump({"id": old["id"], "url": f"https://x.com/hsuzukidrums/status/{old['id']}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
     print(f"{day}: 投稿済み（Dropboxの記録）"); sys.exit(0)
+if not dry and sendmark.pending(d, day):  # 前の回が送ったかもしれない：もう送らない
+    print(f"{day}: 送信の途中の印がある。もう一度は出さない")
+    sendmark.alert(f"x-archive {day}（確認）", "本人Xの動画は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
+    sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
-r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
+if not dry:
+    sendmark.start(d, day)
+try:
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
+except subprocess.TimeoutExpired:
+    sendmark.alert(f"x-archive {day}（確認）", "本人Xの動画は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
+    sys.exit(1)
 print(r.stdout, r.stderr)
 if r.returncode != 0:
-    try:  # 出せなかったことをPに知らせる（残高切れ402も。買い足しは鈴木さんの判断）
-        msg = "本人Xの動画が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if __import__("re").search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", r.stderr + r.stdout, __import__("re").I) else "")
-        ap = os.path.join(ROOT, "post-queue", "alerts.md")
-        mark = f"x-archive {day}："
-        if mark in (open(ap, encoding="utf-8").read() if os.path.exists(ap) else ""):  # 1日1回だけ（12:12・12:42・13:12で同じ知らせを重ねない）
-            sys.exit(r.returncode)
-        with open(ap, "a", encoding="utf-8") as af:
-            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day}：{msg}\n")
-    except OSError:
-        pass
+    out = r.stderr + r.stdout
+    if re.search(r"^(NOTSENT|REJECTED)$", r.stderr, re.M):  # 出ていないと分かる：予備の時刻でやり直せる
+        if not dry:
+            sendmark.clear(d, day)
+        sendmark.alert(f"x-archive {day}", "本人Xの動画が出せませんでした" + sendmark.balance(out))
+    else:
+        sendmark.alert(f"x-archive {day}（確認）", "本人Xの動画は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
     sys.exit(r.returncode)
 if not dry:
     tid = r.stdout.strip().splitlines()[-1]
     json.dump({"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
+    sendmark.drop(d)
     dbx_ledger.record(day, tid)

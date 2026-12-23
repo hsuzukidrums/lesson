@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import rules  # noqa: E402
+from errors import NotSent, Rejected  # noqa: E402
 
 JST = dt.timezone(dt.timedelta(hours=9))
 LATE_LIMIT = dt.timedelta(hours=6)   # 6時間以上遅れたものは自動では出さない（古い告知の誤爆を防ぐ）
@@ -36,11 +37,23 @@ def parse_at(s):
     return t if t.tzinfo else t.replace(tzinfo=JST)
 
 
+BROKEN = {}  # 読めなかった予約ファイル {名前: 理由}。ほかの予約は止めない
+RETRY_MAX = 2  # 投稿の送信より前の失敗だけ、この回数までやり直す
+
+
 def load_items():
     out = []
+    BROKEN.clear()
     for p in sorted(glob.glob(os.path.join(ITEMS, "*.json"))):
-        with open(p, encoding="utf-8") as f:
-            out.append((p, json.load(f)))
+        try:
+            with open(p, encoding="utf-8") as f:
+                it = json.load(f)
+            if not isinstance(it, dict):
+                raise ValueError("予約の形ではない")
+        except (OSError, ValueError) as e:
+            BROKEN[os.path.basename(p)] = type(e).__name__
+            continue
+        out.append((p, it))
     return out
 
 
@@ -78,7 +91,8 @@ ALERT_STATE = os.path.join(os.path.dirname(DONE), "alert_state.txt")  # 「name|
 
 
 def alert(name, kind, msg, t):
-    """Pが読む知らせを1件につき1回だけ alerts.md に書く。印は別ファイルに持つ（人が直した予約ファイルを巻き戻さないため）。"""
+    """Pが読む知らせを1件につき1回だけ alerts.md に書く。印は別ファイルに持つ（人が直した予約ファイルを巻き戻さないため）。
+    新しく書いたときは True。"""
     key = f"{name}|{kind}"
     try:
         seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
@@ -93,6 +107,7 @@ def alert(name, kind, msg, t):
             f.write(key + "\n")
     except OSError:
         pass
+    return True
 
 
 def ledger_result(entry):
@@ -252,7 +267,9 @@ def space_check(t):
     except Exception as e:  # noqa: BLE001
         print("Dropboxの容量を確かめられなかった:", type(e).__name__)
         return
-    if r > 0.8:
+    if r > 0.9:
+        alert("dropbox", f"{t.date()}-full", f"【急ぎ】Dropboxの使用が{int(r * 100)}%です。満杯になると全部の投稿が止まります。空ける必要があります", t)
+    elif r > 0.8:
         alert("dropbox", str(t.date()), f"Dropboxの使用が{int(r * 100)}%です。いっぱいになると投稿用の動画が置けなくなります", t)
 
 
@@ -268,6 +285,12 @@ def main():
                 print(f"{f.__name__} を確かめられなかった:", type(e).__name__)
         space_check(now())
     problems = 0
+    broken_new = 0
+    for name, why in sorted(BROKEN.items()):
+        problems += 1
+        print(f"NG {name}: 予約ファイルが読めない（{why}）")
+        if not check and not dry and alert(name, "broken", "予約ファイルが壊れていて読めないので、この1件は出ません。直す必要があります", now()):
+            broken_new += 1
     for path, it in items:
         errs = rules.check(it)
         if errs:
@@ -276,9 +299,9 @@ def main():
         elif check:
             print(f"OK {os.path.basename(path)}  {it['at']} {it['platform']} {it.get('kind', '')}")
     if check:
-        print(f"{len(items)}件中 NG {problems}件")
+        print(f"{len(items) + len(BROKEN)}件中 NG {problems}件")
         sys.exit(1 if problems else 0)
-    failed, used, failed_media = 0, set(), set()
+    failed, used, failed_media = broken_new, set(), set()
     failed += process(items, dry, used, failed_media)
     # GitHub の定期実行は10分おきの予定でも40分ほどあくことがある。
     # --wait N のときは、時刻が来ているものを先に出したあと、N分以内に時刻が来る予約があれば
@@ -319,6 +342,12 @@ def reload_from_origin():
     return load_items()
 
 
+def x_balance(it, e, t):
+    """Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）。"""
+    if it["platform"] == "x" and re.search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(e), re.I):
+        alert("x_balance", "402", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
+
+
 def process(items, dry, used, failed_media):
     t = now()
     failed = 0
@@ -353,8 +382,10 @@ def process(items, dry, used, failed_media):
                         save(path, it); shutil.move(path, os.path.join(DONE, nm))
                     else:
                         failed += 1
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception:  # noqa: BLE001  時刻が読めない：すぐ知らせる
+                nm = os.path.basename(path)
+                if not dry and alert(nm, "ng", "決まりに合わないので出しません：" + " / ".join(bad)[:300], t):
+                    failed += 1
             continue
         at = parse_at(it["at"])
         if at > t:
@@ -409,7 +440,10 @@ def process(items, dry, used, failed_media):
                 failed += 1
                 alert(name, "ledger", f"予定の時刻から30分たっても二重投稿防止の記録を読めません（{type(e).__name__}）。出ていません", t)
             continue
-        if name in ledger:
+        tries = 0
+        if ledger.get(name, {}).get("state") == "retry":  # 前の回は送信の前で失敗した
+            tries = ledger[name].get("n", 1)
+        elif name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
             it["result"] = ledger_result(ledger[name])
@@ -424,18 +458,41 @@ def process(items, dry, used, failed_media):
         try:
             media_mod().write_json(LEDGER, ledger)
         except Exception as e:  # noqa: BLE001
-            print(f"待機 {name}: 台帳に書けない（{type(e).__name__}）。次の回にもう一度見る"); continue
+            print(f"待機 {name}: 台帳に書けない（{type(e).__name__}）。次の回にもう一度見る")
+            if t - at > dt.timedelta(minutes=10):  # Dropboxがいっぱいなど。黙って止まらないように
+                failed += 1
+                alert(name, "write", f"Dropboxに記録を書けないので出していません（{type(e).__name__}）。空き容量を確かめてください", t)
+            continue
         print(f"投稿 {name} ...", flush=True)
         try:
             res = adapter(it["platform"])(it)
+        except NotSent as e:  # 送信の前の失敗：台帳の印を外し、予約を残して次の回にやり直す
+            traceback.print_exc()
+            failed_media.add(it.get("media"))
+            if tries < RETRY_MAX:
+                ledger[name] = {"state": "retry", "n": tries + 1, "at": t.isoformat(timespec="minutes")}
+                try:
+                    media_mod().write_json(LEDGER, ledger)
+                    print(f"  投稿の前で失敗。次の回にやり直します（{tries + 1}回目の失敗）")
+                    continue
+                except Exception:  # noqa: BLE001  印を外せない：やり直さず下で知らせる
+                    pass
+            failed += 1
+            it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            alert(name, "error", "出せませんでした（投稿の前で失敗。出ていません）。自動のやり直しは終わりです", t)
+            x_balance(it, e, t)
+            save(path, it); shutil.move(path, os.path.join(DONE, name))
+            continue
         except (Exception, SystemExit) as e:  # 失敗しても自動で再送しない（重複投稿を防ぐ）。人が見て直す
             traceback.print_exc()
             failed += 1
             failed_media.add(it.get("media"))
             it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
-            alert(name, "error", f"出せませんでした（{type(e).__name__}）。自動では出し直しません", t)  # 鍵や本文は書かない
-            if it["platform"] == "x" and re.search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(e), re.I):  # Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）
-                alert("x_balance", "402", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
+            if isinstance(e, Rejected):
+                alert(name, "error", "出せませんでした（SNSに断られました。出ていません）。自動では出し直しません", t)  # 鍵や本文は書かない
+            else:
+                alert(name, "error", f"出たかもしれません（{type(e).__name__}）。SNSで確かめてから直してください。自動では出し直しません", t)
+            x_balance(it, e, t)
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         it["result"] = dict(res, status="posted", posted_at=now().isoformat(timespec="minutes"))
@@ -446,6 +503,10 @@ def process(items, dry, used, failed_media):
             pass  # 「出し始めた」の記録は残っているので、二度は出ない
         save(path, it); shutil.move(path, os.path.join(DONE, name))
         print(f"  済み: {res.get('url') or res.get('id')}")
+        if res.get("reply_error"):
+            failed += 1
+            alert(name, "reply", f"本体は出ましたが、返信（リンク）だけ出ていないかもしれません。本体: {res.get('url') or res.get('id')}。返信を確かめてください（本体は出し直さない）", t)
+            x_balance(it, res["reply_error"], t)
         if it.get("media") and not it.get("keep"):
             used.add(it["media"])
     return failed
@@ -457,6 +518,8 @@ def cleanup(used, failed_media):
     if not used:
         return
     pending = {it.get("media") for _, it in load_items()}
+    if BROKEN:  # 読めない予約がどのファイルを使うか分からないので、今回は消さない
+        return
     for m in sorted(used - pending - failed_media):
         try:
             if media_mod().delete_after_use(m):

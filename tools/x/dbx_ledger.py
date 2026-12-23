@@ -20,7 +20,8 @@ def seen(key):
         return None
 
 
-def record(key, tid):
+def _update(key, value):
+    """value が None なら消す。読めない・書けないときは知らせを出して続ける。"""
     if not os.environ.get("DROPBOX_REFRESH_TOKEN"):
         return
     try:
@@ -28,7 +29,24 @@ def record(key, tid):
         led = media.read_ledger(STORE)
         cut = (dt.date.today() - dt.timedelta(days=60)).isoformat()
         led = {k: v for k, v in led.items() if v.get("at", "9") >= cut}
-        led[key] = {"id": tid, "at": dt.date.today().isoformat()}
+        if value is None:
+            led.pop(key, None)
+        else:
+            led[key] = dict(value, at=dt.date.today().isoformat())
         media.write_json(STORE, led)
-    except Exception as e:  # noqa: BLE001  投稿は出ているので落とさない
+    except Exception as e:  # noqa: BLE001  投稿は出ているかもしれないので落とさない
         print(f"⚠ 出し済みの記録（Dropbox）を書けない（{type(e).__name__}）")
+
+
+def start(key):
+    """投稿を始める直前の印。返事が途切れても、予備の時刻はもう送らない。"""
+    _update(key, {"state": "sending"})
+
+
+def clear(key):
+    """出ていないと分かったときだけ印を消す（予備の時刻でやり直せる）。"""
+    _update(key, None)
+
+
+def record(key, tid):
+    _update(key, {"id": tid})

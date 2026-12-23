@@ -40,8 +40,13 @@ def scheduled(tok, now):
 
 
 def main():
-    rows = scheduled(token(), datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    rows = scheduled(token(), now)
     import media
+    if not rows:  # 返事の欠けで0件になると、下書きが全部空いていると見る。前の一覧の予約が残るうちは書かない
+        old = media.read_ledger(STORE)  # ファイルがないときは一覧ではないものが返る
+        if not isinstance(old, list) or any(datetime.fromisoformat(x["at"]) > now for x in old):
+            sys.exit("YouTubeの予約が0件と返ったが、信用できないので書かない（前の一覧に今後の予約があるか、一覧がまだない）")
     media.write_json(STORE, rows)
     print(f"予約の一覧を置きました（{len(rows)}件）")
 

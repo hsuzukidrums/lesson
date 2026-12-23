@@ -117,7 +117,31 @@ def ledger_result(entry):
     return {"status": "already_in_ledger", "ledger": entry}
 
 
-def alert_new(title, found, t):
+def same_as(name, it, t):
+    """同じSNS・同じ種類で、同じ動画・画像（文だけの投稿は同じ文）を60日以内（文は7日以内）に出していれば、その予約の名前。
+    ストーリーと本人Xの告知は、くり返すのが決まりなので見ない。わざと出すときは again: true。"""
+    kind = it.get("kind")
+    if it.get("again") or it.get("announce") or kind == "story":
+        return None
+    key = "media" if it.get("media") else "text"
+    days = 60 if key == "media" else 7
+    for p in glob.glob(os.path.join(DONE, "*.json")):
+        n = os.path.basename(p)
+        if n == name:
+            continue
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+            if (d.get("platform"), d.get("kind")) != (it.get("platform"), kind) or (d.get("result") or {}).get("status") != "posted":
+                continue
+            same = (d.get(key) == it.get(key) and bool(it.get(key))) or bool(it.get("yt") and d.get("yt") == it.get("yt"))
+            if same and t - parse_at(d["at"]) <= dt.timedelta(days=days):
+                return n
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None
+
+
+def alert_new(title, found, t, who="preview"):
     """found: [(印のキー, 文)]。まだ知らせていないものだけを1行にまとめて書く。"""
     try:
         seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
@@ -128,7 +152,7 @@ def alert_new(title, found, t):
         return
     try:
         with open(ALERTS, "a", encoding="utf-8") as f:
-            f.write(f"- {t:%m/%d %H:%M} preview：{title}" + "／".join(m for _, m in new)[:900] + "\n")
+            f.write(f"- {t:%m/%d %H:%M} {who}：{title}" + "／".join(m for _, m in new)[:900] + "\n")
         with open(ALERT_STATE, "a", encoding="utf-8") as f:
             f.write("".join(k + "\n" for k, _ in new))
     except OSError:
@@ -204,6 +228,35 @@ def horizon(items, t):
         alert("horizon_本人Xのライブ映像", str(today), f"本人Xのライブ映像の予定が残り{max((last - today).days, 0)}日です（{last} まで）", t)
 
 
+def old_live_info(it):
+    """インスタの文の UPCOMING SHOWS が、今のライブの一覧から作る文と違えば True（自動では書き換えない）。"""
+    cap = it.get("caption") or ""
+    if it.get("platform") != "instagram" or "UPCOMING SHOWS" not in cap:
+        return False
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "announce"))
+        import captions
+        now_block = captions.block_en(captions.load(), parse_at(it["at"]).date())
+        had = cap.split("UPCOMING SHOWS", 1)[1].split("\n", 1)[1].split("\n\n#")[0]
+        return " ".join(had.split()) != " ".join(now_block.split())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def x_text_ng(folder, day, kind):
+    """x-queue の文を、出す前の点検（sendmark.ng）に通す。"""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "x"))
+        import sendmark
+
+        def read(n):
+            p = os.path.join(folder, n)
+            return open(p, encoding="utf-8").read() if os.path.exists(p) else None
+        return sendmark.ng(day, kind, read("text.txt"), read("reply.txt"))
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def preview(items, t):
     """18時以降：翌日の分（予約・FBの予定表・ストーリー・本人X）で足りないものを1日1回まとめて知らせる。"""
     if t.hour < 18:
@@ -224,6 +277,8 @@ def preview(items, t):
         if str(it.get("at", ""))[:10] != d:
             continue
         errs = rules.check(it)
+        if not errs and old_live_info(it):
+            add(os.path.basename(p) + "|live", f"{os.path.basename(p)}：ライブ情報が今の一覧と違う")
         if errs:
             add(os.path.basename(p) + "|ng", f"{os.path.basename(p)}：決まりに合わない（{errs[0][:60]}）")
         elif it.get("media") and "://" not in it["media"] and not has(it["media"]):
@@ -258,7 +313,82 @@ def preview(items, t):
             miss = [f for f in files if not os.path.exists(os.path.join(folder, f))]
             if miss:
                 add("x_" + sub, f"本人X {sub}：{'、'.join(miss)} がない")
+            else:
+                errs = x_text_ng(folder, d, "text" if sub.endswith("-noon") else "video")
+                if errs:
+                    add("x_ng_" + sub, f"本人X {sub}：文が決まりに合わない（{errs[0][:60]}）")
     alert_new(f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：", bad, t)
+
+
+def end_of_day(items, t):
+    """21時以降：今日の予定と出た記録を比べ、足りないものを1行で知らせる（1件1回）。"""
+    if t.hour < 21:
+        return
+    d = str(t.date())
+    bad = []  # (印のキー, 文)
+
+    def add(key, msg):
+        bad.append((f"eod_{d}|{key}", msg))
+
+    def past(at):  # 予定の時刻を30分過ぎたか
+        try:
+            return parse_at(at) <= t - dt.timedelta(minutes=30)
+        except (ValueError, TypeError):
+            return True
+    queued = {os.path.basename(p): it for p, it in items if str(it.get("at", ""))[:10] == d}
+    done = {}
+    for p in glob.glob(os.path.join(DONE, f"{d}_*.json")):
+        try:
+            done[os.path.basename(p)] = json.load(open(p, encoding="utf-8"))
+        except (OSError, ValueError):
+            done[os.path.basename(p)] = {}
+    for n, it in sorted(queued.items()):
+        if past(it.get("at")):
+            add(n, f"{n}：まだ出ていない")
+    for n, it in sorted(done.items()):
+        if (it.get("result") or {}).get("status") != "posted":
+            add(n, f"{n}：出ていないか、出たか分からない")
+    skipped = d in skip_days()
+    try:
+        cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        cfg = {}
+    if not skipped:
+        if cfg.get("facebook"):
+            plan = read_plan()
+            if plan is None:
+                add("plan", "FBの予定表を読めないので、FBは確かめられていない")
+            for e in plan or []:
+                hhmm = str(e.get("time", ""))
+                name = f"{d}_{hhmm.replace(':', '')}_facebook_{e.get('yt')}.json"
+                if e.get("date") == d and not e.get("fb_video") and name not in queued and name not in done and past(f"{d}T{hhmm}"):
+                    add(name, f"FB {hhmm} {e.get('yt')}：出した記録がない")
+        if cfg.get("story"):
+            try:
+                st = json.load(open(os.path.join(HERE, "story_plan.json"), encoding="utf-8")).get(d)
+            except (OSError, ValueError):
+                st = None
+                add("story_read", "ストーリーの予定を読めない")
+            name = f"{d}_1907_instagram_story.json"
+            if st and name not in queued and name not in done:
+                add(name, "インスタのストーリー：出した記録がない")
+        if not any(it.get("platform") == "instagram" and it.get("kind") == "reel" for it in [*queued.values(), *done.values()]):
+            add("reel", "インスタの通常リール：今日の分がない")
+        announced = any("_x_announce" in n for n in [*queued, *done])
+        for sub_, label in ((d, "本人Xの動画"), (d + "-noon", "本人Xの告知")):
+            folder = os.path.join(ROOT, "x-queue", sub_)
+            if sub_.endswith("-noon") and announced:
+                continue
+            if os.path.isdir(folder) and not os.path.exists(os.path.join(folder, "posted.json")):
+                add("x_" + sub_, f"{label}：出した記録がない")
+    try:
+        draft = json.load(open(os.path.join(ROOT, "post-queue", "drafts", f"{d}_x_announce.json"), encoding="utf-8"))
+        if not draft.get("none") and not any("_x_announce" in n for n in [*queued, *done]) \
+                and not os.path.exists(os.path.join(ROOT, "x-queue", d + "-noon", "posted.json")):
+            add("announce_wait", "本人Xの告知がOK待ちのままで、出ていない")
+    except (OSError, ValueError):
+        pass
+    alert_new(f"今日（{d[5:7]}/{d[8:]}）の分で出ていないもの：", bad, t, who="今日の確かめ")
 
 
 def space_check(t):
@@ -319,6 +449,11 @@ def main():
                 print("最新の予約を読めないので、待った分は出さずに次の回へ")
             else:
                 failed += process(fresh, dry, used, failed_media)
+    if not dry:
+        try:
+            end_of_day(load_items(), now())
+        except Exception as e:  # noqa: BLE001
+            print("今日の分を確かめられなかった:", type(e).__name__)
     cleanup(used, failed_media)
     sys.exit(1 if failed else 0)
 
@@ -414,6 +549,11 @@ def process(items, dry, used, failed_media):
             print(f"待機 {name}: 鍵が未登録 {miss}")
             alert(name, "nokey", f"出す時刻ですが、鍵が未登録なので出していません（{'、'.join(miss)}）", t)
             continue
+        twin = same_as(name, it, t)
+        if twin:  # 二重に置かれた：出さずに知らせる（6時間たったら見送りになる）
+            print(f"待機 {name}: 同じものを {twin} で出している。わざと出すなら again: true")
+            alert(name, "twin", f"同じものを {twin} で出しているので出していません。わざと出すときは again を付けて置き直してください", t)
+            continue
         if it.get("media"):  # 動画・画像がまだDropboxに上がりきっていなければ、出さずに待つ（6時間過ぎたら上で見送り）
             try:
                 ready = media_mod().exists(it["media"])
@@ -450,6 +590,7 @@ def process(items, dry, used, failed_media):
             if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
                 print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
                 failed += 1
+                alert(name, "stuck", "投稿の途中で止まりました。SNSで出たか確かめてください（自動では出し直しません）", t)
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
         cut = (t - dt.timedelta(days=60)).isoformat()

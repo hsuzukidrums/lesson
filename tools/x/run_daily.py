@@ -25,6 +25,10 @@ if not dry and sendmark.pending(d, day):  # 前の回が送ったかもしれな
     sendmark.alert(f"x-archive {day}（確認）", "本人Xの動画は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
     sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
+errs = sendmark.ng(day, "video", text)
+if errs:
+    sendmark.alert(f"x-archive {day}（点検）", "本人Xの動画の文が決まりに合わないので出していません：" + " / ".join(errs)[:200])
+    sys.exit("出していません: " + " / ".join(errs))
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
 if not dry:
     sendmark.start(d, day)

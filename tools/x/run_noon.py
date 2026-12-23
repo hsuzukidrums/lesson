@@ -33,6 +33,10 @@ if sendmark.pending(d, key):
     print(f"{day} 昼: 送信の途中の印がある。もう一度は出さない")
     sendmark.alert(f"x-archive {day} 昼（確認）", "本人Xの告知は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
     sys.exit(0)
+errs = sendmark.ng(day, "text", text, reply)
+if errs:
+    sendmark.alert(f"x-archive {day} 昼（点検）", "本人Xの告知の文が決まりに合わないので出していません：" + " / ".join(errs)[:200])
+    sys.exit("出していません: " + " / ".join(errs))
 sendmark.start(d, key)
 try:
     tid = base.post(text)

@@ -14,6 +14,23 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 JST = dt.timezone(dt.timedelta(hours=9))
 
 
+def missed(now, d, why):
+    """18:30を過ぎても作れないときは、1日1回だけ知らせる。"""
+    print(f"{d}：{why}。作らない")
+    if now.time() < dt.time(18, 30) or "--dry-run" in sys.argv:
+        return
+    try:  # わざと休む日は知らせない
+        if str(d) in json.loads((ROOT / "post-queue" / "skip_days.json").read_text()):
+            return
+    except (OSError, ValueError):
+        pass
+    mark = f"ストーリー {d}："
+    ap = ROOT / "post-queue" / "alerts.md"
+    if not ap.exists() or mark not in ap.read_text(encoding="utf-8"):
+        with open(ap, "a", encoding="utf-8") as f:
+            f.write(f"- {now:%m/%d %H:%M} {mark}今日のストーリーを作れていません（{why}）\n")
+
+
 def main():
     flags = ROOT / "post-queue" / "fb_sync.json"
     if not (flags.exists() and json.loads(flags.read_text()).get("story")):
@@ -24,9 +41,9 @@ def main():
         print("今日の19:07を30分過ぎたので作らない"); return
     plan = json.loads((ROOT / "tools" / "post" / "story_plan.json").read_text()).get(str(d))
     if not plan or not plan.get("ok"):
-        print(f"{d} の動画ストーリーの予定、または鈴木さんのOKの記録（ok）がない（tools/post/story_plan.json）。作らない"); return
+        missed(now, d, "予定か鈴木さんのOKの記録がない"); return
     if plan.get("media") and not plan.get("checked"):  # 置いた元ファイルが、OKのリールと同じ編集か確かめた記録（checked）が要る
-        print(f"{d} は元ファイルがOKのリールと同じ編集か、置いた側の確認の記録（checked）がない。作らない"); return
+        missed(now, d, "元ファイルを確かめた記録がない"); return
     p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"
     if p.exists() or (ROOT / "post-queue" / "done" / p.name).exists():
         print(f"{p.name} はもうある"); return
@@ -36,7 +53,7 @@ def main():
         if p.name in media.read_ledger("/post-bot/posted.json"):
             print(f"{p.name} は台帳にある（出し済み）。作らない"); return
     except Exception as e:  # noqa: BLE001  台帳が読めないときは作らない（次の回に任せる）
-        print(f"台帳を読めないので作らない（{type(e).__name__}）"); return
+        missed(now, d, f"出した記録を読めない（{type(e).__name__}）"); return
     if "--dry-run" in sys.argv:
         print(f"（表示だけ）{p.name}（{plan['title']}）"); return
     p.write_text(json.dumps({"platform": "instagram", "kind": "story", "at": f"{d}T19:07",

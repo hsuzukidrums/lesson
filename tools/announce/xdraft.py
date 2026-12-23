@@ -252,6 +252,13 @@ def missing(gigs, today):
     for g in gigs:
         if g.get("announce", True) and not g.get("ready") and 0 <= (g["_d"] - today).days <= HORIZON:
             out.append(f"{md(g['_d'])} {g['venue']} {g['name']}：{g.get('check') or '情報が足りない'}")
+    for g in gigs:
+        if not (g.get("leader") and g.get("announce", True) and g.get("ready") and 0 <= (g["_d"] - today).days <= HORIZON):
+            continue
+        if not (g.get("info") or {}).get("venue"):
+            out.append(f"{md(g['_d'])} {g['venue']}：日本語のライブ情報（info）がないので、ライブ情報の一覧に入らない")
+        if g.get("en") is not None and not g["en"].get("times") and (g.get("open") or g.get("start")):
+            out.append(f"{md(g['_d'])} {g['venue']}：一覧に時刻があるのに、英語の時刻の欄が空")
     return out
 
 

@@ -111,6 +111,7 @@ def ingest(plan, media):
                 assert cur and cur["yt"] == e["yt"], "直す枠が予定表にない（日付・時刻・yt が合わない）"
                 if cur.get("threads") or cur.get("shared"):
                     print(f"⚠ {f['name']}: Threadsに出し済み・シェア済みの枠の文は直せない")
+                    tell_once(f["name"], "出し済みの枠の文は直せない")
                     continue
                 if e.get("fb_video") and not cur.get("fb_video"):  # 出した記録（印）がまだ予定表に反映されていないとき、文を直す側が動画のidを渡せる
                     cur["fb_video"] = e["fb_video"]
@@ -145,6 +146,7 @@ def ingest(plan, media):
             if cur and cur["yt"] != e["yt"]:
                 if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
                     print(f"⚠ {f['name']}: 同じ日時に出し済み・作成済みの枠があるので置き換えない")
+                    tell_once(f["name"], "同じ日時に出し済みの枠がある")
                     continue
                 plan.remove(cur)
                 cur = None
@@ -155,6 +157,7 @@ def ingest(plan, media):
             elif any(cur.get(k) != e.get(k) for k in ("text", "title", "ok")):
                 if cur.get("fb_video") or cur.get("threads") or cur.get("shared") or made(cur, "facebook") or made(cur, "threads"):
                     print(f"⚠ {f['name']}: 出し済み・作成済みの枠の文は直せないので置き換えなかった")
+                    tell_once(f["name"], "出し済みの枠の文は直せない")
                 else:
                     cur.update({k: e[k] for k in ("text", "title", "ok") if k in e})
                     changed = True
@@ -168,9 +171,20 @@ def ingest(plan, media):
                                              "autorename": True})
         except Exception as x:  # noqa: BLE001
             print(f"⚠ {f['name']} を取り込めなかった（{type(x).__name__}: {str(x)[:100]}）")
+            if not isinstance(x, OSError):  # 一時的な通信の失敗は次の回に任せる
+                tell_once(f["name"], "OKの記録か項目が足りない" if isinstance(x, AssertionError) else type(x).__name__)
     if changed:
         plan.sort(key=lambda x: (x["date"], x["time"]))
     return changed
+
+
+def tell_once(name, msg):
+    """取り込めない追加ファイルは、1ファイルにつき1回だけ知らせる。"""
+    mark = f"{name}：予定の追加を取り込めません"
+    alerts = Q / "alerts.md"
+    if not alerts.exists() or mark not in alerts.read_text(encoding="utf-8"):
+        with open(alerts, "a", encoding="utf-8") as af:
+            af.write(f"- {dt.datetime.now(JST):%m/%d %H:%M} {mark}（{msg}）\n")
 
 
 def hold_unmatched(plan, yt, name):

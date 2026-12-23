@@ -40,6 +40,9 @@ def block_en(d, day):
     out = []
     for g in gs:
         e = g["en"]
+        if not e.get("venue"):
+            print(f"⚠ {g['date']} のライブは英語の会場がないので飛ばした", file=sys.stderr)
+            continue
         head = f"{g['_d'].month}/{g['_d'].day} ({WD_EN[g['_d'].weekday()]})" + (f" {e['when']}" if e.get("when") else "")
         lines = [head, e["venue"]] + [x for x in (e.get("name"), e.get("members"), e.get("times"), e.get("price")) if x]
         out.append("\n".join(lines))
@@ -52,7 +55,10 @@ def block_ja(d, day):
     gs = upcoming(d, day)
     out = ["鈴木宏紀　ライブ情報"]
     for g in gs:
-        i = g["info"]
+        i = g.get("info") or {}
+        if not i.get("venue"):
+            print(f"⚠ {g['date']} のライブは日本語の情報（info）がないので飛ばした", file=sys.stderr)
+            continue
         lines = [f"{g['_d'].month}/{g['_d'].day}({WD_JA[g['_d'].weekday()]}) {i['venue']}"] + [x for x in (i.get("name"), i.get("members"), i.get("line")) if x]
         out.append("\n".join(lines))
     if ebbb_dates(gs, "・"):

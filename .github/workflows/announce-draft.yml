@@ -33,7 +33,7 @@ jobs:
             python3 tools/announce/captions.py --blocks
           fi
       - name: 保存
-        if: github.event_name != 'push'
+        if: always() && github.event_name != 'push'
         run: |
           git config user.name "hsuzukidrums"
           git config user.email "hsuzukidrums@users.noreply.github.com"

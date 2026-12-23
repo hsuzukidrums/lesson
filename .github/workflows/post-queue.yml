@@ -69,6 +69,12 @@ jobs:
         run: |
           git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
           python3 tools/post/run.py --wait 65 ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
+      - name: 操作が要る失敗を鈴木さんに知らせる（21時半以降。送り残しは翌朝）
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/post/notice.py
       - name: 記録
         if: always()
         run: |
@@ -83,9 +89,3 @@ jobs:
             sleep 5
           done
           echo "記録を保存できませんでした"; exit 1
-      - name: 操作が要る失敗を鈴木さんに1日1通知らせる（21時半以降）
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tools/post/notice.py

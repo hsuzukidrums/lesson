@@ -19,7 +19,7 @@
 使い方: python3 mac_tidy.py [--dry-run] [--home /Users/xxx]
 結果: ~/Desktop/クロード/整理ログ/YYYY-MM.md に追記
 """
-import datetime as dt, os, re, shutil, sys, time
+import datetime as dt, os, re, shutil, subprocess, sys, time
 
 DAY = 86400
 PROTECT_EXT = {".wav", ".aif", ".aiff", ".braw", ".mts", ".m2ts", ".r3d", ".band", ".logicx", ".fcpbundle", ".dspreset"}
@@ -259,6 +259,13 @@ def main():
             open(lp, "wb").write(tail)
     except OSError:
         pass
+    # 使わないと決めたモデルの見張り（別プログラム。失敗しても片付けは続ける）
+    watch = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_usage.py")
+    if os.path.exists(watch):
+        try:
+            subprocess.run([sys.executable, "-I", watch] + (["--dry-run"] if dry else []), timeout=300, check=False)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"モデルの見張りができませんでした（{e}）")
     now = time.time()
     delete, move, trashbox = plan(home, now)
     lines, freed, moved, failed = [], 0, 0, []

@@ -6,6 +6,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$HOME/Applications/整理係.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$HOME/Library/LaunchAgents"
 cp "$HERE/../mac_tidy.py" "$APP/Contents/Resources/mac_tidy.py"
+cp "$HERE/../model_usage.py" "$APP/Contents/Resources/model_usage.py"
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

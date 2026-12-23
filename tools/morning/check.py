@@ -96,7 +96,7 @@ def calendar(env, now, api=None):
     events, note = [], []
     if api:
         events, note = api
-    for line in (env or "").splitlines():
+    for line in ("" if api else env or "").splitlines():  # APIで読めたら iCal は足さない（二重になる）
         name, _, url = line.partition("=")
         if not url.strip().startswith("https://"):
             continue
@@ -202,15 +202,23 @@ def main():
         return
     sys.path.insert(0, str(ROOT / "tools/post"))
     import media  # noqa: E402
+    env = dict(os.environ)
+    if not env.get("GMAIL_REFRESH_TOKEN"):
+        try:  # get_key.py が Dropbox に保存した鍵
+            env["GMAIL_REFRESH_TOKEN"] = media.read_json("/post-bot/gmail_token.json")["refresh_token"]
+        except Exception:  # noqa: BLE001
+            pass
+    env["GMAIL_CLIENT_ID"] = env.get("GMAIL_CLIENT_ID") or env.get("YT_CLIENT_ID", "")
+    env["GMAIL_CLIENT_SECRET"] = env.get("GMAIL_CLIENT_SECRET") or env.get("YT_CLIENT_SECRET", "")
     api = None
-    if os.environ.get("GMAIL_REFRESH_TOKEN"):
+    if env.get("GMAIL_REFRESH_TOKEN"):
         try:
-            api = calendar_api(_gmail_token(os.environ), now)
+            api = calendar_api(_gmail_token(env), now)
         except Exception as e:  # noqa: BLE001
             print(f"カレンダーAPIを読めなかった（{type(e).__name__}）。iCalにする")
     cal, overlaps, notes = calendar(os.environ.get("MORNING_ICALS", ""), now, api)
     ln = line(media, now.strftime("%Y-%m-%d"))
-    gm = gmail(os.environ)
+    gm = gmail(env)
     attention = list(overlaps) + list(notes)
     if not ln["ok"]:
         attention.append(f"LINEは読めませんでした（{ln['why']}）")

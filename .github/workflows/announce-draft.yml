@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "13 22 * * *"   # 毎朝 7:13 JST
   workflow_dispatch:
+    inputs:
+      models_only: { description: "モデルの確認だけ動かす", type: boolean, default: false }
   push:
     branches: ["claude/**"]
     paths: ["tools/announce/**", "announce/**", ".github/workflows/announce-draft.yml"]
@@ -11,6 +13,7 @@ permissions:
 concurrency: { group: announce, cancel-in-progress: false }
 jobs:
   draft:
+    if: ${{ !inputs.models_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,3 +38,22 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "告知の下書き $(TZ=Asia/Tokyo date +%F)"
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
+
+  models:  # Claudeの新しいモデルが公式に出たら知らせる（Claudeは使わない）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 公式の一覧を見る
+        run: python3 tools/announce/model_watch.py ${{ github.event_name == 'push' && '--dry-run' || '' }}
+      - name: 保存
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "hsuzukidrums"
+          git config user.email "hsuzukidrums@users.noreply.github.com"
+          git add announce/models.json
+          [ -f post-queue/alerts.md ] && git add post-queue/alerts.md
+          git diff --cached --quiet && exit 0
+          git commit -m "新しいモデルの確認 $(TZ=Asia/Tokyo date +%F)"
+          for i in 1 2 3 4; do git push -q && exit 0; git pull --no-rebase -X ours --no-edit -q origin main || { git merge --abort 2>/dev/null; true; }; sleep $((i*5)); done
+          echo "記録を保存できませんでした"; exit 1

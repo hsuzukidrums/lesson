@@ -13,7 +13,7 @@ def alert(mark, msg):
     """alerts.md に同じ印（mark）の行は1回だけ書く。"""
     ap = os.path.join(ROOT, "post-queue", "alerts.md")
     try:
-        if os.path.exists(ap) and mark in open(ap, encoding="utf-8").read():
+        if os.path.exists(ap) and f"{mark}：" in open(ap, encoding="utf-8").read():
             return
         with open(ap, "a", encoding="utf-8") as f:
             f.write(f"- {dt.datetime.now(JST):%m/%d %H:%M} {mark}：{msg}\n")

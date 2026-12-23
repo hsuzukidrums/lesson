@@ -87,13 +87,13 @@ def main():
     res = []
     if o.head_en:
         cap = instagram(d, day, o.head_en)
-        errs = rules.check({"platform": "instagram", "kind": "reel", "at": "x", "ok": "x", "media": "x", "caption": cap})
+        errs = rules.check({"platform": "instagram", "kind": "reel", "at": f"{day.isoformat()}T12:00", "ok": "x", "media": "x", "caption": cap})
         if errs:
             sys.exit("インスタの点検で止めた: " + " / ".join(errs))
         res.append(cap)
     if o.title:
         t = f"【ライブ映像アーカイブ】{o.title}"
-        errs = [e for e in rules.check({"platform": "x", "kind": "text", "at": "x", "ok": "x", "text": t}) if "表記" in e or "EBBB" in e]
+        errs = [e for e in rules.check({"platform": "x", "kind": "text", "at": f"{day.isoformat()}T12:00", "ok": "x", "text": t}) if "表記" in e or "EBBB" in e]
         if errs:
             sys.exit("題名の点検で止めた: " + " / ".join(errs))
         res.append(t)

@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 読む（読み取りだけ。投稿しない）
         env:
           SUZUKI_X_API_KEY: ${{ secrets.SUZUKI_X_API_KEY }}

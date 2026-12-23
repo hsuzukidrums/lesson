@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 下書きを作る（投稿はしない）
         env:
           GIG_ICAL_URL: ${{ secrets.GIG_ICAL_URL }}
@@ -46,6 +47,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 公式の一覧を見る
         run: python3 tools/announce/model_watch.py ${{ github.event_name == 'push' && '--dry-run' || '' }}
       - name: 保存

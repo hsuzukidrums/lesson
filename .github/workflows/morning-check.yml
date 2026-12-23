@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 集める（読むだけ。内容はログに出さない）
         env:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}

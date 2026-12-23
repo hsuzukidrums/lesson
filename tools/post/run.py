@@ -95,60 +95,165 @@ def alert(name, kind, msg, t):
         pass
 
 
+def ledger_result(entry):
+    """台帳の記録から done に残す形を作る。posted なら fb_sync が印を付けられるよう id を直下に置く。"""
+    if entry.get("state") == "posted":
+        return {"status": "posted", "id": entry.get("id"), "posted_at": entry.get("at"), "from_ledger": True}
+    return {"status": "already_in_ledger", "ledger": entry}
+
+
+def alert_new(title, found, t):
+    """found: [(印のキー, 文)]。まだ知らせていないものだけを1行にまとめて書く。"""
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
+    new = [(k, m) for k, m in found if k not in seen]
+    if not new:
+        return
+    try:
+        with open(ALERTS, "a", encoding="utf-8") as f:
+            f.write(f"- {t:%m/%d %H:%M} preview：{title}" + "／".join(m for _, m in new)[:900] + "\n")
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write("".join(k + "\n" for k, _ in new))
+    except OSError:
+        pass
+
+
 def save(path, item):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(item, f, ensure_ascii=False, indent=1)
         f.write("\n")
 
 
-def horizon(items, t):
-    """予定が何日先まであるかを数え、3日を切ったらPに知らせる（1日1回）。
-    出し終わった予約（done）も数えるので、全部出終わって0件になった種類も「残り0日」と気づける。"""
-    today = t.date()
-    kinds = ("インスタの通常リール",)  # 0件でも必ず数える種類
-    last = {}  # 名前 -> 最後の日付
-
-    def put(key, d):
-        last[key] = max(last.get(key, d), d)
-
-    def kind_of(it):
-        if it.get("platform") == "instagram" and it.get("kind") in ("reel", "trial"):
-            return "インスタの通常リール"
-        return None  # ストーリー（毎日アプリが作る）・FB・Threads（予定表で見る）・本人Xの告知（毎朝その日の分を作る）は数えない
-
-    rows = [it for _, it in items]
+def done_items():
+    out = []
     for pth in glob.glob(os.path.join(DONE, "*.json")):
         try:
-            rows.append(json.load(open(pth, encoding="utf-8")))
+            out.append(json.load(open(pth, encoding="utf-8")))
         except (OSError, ValueError):
             pass
-    for it in rows:
-        k = kind_of(it)
-        if not k:
-            continue
-        try:
-            put(k, parse_at(it["at"]).date())
-        except Exception:  # noqa: BLE001
-            continue
-    for k in kinds:
-        last.setdefault(k, today - dt.timedelta(days=1))
-    try:  # FB・Threadsの予定表（Dropbox）
-        plan = media_mod().read_json("/post-bot/fb_plan.json") or []
-        ds = [dt.date.fromisoformat(e["date"]) for e in plan if e.get("date")]
-        if ds:
-            put("FB・Threadsの予定表", max(ds))
+    return out
+
+
+def read_plan():
+    """FB・Threadsの予定表。読めないときは None。"""
+    try:
+        plan = media_mod().read_json("/post-bot/fb_plan.json")
+        return plan if isinstance(plan, list) else None
     except Exception:  # noqa: BLE001
-        pass
-    xq = os.path.join(ROOT, "x-queue")  # 本人Xの動画（x-queue/YYYY-MM-DD）
+        return None
+
+
+def skip_days():
+    """わざと空ける日（post-queue/skip_days.json に ["2026-12-30"] の形）。"""
+    try:
+        return set(json.load(open(os.path.join(ROOT, "post-queue", "skip_days.json"), encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
+def horizon(items, t):
+    """7日先まで日ごとの本数を数え、足りない日があればPに知らせる（1日1回）。出し終わった予約（done）も数える。"""
+    today = t.date()
+    skip = skip_days()
+    days = [today + dt.timedelta(days=i) for i in range(1, 8)]
+    days = [d for d in days if str(d) not in skip]
+    rows = [it for _, it in items] + done_items()
+    reels = {str(it.get("at", ""))[:10] for it in rows
+             if it.get("platform") == "instagram" and it.get("kind") in ("reel", "trial")}
+    missing = [d for d in days if str(d) not in reels]
+    last_reel = max(reels) if reels else ""
+    # 知らせるのは3日以内の空きと、後ろに予約があるのに抜けている日だけ（残りはログに出すだけ）
+    short = [f"{d:%m/%d}" for d in missing if (d - today).days <= 3 or str(d) < last_reel]
+    if missing:
+        print("インスタの通常リールがまだない日:", "、".join(f"{d:%m/%d}" for d in missing))
+    if short:
+        alert("horizon_インスタの通常リール", str(today), f"インスタの通常リールがまだない日：{'、'.join(short)}", t)
+    plan = read_plan()
+    if plan is not None:
+        short = []
+        for d in days:
+            n = sum(1 for e in plan if e.get("date") == str(d))
+            if n < 3:
+                short.append(f"{d:%m/%d}（{n}本）")
+        if short:
+            alert("horizon_FB・Threads", str(today), f"FB・Threadsの予定表が1日3本に足りない日：{'、'.join(short)}", t)
+    xq = os.path.join(ROOT, "x-queue")  # 本人Xの動画は毎日ではないので、最後の日付だけを見る
     try:
         ds = [dt.date.fromisoformat(n) for n in os.listdir(xq) if len(n) == 10 and n[4] == "-"]
-        put("本人Xのライブ映像", max(ds) if ds else today - dt.timedelta(days=1))
+        last = max(ds) if ds else today - dt.timedelta(days=1)
     except (OSError, ValueError):
-        pass
-    for key, d in last.items():
-        left = (d - today).days
-        if left < 3:
-            alert(f"horizon_{key}", str(today), f"{key}の予定が残り{max(left, 0)}日です（{d} まで）", t)
+        last = None
+    if last is not None and (last - today).days < 3:
+        alert("horizon_本人Xのライブ映像", str(today), f"本人Xのライブ映像の予定が残り{max((last - today).days, 0)}日です（{last} まで）", t)
+
+
+def preview(items, t):
+    """18時以降：翌日の分（予約・FBの予定表・ストーリー・本人X）で足りないものを1日1回まとめて知らせる。"""
+    if t.hour < 18:
+        return
+    d = str(t.date() + dt.timedelta(days=1))
+    bad = []  # (印のキー, 文)
+
+    def add(key, msg):
+        bad.append((f"preview_{d}|{key}", msg))
+    queued = {os.path.basename(p) for p, _ in items}
+
+    def has(path):  # True / False。確かめられないときは True（誤報を出さない）
+        try:
+            return media_mod().exists(path)
+        except Exception:  # noqa: BLE001
+            return True
+    for p, it in items:
+        if str(it.get("at", ""))[:10] != d:
+            continue
+        errs = rules.check(it)
+        if errs:
+            add(os.path.basename(p) + "|ng", f"{os.path.basename(p)}：決まりに合わない（{errs[0][:60]}）")
+        elif it.get("media") and "://" not in it["media"] and not has(it["media"]):
+            add(os.path.basename(p) + "|media", f"{os.path.basename(p)}：動画・画像がDropboxにない")
+    plan = read_plan()
+    if plan is None:
+        add("read_plan", "FBの予定表を読めない（次の回にもう一度見る）")
+    else:
+        for e in plan:
+            item = f"{d}_{str(e.get('time', '')).replace(':', '')}_facebook_{e.get('yt')}.json"
+            if e.get("date") != d or e.get("fb_video") or item in queued:  # 予約になった枠は上で見ている
+                continue
+            src = e.get("src") or ""
+            paths = [f"/sns_queue/fb/{e.get('yt')}.{x}" for x in ("mp4", "mov")] + ([src] if src.startswith("/sns_queue/") else [])
+            if not any(has(x) for x in paths):
+                add(item, f"FB {e.get('time')} {e.get('yt')}：動画がDropboxにない")
+    try:
+        cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
+        if cfg.get("story") and d not in skip_days():
+            st = json.load(open(os.path.join(HERE, "story_plan.json"), encoding="utf-8")).get(d)
+            if not st:
+                add("story_none", "ストーリーの予定がない")
+            elif not st.get("ok") or (st.get("media") and not st.get("checked")):
+                add("story_ok", "ストーリーの予定にOKか確認の印がない")
+            elif st.get("media") and not has(st["media"]):
+                add("story_media", "ストーリーの動画がDropboxにない")
+    except (OSError, ValueError):
+        add("story_read", "ストーリーの予定を読めない")
+    for sub, files in ((d, ("video.mp4", "text.txt")), (d + "-noon", ("text.txt",))):
+        folder = os.path.join(ROOT, "x-queue", sub)
+        if os.path.isdir(folder):
+            miss = [f for f in files if not os.path.exists(os.path.join(folder, f))]
+            if miss:
+                add("x_" + sub, f"本人X {sub}：{'、'.join(miss)} がない")
+    alert_new(f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：", bad, t)
+
+
+def space_check(t):
+    try:
+        r = media_mod().space_ratio()
+    except Exception as e:  # noqa: BLE001
+        print("Dropboxの容量を確かめられなかった:", type(e).__name__)
+        return
+    if r > 0.8:
+        alert("dropbox", str(t.date()), f"Dropboxの使用が{int(r * 100)}%です。いっぱいになると投稿用の動画が置けなくなります", t)
 
 
 def main():
@@ -156,10 +261,12 @@ def main():
     dry = "--dry-run" in sys.argv
     items = load_items()
     if not check and not dry:
-        try:
-            horizon(items, now())
-        except Exception as e:  # noqa: BLE001
-            print("予定の残りを数えられなかった:", type(e).__name__)
+        for f in (horizon, preview):
+            try:
+                f(items, now())
+            except Exception as e:  # noqa: BLE001
+                print(f"{f.__name__} を確かめられなかった:", type(e).__name__)
+        space_check(now())
     problems = 0
     for path, it in items:
         errs = rules.check(it)
@@ -215,7 +322,25 @@ def reload_from_origin():
 def process(items, dry, used, failed_media):
     t = now()
     failed = 0
+    led = None
     for path, it in items:
+        # 出し終わったものは、NG・動画なし・6時間超を知らせる前に done へ移す（投稿で動画が消えたあとの誤報を防ぐ）
+        try:
+            due = parse_at(it["at"]) <= t
+        except Exception:  # noqa: BLE001
+            due = False
+        if due and not dry and os.environ.get("DROPBOX_REFRESH_TOKEN"):
+            if led is None:
+                try:
+                    led = media_mod().read_ledger(LEDGER)
+                except Exception:  # noqa: BLE001
+                    led = {}  # 読めないときは下の確認（出す直前）で止まる
+            name = os.path.basename(path)
+            if led.get(name, {}).get("state") == "posted":
+                print(f"済み扱い {name}: 台帳に posted の記録がある")
+                it["result"] = ledger_result(led[name])
+                save(path, it); shutil.move(path, os.path.join(DONE, name))
+                continue
         bad = rules.check(it)
         if bad:  # 決まりに合わないものは出さない。時刻が来たら赤くして、理由つきで知らせる
             try:
@@ -258,8 +383,12 @@ def process(items, dry, used, failed_media):
         if it.get("media"):  # 動画・画像がまだDropboxに上がりきっていなければ、出さずに待つ（6時間過ぎたら上で見送り）
             try:
                 ready = media_mod().exists(it["media"])
-            except Exception:  # noqa: BLE001
-                ready = False
+            except Exception as e:  # noqa: BLE001
+                print(f"待機 {name}: Dropboxを確かめられない（{type(e).__name__}）。次の回にもう一度見る")
+                if t - parse_at(it["at"]) > dt.timedelta(minutes=30):
+                    failed += 1
+                    alert(name, "check", f"予定の時刻から30分たってもDropboxを確かめられません（{type(e).__name__}）。出ていません", t)
+                continue
             if not ready:
                 print(f"待機 {name}: 動画・画像がまだDropboxにない（{it['media']}）。次の回にもう一度見る")
                 if t - parse_at(it["at"]) > dt.timedelta(minutes=30):  # 置き場所の書き間違いなどに気づけるよう赤くする
@@ -276,7 +405,7 @@ def process(items, dry, used, failed_media):
         if name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
-            it["result"] = {"status": "already_in_ledger", "ledger": ledger[name]}
+            it["result"] = ledger_result(ledger[name])
             if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
                 print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
                 failed += 1

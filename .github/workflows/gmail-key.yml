@@ -9,6 +9,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 鍵に交換して保存（値はログに出さない）
         env:
           GMAIL_AUTH_URL: ${{ secrets.GMAIL_AUTH_URL }}

@@ -47,6 +47,7 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 鍵がまだないSNSの予約は、出さずに置いたまま待つ。
 
 ## 試し方
+- Actions の手動実行は、枝を選んでもプログラムは main になります。枝の試しはこれまでどおり push で。
 - 点検だけ: Actions の「予約・アップ係」→ Run workflow → mode = check
 - 出す予定の表示だけ: mode = dry-run
 - 手元で: `python3 tools/post/run.py --check`

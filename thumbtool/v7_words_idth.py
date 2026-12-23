@@ -206,3 +206,6 @@ W['wt0EzKtnE6Y']=_z(['DRUMS','드럼','打鼓','DRUM','กลอง'],['PICKING 
 W['zYQc04hYJq0']=_z(['JAZZ DRUMS','재즈 드럼','爵士鼓','DRUM JAZZ','กลองแจ๊ส'],['WHAT DO THEY WANT','드러머에게 바라는 것','對鼓手的要求','APA YANG DIMINTA','สิ่งที่อยากได้จากมือกลอง'],['TRUMPETER & PIANIST','트럼펫 & 피아니스트','小號手與鋼琴家','TRUMPET & PIANIS','ทรัมเป็ต & เปียโน'],['FROM A DRUMMER?','그게 뭘까?','是什麼？','DARI DRUMMER?','คืออะไร?'])
 W['lpG11G4dUFU']['en'][1]='SNARE REWRAP!'; W['lpG11G4dUFU']['id'][1]='SNARE GANTI WARNA!'
 W['nmiyZHKg45A']['en'][1]='BRUSHES NOW?'; W['nmiyZHKg45A']['id'][1]='BRUSH APA?'
+W['zYQc04hYJq0']=_z(['JAZZ DRUMS','재즈 드럼','爵士鼓','DRUM JAZZ','กลองแจ๊ส'],['WHAT MAKES A GOOD DRUMMER?','좋은 드러머란?','好鼓手的條件？','DRUMMER YANG BAIK?','มือกลองที่ดีคือ?'],['MAO SONE']*5,['PIANO & TRUMPET','피아노 & 트럼펫','鋼琴與小號','PIANO & TRUMPET','เปียโน & ทรัมเป็ต'])
+W['znm1koedbMs']=_z(['ORIGINAL SONG','오리지널 곡','原創曲','LAGU ORIGINAL','เพลงออริจินัล'],_T,['ARTIFACT: "PARADE"','ARTIFACT「PARADE」','ARTIFACT「PARADE」','ARTIFACT: "PARADE"','ARTIFACT "PARADE"'],['SONG BREAKDOWN','곡 해설','樂曲解說','BEDAH LAGU','อธิบายเพลง'])
+W['zYQc04hYJq0']['en'][1]='THE IDEAL DRUMMER?'; W['zYQc04hYJq0']['id'][1]='DRUMMER IDEAL?'

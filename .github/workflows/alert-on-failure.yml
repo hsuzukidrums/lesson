@@ -1,0 +1,41 @@
+name: 定期の作業が落ちたら知らせる
+# どれかの定期の作業が失敗で終わったら、post-queue/alerts.md に1行書く（作業ごとに1日1回）。Pがその行を読んで伝える。
+on:
+  workflow_run:
+    workflows:
+      - 告知係・投稿文係（本人Xの告知の下書き、ライブ情報の更新）
+      - Meta鍵の作り替え
+      - 朝のレッスン確認（毎朝7:55）
+      - 予約・アップ係（10分おき）
+      - SNSの数字と基準の計算（毎朝6:00）
+      - Dropboxの整理（毎朝）
+      - Epiphone 1962 ES-335 黒の国内入荷チェック
+      - 本人X ライブ映像アーカイブ（毎日12:12）
+      - 本人X 数字の記録（毎日23:30）
+      - YouTubeの数字の記録（毎朝）
+    types: [completed]
+permissions: { contents: write }
+jobs:
+  alert:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: 1行書く
+        env:
+          NAME: ${{ github.event.workflow_run.name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          [ "$BRANCH" = "main" ] || exit 0
+          mark="$(TZ=Asia/Tokyo date +%m/%d) 失敗：$NAME"
+          git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            grep -qF "$mark" post-queue/alerts.md 2>/dev/null && exit 0
+            echo "- $mark（$(TZ=Asia/Tokyo date +%H:%M)）" >> post-queue/alerts.md
+            git add post-queue/alerts.md && git commit -qm "定期の作業の失敗を知らせる" && git push -q && exit 0
+            sleep $((i*5))
+          done
+          exit 1

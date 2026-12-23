@@ -202,12 +202,17 @@ def main():
             targets.append((path, size, why))
             left -= size
 
-    lines = []
+    lines, failed = [], 0
     for path, size, why in targets:
         if not path.lower().startswith(tuple(r.lower() + "/" for r in ROOTS)):
             continue  # 念のため：置き場の外は絶対に消さない
         if not dry:
-            media._rpc("files/delete_v2", {"path": path})
+            try:
+                media._rpc("files/delete_v2", {"path": path})
+            except Exception as x:  # noqa: BLE001  1件だめでも残りは片付けて、記録は必ず書く
+                failed += 1
+                lines.append(f"- 消せなかった {path}（{type(x).__name__}）")
+                continue
         freed += size
         lines.append(f"- {'(試し)' if dry else '消去'} {path}（{size/1e6:.1f}MB、{why}）")
 
@@ -226,6 +231,8 @@ def main():
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
         with open(LOG, "a", encoding="utf-8") as f:
             f.write(head + "\n" + ("\n".join(lines) + "\n" if lines else "") + "\n")
+    if failed:
+        sys.exit(f"⚠ {failed}件を消せませんでした")
 
 
 if __name__ == "__main__":

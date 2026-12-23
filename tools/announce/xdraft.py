@@ -219,8 +219,12 @@ def calendar_gaps(gigs, today):
     except Exception as e:  # noqa: BLE001
         return [f"カレンダーを読めなかった（{type(e).__name__}）"]
     raw = raw.replace("\r\n ", "").replace("\n ", "")
-    have = {g["date"] for g in gigs}
-    out = []
+    have = {}
+    for g in gigs:
+        if not g.get("announce", True):  # カレンダー側も告知しない予定は数えないので、そろえる
+            continue
+        have[g["date"]] = have.get(g["date"], 0) + 1
+    seen_n, out = {}, []
     for ev in raw.split("BEGIN:VEVENT")[1:]:
         f = {}
         for line in ev.splitlines():
@@ -232,9 +236,12 @@ def calendar_gaps(gigs, today):
         d = dt.date(int(ds[:4]), int(ds[4:6]), int(ds[6:8]))
         title = f.get("SUMMARY", "").replace("\\,", ",")
         desc = f.get("DESCRIPTION", "")
-        if not (0 <= (d - today).days <= HORIZON) or str(d) in have:
+        if not (0 <= (d - today).days <= HORIZON):
             continue
         if "告知" in desc and "しない" in desc or "ocarina" in title.lower():
+            continue
+        seen_n[str(d)] = seen_n.get(str(d), 0) + 1
+        if seen_n[str(d)] <= have.get(str(d), 0):  # 同じ日の2本目以降も、一覧の数より多ければ知らせる
             continue
         out.append(f"{md(d)} {title}：カレンダーにあるが一覧（announce/gigs.json）にない")
     return out

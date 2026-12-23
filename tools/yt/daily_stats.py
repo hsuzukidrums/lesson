@@ -21,8 +21,15 @@ def token():
 
 def get(path, tok, **q):
     req = urllib.request.Request(API + path + "?" + urllib.parse.urlencode(q), headers={"Authorization": "Bearer " + tok})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:  # 403の理由（quotaExceeded など）を記録に出す
+        try:
+            why = json.load(e)["error"]["errors"][0]["reason"]
+        except Exception:  # noqa: BLE001
+            why = "理由不明"
+        raise SystemExit(f"YouTube {path}: HTTP {e.code} {why}")
 
 
 def secs(d):

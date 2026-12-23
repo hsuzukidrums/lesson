@@ -24,10 +24,11 @@ jobs:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
         run: python3 tools/tidy/dropbox_tidy.py ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false')) && '--dry-run' || '' }}
       - name: 記録
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == 'false')
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == 'false'))
         run: |
           git config user.name "tidy-bot"; git config user.email "actions@users.noreply.github.com"
           git add tidy-log
           git diff --cached --quiet && exit 0
           git commit -m "Dropboxの整理 $(TZ=Asia/Tokyo date +%F)"
-          for i in 1 2 3 4; do git push && exit 0; git pull --rebase; sleep 5; done
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase || git rebase --abort 2>/dev/null || true; sleep 5; done
+          echo "記録を保存できませんでした"; exit 1

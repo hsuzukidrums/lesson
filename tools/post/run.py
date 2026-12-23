@@ -372,6 +372,7 @@ def process(items, dry, used, failed_media):
             print(f"見送り {name}: 予定 {it['at']} から6時間以上たったので自動では出しません")
             if dry:
                 continue
+            alert(name, "skipped", f"{it['at']} の予定から6時間以上たったので出していません", t)
             it["result"] = {"status": "skipped_late", "checked_at": t.isoformat(timespec="minutes")}
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
@@ -379,7 +380,9 @@ def process(items, dry, used, failed_media):
             print(f"[dry-run] 出す予定: {name}"); continue
         miss = missing_keys(it)
         if miss:  # 鍵がまだないSNSは、置いたまま待つ（消さない・出さない）
-            print(f"待機 {name}: 鍵が未登録 {miss}"); continue
+            print(f"待機 {name}: 鍵が未登録 {miss}")
+            alert(name, "nokey", f"出す時刻ですが、鍵が未登録なので出していません（{'、'.join(miss)}）", t)
+            continue
         if it.get("media"):  # 動画・画像がまだDropboxに上がりきっていなければ、出さずに待つ（6時間過ぎたら上で見送り）
             try:
                 ready = media_mod().exists(it["media"])
@@ -401,7 +404,11 @@ def process(items, dry, used, failed_media):
         try:
             ledger = media_mod().read_ledger(LEDGER)
         except Exception as e:  # noqa: BLE001
-            print(f"待機 {name}: 二重投稿防止の台帳を読めない（{type(e).__name__}）。次の回にもう一度見る"); continue
+            print(f"待機 {name}: 二重投稿防止の台帳を読めない（{type(e).__name__}）。次の回にもう一度見る")
+            if t - at > dt.timedelta(minutes=30):
+                failed += 1
+                alert(name, "ledger", f"予定の時刻から30分たっても二重投稿防止の記録を読めません（{type(e).__name__}）。出ていません", t)
+            continue
         if name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")

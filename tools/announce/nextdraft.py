@@ -29,7 +29,7 @@ def queued():
 
 def jst_slot(t):
     """YouTubeの予約の1行（{"at": …} か日時の文字）→日本時間の "YYYY-MM-DDTHH:MM"。読めなければ止まる。"""
-    v = t.get("at") if isinstance(t, dict) else t
+    v = (t.get("at") or t.get("publishAt")) if isinstance(t, dict) else t
     try:
         at = dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
     except ValueError:

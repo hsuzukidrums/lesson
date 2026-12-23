@@ -75,6 +75,9 @@ ADD_DIR = "/sns_queue/fb_plan_add"
 DONE_DIR = "/sns_queue/fb_plan_add_done"
 
 
+marked, HELD = [], set()
+
+
 def ingest(plan, media):
     """動画編集・FB担当が Dropbox /post-bot/fb_plan_add/<日付>_<時刻>_<yt>.json（1枠1ファイル）を置くと、予定表に足す。
     足したら /sns_queue/fb_plan_add_done/ に移す。同じ日時に別の動画の枠が印なしであれば置き換える。"""
@@ -88,6 +91,20 @@ def ingest(plan, media):
             continue
         try:
             e = media.read_json(f"{ADD_DIR}/{f['name']}")
+            if e.get("threads_done"):  # ほかの方法でThreadsに出し済みの印（二重に出さないため。何も投稿しない）
+                cur = next((x for x in plan if all(x.get(k) == e.get(k) for k in ("date", "time", "yt"))), None)
+                if not cur:  # 印が予定表の枠と合わない：直るまで同じ yt のThreads投稿は作らない
+                    hold_unmatched(plan, str(e.get("yt") or ""), f["name"])
+                    continue
+                if not cur.get("threads"):
+                    cur["threads"] = str(e["threads_done"])
+                    changed = True
+                waiting = Q / "items" / item_path(cur, "threads").name
+                if waiting.exists():
+                    waiting.unlink()
+                print(f"Threads出し済みの印を付けた {f['name']}")
+                marked.append(f["name"])  # 片付けるのは予定表を保存できてから
+                continue
             assert all(e.get(k) for k in ("date", "time", "yt", "text", "ok")), "date/time/yt/text/ok（鈴木さんのOKの記録）が要る"
             cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
             if e.get("text_fix"):  # 文の直しだけ：作成済み（まだ出ていない）の投稿の文と、FBに予約済みの動画の文も直す
@@ -156,6 +173,31 @@ def ingest(plan, media):
     return changed
 
 
+def hold_unmatched(plan, yt, name):
+    """合わない印：同じ yt のThreads投稿を止め、待っているファイルを消し、1回だけ知らせる。"""
+    HELD.add(yt)
+    for x in plan:
+        if x.get("yt") == yt:
+            waiting = Q / "items" / item_path(x, "threads").name
+            if waiting.exists():
+                waiting.unlink()
+    alerts = Q / "alerts.md"
+    if not alerts.exists() or name not in alerts.read_text(encoding="utf-8"):
+        with open(alerts, "a", encoding="utf-8") as af:
+            af.write(f"- {dt.datetime.now(JST):%m/%d %H:%M} {name}：Threads出し済みの印が予定表の枠と合いません。直るまで同じ動画のThreadsは出しません\n")
+    print(f"⚠ {name}: 印が予定表の枠と合わない")
+
+
+def finish_marks(media):
+    """予定表を保存できたあとで、使った印のファイルを片付ける。"""
+    for name in marked:
+        try:
+            media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{name}", "to_path": f"{DONE_DIR}/{name}", "autorename": True})
+        except Exception as x:  # noqa: BLE001  残っても、次の回にもう一度同じ印を付けるだけ
+            print(f"⚠ {name}: 片付けられなかった（{type(x).__name__}）")
+    marked.clear()
+
+
 def load_settings():
     p = Q / "fb_sync.json"
     return json.loads(p.read_text()) if p.exists() else {"facebook": False, "threads": False}
@@ -197,6 +239,8 @@ def main():
     changed = mark_done(plan)
     if not dry and ingest(plan, media):
         media.write_json(PLAN_DROPBOX, plan)  # 足した枠を先に保存（以後の印の書き込みは読み直して足す）
+    if not dry:
+        finish_marks(media)
     stills_made = 0
     for e in plan:
         try:
@@ -223,7 +267,7 @@ def main():
                     e["still_failed"] = today
                     print(f"⚠ {s_at} 静止画を作れなかった（{type(x).__name__}）。明日まで試さない（{e['yt']}）")
                 changed = True
-            if st.get("threads") and not e.get("threads") and not made(e, "threads"):
+            if st.get("threads") and not e.get("threads") and e["yt"] not in HELD and not made(e, "threads"):
                 still = e.get("still")
                 if not (still and media.exists(still)):
                     still = None

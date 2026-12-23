@@ -90,13 +90,16 @@ def space_ratio():
 
 
 def read_json(path):
+    """ない（409 not_found）ときだけ None。読めないときは例外（「ない」とみなさない）。"""
     try:
         req = urllib.request.Request("https://content.dropboxapi.com/2/files/download", b"",
                                      {"Authorization": "Bearer " + _token(), "Dropbox-API-Arg": json.dumps({"path": path})})
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
-    except urllib.error.HTTPError:
-        return None
+    except urllib.error.HTTPError as e:
+        if e.code == 409 and "not_found" in e.read().decode("utf-8", "replace"):
+            return None
+        raise
 
 
 def read_ledger(path):

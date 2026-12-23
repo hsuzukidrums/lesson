@@ -17,9 +17,9 @@ if glob.glob(os.path.join(ROOT, "post-queue", "items", f"{day}_x_announce*.json"
 d = os.path.join(ROOT, "x-queue", day + "-noon")
 if not os.path.isdir(d): print(f"{day} 昼: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day} 昼: 投稿済み"); sys.exit(0)
-import dbx_ledger
+import dbx_ledger, sendmark
 old = None if dry else dbx_ledger.seen(day + "-noon")
-if old:  # gitの記録の保存に失敗していた：記録を作り直すだけ（返信は出し直さない）
+if old and old.get("id"):  # gitの記録の保存に失敗していた：記録を作り直すだけ（返信は出し直さない）
     json.dump({"id": old["id"], "url": f"https://x.com/hsuzukidrums/status/{old['id']}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
     print(f"{day} 昼: 投稿済み（Dropboxの記録）"); sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
@@ -27,17 +27,30 @@ rp = os.path.join(d, "reply.txt")
 reply = open(rp, encoding="utf-8").read() if os.path.exists(rp) else None
 print(f"文字数 {base.weighted_len(text)}/280", "（返信あり）" if reply else "")
 if dry: print("dry-run: 送信していません"); sys.exit(0)
+import re
+key = day + "-noon"
+if sendmark.pending(d, key):
+    print(f"{day} 昼: 送信の途中の印がある。もう一度は出さない")
+    sendmark.alert(f"x-archive {day} 昼（確認）", "本人Xの告知は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
+    sys.exit(0)
+sendmark.start(d, key)
 try:
     tid = base.post(text)
-except Exception as ex:  # 出せなかったことをPに知らせてから落とす（402は買い足しが要る。鈴木さんの判断）
-    try:
-        with open(os.path.join(ROOT, "post-queue", "alerts.md"), "a", encoding="utf-8") as af:
-            af.write(f"- {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))):%m/%d %H:%M} x-archive {day} 昼：本人Xの告知が出せませんでした" + ("（Xの利用残高が切れています。買い足しは鈴木さんの判断です）" if __import__("re").search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(ex), __import__("re").I) else "") + "\n")
-    except OSError:
-        pass
+except (Exception, SystemExit) as ex:  # 出せなかったことをPに知らせてから落とす（402は買い足しが要る。鈴木さんの判断）
+    m = str(ex)
+    if re.match(r"X API error 4\d\d", m) or m.startswith("長すぎ") or "鍵が未設定" in m:
+        sendmark.clear(d, key)
+        sendmark.alert(f"x-archive {day} 昼", "本人Xの告知が出せませんでした" + sendmark.balance(m))
+    else:
+        sendmark.alert(f"x-archive {day} 昼（確認）", "本人Xの告知は出たかもしれません。Xで確かめてください（二重になるので自動では出し直しません）")
     raise
 out = {"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}
 json.dump(out, open(os.path.join(d, "posted.json"), "w"))   # 返信に失敗しても二度出さない
-dbx_ledger.record(day + "-noon", tid)
-if reply: out["reply_id"] = base.post(reply, reply_to=tid); json.dump(out, open(os.path.join(d, "posted.json"), "w"))
+sendmark.drop(d)
+dbx_ledger.record(key, tid)
+if reply:
+    try:
+        out["reply_id"] = base.post(reply, reply_to=tid); json.dump(out, open(os.path.join(d, "posted.json"), "w"))
+    except (Exception, SystemExit):
+        sendmark.alert(f"x-archive {day} 昼（返信）", "本体は出ていますが、返信（リンク）が出たか確かめてください")
 print(tid)

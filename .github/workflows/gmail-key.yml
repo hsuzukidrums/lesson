@@ -1,0 +1,20 @@
+# 朝のレッスン確認の鍵を受け取る（1回だけ。手で動かす）
+name: メールの鍵を受け取る（1回だけ）
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 鍵に交換して保存（値はログに出さない）
+        env:
+          GMAIL_AUTH_URL: ${{ secrets.GMAIL_AUTH_URL }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/morning/get_key.py

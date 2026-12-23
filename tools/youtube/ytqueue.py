@@ -45,6 +45,14 @@ def text_print(job):
     return hashlib.sha1("\n".join([job["title"], desc, job["publish_at"]]).encode()).hexdigest()
 
 
+def when(v):
+    """日時の書き方が違っても同じ時刻は同じ値にする。"""
+    try:
+        return dt.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return str(v)
+
+
 def problem(job, now):
     """出せない理由。なければ None。"""
     if not isinstance(job, dict):
@@ -89,11 +97,11 @@ def real_upload(tool, job):
         return "ok", m.group(1)
     full = (r.stderr or "") + (r.stdout or "")
     err = full.strip()[-200:]
-    # 送る前の失敗だと分かるものだけ not_sent（返事の全体で見る）
-    if re.search(r"quotaExceeded", full) and "init failed" in full:
-        return "quota", err
-    if re.search(r"題名の点検|token refresh failed|init failed|No such file", full):
+    # 送る前の失敗だと分かるものだけ。その1本が悪いもの（not_sent）と、全部に効くもの（stop）を分ける
+    if re.search(r"題名の点検|No such file", full):
         return "not_sent", err
+    if re.search(r"token refresh failed|init failed", full):
+        return "stop", err
     return "unknown", err
 
 
@@ -137,7 +145,7 @@ def _run(folder, ledger_path, upload, now):
             continue
         sha = job["ok_sha1"]
         twin = next((n for n, r in ledger.items() if n != name and r.get("state") != "not_sent"
-                     and (r.get("sha1") == sha or r.get("publish_at") == job["publish_at"])), None)
+                     and (r.get("sha1") == sha or when(r.get("publish_at")) == when(job["publish_at"]))), None)
         if twin:
             out.append((name, f"同じ動画か、同じ日時が {twin} にある。上げない"))
             continue
@@ -150,7 +158,7 @@ def _run(folder, ledger_path, upload, now):
             ledger[name].update(state="posted", id=info)
         elif state == "not_sent":
             ledger[name].update(state="not_sent", error=info, tries=tries + 1)
-        elif state == "quota":
+        elif state == "stop":
             ledger[name].update(state="not_sent", error=info)
         else:
             ledger[name].update(state="unknown", error=info)
@@ -158,7 +166,7 @@ def _run(folder, ledger_path, upload, now):
         out.append((name, f"上げた {info}" if state == "ok" else f"{state}: {info}"))
         if state == "not_sent":
             continue  # 送る前の失敗は次の1本へ
-        break  # 1回に1本。枠切れはその回はここで止める
+        break  # 1回に1本。鍵切れ・枠切れはその回はここで止める（失敗の回数に数えない）
     return out
 
 

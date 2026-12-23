@@ -27,9 +27,23 @@ def queued():
     return out
 
 
+def jst_slot(t):
+    """YouTubeの予約の1行（{"at": …} か日時の文字）→日本時間の "YYYY-MM-DDTHH:MM"。読めなければ止まる。"""
+    v = t.get("at") if isinstance(t, dict) else t
+    try:
+        at = dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"YouTubeの予約に読めない行があるので作らない：{str(t)[:60]}")
+    if at.tzinfo:
+        at = at.astimezone(captions.JST)
+    return at.strftime("%Y-%m-%dT%H:%M")
+
+
 def used_slots(plan, pending, yt_plan):
     """使っている日時 {SNS: {"YYYY-MM-DDTHH:MM"}}：予約・出した記録・FB予定表・YouTubeの予約・OK待ちの下書き。"""
     used = {k: set() for k in ("facebook", "instagram", "youtube")}
+    if not os.path.isdir(pending):
+        raise ValueError("確認待ちのフォルダが見つからないので作らない")
     rows = queued()
     for f in glob.glob(os.path.join(pending, "*_投稿.json")):
         with open(f, encoding="utf-8") as h:
@@ -39,7 +53,7 @@ def used_slots(plan, pending, yt_plan):
         if k in used and x.get("kind") != "story" and not (k == "instagram" and x.get("kind") != "reel"):
             used[k].add(str(x.get("at", ""))[:16])
     used["facebook"] |= {f"{e.get('date')}T{e.get('time')}" for e in plan}
-    used["youtube"] |= {str(t)[:16] for t in yt_plan}
+    used["youtube"] |= {jst_slot(t) for t in yt_plan}
     return used
 
 

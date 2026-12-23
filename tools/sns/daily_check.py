@@ -258,6 +258,20 @@ def x_section():
     return L
 
 
+def threads_section(hist):
+    """Threadsのフォロワー数（公式のしくみ。鍵に数字の許可がなければ、その旨だけ）。"""
+    if not os.environ.get("THREADS_TOKEN"):
+        return [], {}
+    try:
+        tok = p_meta.threads_token()
+        d = http_json(f"{p_meta.THREADS}/me/threads_insights?" + urllib.parse.urlencode({"metric": "followers_count", "access_token": tok}))
+        n = int(d["data"][0]["total_value"]["value"])
+    except Exception as e:
+        return ["## Threads", f"取得できず: {type(e).__name__}", ""], {}
+    prev = hist.get((TODAY - dt.timedelta(days=1)).isoformat(), {}).get("th_followers")
+    return ["## Threads", f"- フォロワー {n:,}" + (f"（前日比 {n - prev:+,}）" if prev else ""), ""], {"th_followers": n}
+
+
 def main():
     try:
         hist = media.read_json(f"{OUT}/history.json") or {}
@@ -265,9 +279,10 @@ def main():
         hist = {}
     ig, ig_h = ig_section(hist)
     yt, yt_h = yt_section(hist)
-    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + yt + [""] + x_section()
+    th, th_h = threads_section(hist)
+    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + th + yt + [""] + x_section()
                      + [""] + feeds_section()) + "\n"
-    hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **yt_h}
+    hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **th_h, **yt_h}
     if "--dry" in sys.argv:
         print(body)
         return

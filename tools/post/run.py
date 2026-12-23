@@ -161,7 +161,7 @@ def horizon(items, t):
     days = [d for d in days if str(d) not in skip]
     rows = [it for _, it in items] + done_items()
     reels = {str(it.get("at", ""))[:10] for it in rows
-             if it.get("platform") == "instagram" and it.get("kind") in ("reel", "trial")}
+             if it.get("platform") == "instagram" and it.get("kind") == "reel"}
     missing = [d for d in days if str(d) not in reels]
     last_reel = max(reels) if reels else ""
     # 知らせるのは3日以内の空きと、後ろに予約があるのに抜けている日だけ（残りはログに出すだけ）

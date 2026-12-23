@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """YouTubeのアップと予約（試作。Macで動かす）。鈴木さんの動画と題名のOKが付いた1件を、1回だけ上げる。
 仕事の置き場（JSON1件）：{"file": 動画, "title": 題名, "desc_file": 説明, "publish_at": "2027-01-04T12:00:00+09:00",
-                        "ok_video": OKの記録, "ok_title": OKの記録}
+                        "ok_video": OKの記録, "ok_title": OKの記録, "ok_sha1": OKした動画の指紋, "ok_text": OKした題名・説明・日時の指紋}
+指紋は OK を押したときに python3 ytqueue.py --fingerprint 仕事.json で作って書き足す。
 二重に上げない仕組み：上げる前に台帳に印を付ける。送ったかもしれない失敗は、自動では二度と上げない。
-使い方: python3 tools/youtube/ytqueue.py 仕事フォルダ 台帳.json 道具(yt_api.py)"""
-import datetime as dt, hashlib, json, os, re, subprocess, sys
+使い方: python3 tools/youtube/ytqueue.py --init 台帳.json        （最初の1回だけ）
+        python3 tools/youtube/ytqueue.py 仕事フォルダ 台帳.json 道具(yt_api.py)"""
+import datetime as dt, fcntl, hashlib, json, os, re, subprocess, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "post"))
+import rules  # noqa: E402
+
+LEAD = dt.timedelta(hours=2)  # 送り終わる前に予約の時刻を過ぎないように
+MAX_TRIES = 3
 
 
 def digest(path):
@@ -31,10 +39,18 @@ def save(path, data):
     os.replace(tmp, path)
 
 
+def text_print(job):
+    with open(job["desc_file"], encoding="utf-8") as f:
+        desc = f.read()
+    return hashlib.sha1("\n".join([job["title"], desc, job["publish_at"]]).encode()).hexdigest()
+
+
 def problem(job, now):
     """出せない理由。なければ None。"""
-    for k in ("file", "title", "desc_file", "publish_at", "ok_video", "ok_title"):
-        if not job.get(k):
+    if not isinstance(job, dict):
+        return "壊れている"
+    for k in ("file", "title", "desc_file", "publish_at", "ok_video", "ok_title", "ok_sha1", "ok_text"):
+        if not job.get(k) or not isinstance(job[k], str):
             return f"{k} がない"
     if not os.path.isfile(job["file"]) or not os.path.isfile(job["desc_file"]):
         return "動画か説明のファイルがない"
@@ -44,8 +60,20 @@ def problem(job, now):
             return "publish_at に時差がない"
     except ValueError:
         return "publish_at が読めない"
-    if at - now < dt.timedelta(minutes=30):
-        return "予約の時刻まで30分ない（過ぎた日時で上げるとすぐ公開になる）"
+    if at - now < LEAD:
+        return "予約の時刻まで2時間ない（過ぎた日時で上げるとすぐ公開になる）"
+    with open(job["desc_file"], encoding="utf-8") as f:
+        desc = f.read()
+    if not desc.strip():
+        return "説明が空"
+    bad = rules.check({"platform": "facebook", "kind": "video", "at": job["publish_at"][:16], "ok": "点検",
+                       "media": "/sns_queue/x.mp4", "text": job["title"] + "\n\n" + desc})
+    if bad:
+        return "決まりに合わない：" + bad[0][:80]
+    if digest(job["file"]) != job["ok_sha1"]:
+        return "OKのあとに動画が変わっている"
+    if text_print(job) != job["ok_text"]:
+        return "OKのあとに題名・説明・日時が変わっている"
     return None
 
 
@@ -59,50 +87,91 @@ def real_upload(tool, job):
     m = re.search(r"^uploaded: (\S+)", r.stdout, re.M)
     if r.returncode == 0 and m:
         return "ok", m.group(1)
-    err = (r.stderr or r.stdout).strip()[-200:]
-    # 送る前の失敗だと分かるものだけ not_sent
-    if re.search(r"題名の点検|token refresh failed|init failed|No such file", err):
+    full = (r.stderr or "") + (r.stdout or "")
+    err = full.strip()[-200:]
+    # 送る前の失敗だと分かるものだけ not_sent（返事の全体で見る）
+    if re.search(r"quotaExceeded", full) and "init failed" in full:
+        return "quota", err
+    if re.search(r"題名の点検|token refresh failed|init failed|No such file", full):
         return "not_sent", err
     return "unknown", err
 
 
 def run(folder, ledger_path, upload, now=None):
     now = now or dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+    with open(ledger_path + ".lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return [("-", "ほかの回が動いているので何もしない")]
+        if not os.path.exists(ledger_path):
+            return [("-", "台帳がないので何もしない（最初の1回は --init。消えたのなら、Studioで上げ済みを確かめる）")]
+        return _run(folder, ledger_path, upload, now)
+
+
+def _run(folder, ledger_path, upload, now):
     out = []
     ledger = load(ledger_path, {})
     for name in sorted(os.listdir(folder)):
         if not name.endswith(".json"):
             continue
+        rec = ledger.get(name)
         try:
             job = load(os.path.join(folder, name), {})
+            why = None
+            if not isinstance(job, dict):
+                why = "壊れている"
+            elif rec and rec.get("state") != "not_sent":
+                if job.get("ok_sha1") and job["ok_sha1"] != rec.get("sha1"):
+                    why = "名前が同じで中身が違う。別の名前で置く"
+                else:
+                    why = {"posted": "済み", "uploading": "途中で止まった。Studioで確かめる"}.get(rec["state"], "出たかもしれない。Studioで確かめる")
+            elif rec and rec.get("tries", 0) >= MAX_TRIES:
+                why = f"{MAX_TRIES}回失敗したので止めている。直して別の名前で置く"
+            else:
+                why = problem(job, now)
         except (OSError, ValueError):
-            out.append((name, "壊れている"))
-            continue
-        why = problem(job, now)
-        sha = digest(job["file"]) if not why else None
-        rec = ledger.get(name)
-        if rec and rec.get("state") != "not_sent":
-            out.append((name, {"posted": "済み", "uploading": "途中で止まった。Studioで確かめる", "unknown": "出たかもしれない。Studioで確かめる"}.get(rec["state"], rec["state"])))
-            continue
+            why = "壊れている"
         if why:
             out.append((name, why))
             continue
+        sha = job["ok_sha1"]
         twin = next((n for n, r in ledger.items() if n != name and r.get("state") != "not_sent"
-                     and (r.get("sha1") == sha or (r.get("title"), r.get("publish_at")) == (job["title"], job["publish_at"]))), None)
+                     and (r.get("sha1") == sha or r.get("publish_at") == job["publish_at"])), None)
         if twin:
-            out.append((name, f"同じ動画か、同じ題名と日時が {twin} にある。上げない"))
+            out.append((name, f"同じ動画か、同じ日時が {twin} にある。上げない"))
             continue
-        ledger[name] = {"state": "uploading", "sha1": sha, "title": job["title"], "publish_at": job["publish_at"], "at": now.isoformat(timespec="minutes")}
+        tries = (rec or {}).get("tries", 0)
+        ledger[name] = {"state": "uploading", "sha1": sha, "title": job["title"], "publish_at": job["publish_at"],
+                        "at": now.isoformat(timespec="minutes"), "tries": tries}
         save(ledger_path, ledger)  # 書けなければ例外で止まり、上げない
         state, info = upload(job)
-        ledger[name].update({"ok": {"state": "posted", "id": info}, "not_sent": {"state": "not_sent", "error": info}}.get(state, {"state": "unknown", "error": info}))
+        if state == "ok":
+            ledger[name].update(state="posted", id=info)
+        elif state == "not_sent":
+            ledger[name].update(state="not_sent", error=info, tries=tries + 1)
+        elif state == "quota":
+            ledger[name].update(state="not_sent", error=info)
+        else:
+            ledger[name].update(state="unknown", error=info)
         save(ledger_path, ledger)
         out.append((name, f"上げた {info}" if state == "ok" else f"{state}: {info}"))
-        break  # 1回に1本
+        if state == "not_sent":
+            continue  # 送る前の失敗は次の1本へ
+        break  # 1回に1本。枠切れはその回はここで止める
     return out
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--init":
+        if os.path.exists(sys.argv[2]):
+            sys.exit("台帳はもうある")
+        save(sys.argv[2], {})
+        sys.exit(0)
+    if sys.argv[1] == "--fingerprint":
+        job = load(sys.argv[2], {})
+        print(json.dumps({"ok_sha1": digest(job["file"]), "ok_text": text_print(job)}))
+        sys.exit(0)
     folder, ledger_path, tool = sys.argv[1:4]
     for n, m in run(folder, ledger_path, lambda j: real_upload(tool, j)):
         print(n, m)

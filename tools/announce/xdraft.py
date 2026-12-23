@@ -221,6 +221,8 @@ def calendar_gaps(gigs, today):
     raw = raw.replace("\r\n ", "").replace("\n ", "")
     have = {}
     for g in gigs:
+        if not g.get("announce", True):  # カレンダー側も告知しない予定は数えないので、そろえる
+            continue
         have[g["date"]] = have.get(g["date"], 0) + 1
     seen_n, out = {}, []
     for ev in raw.split("BEGIN:VEVENT")[1:]:

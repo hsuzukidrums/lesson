@@ -38,5 +38,5 @@ if r.returncode != 0:
     sys.exit(r.returncode)
 if not dry:
     tid = r.stdout.strip().splitlines()[-1]
-    dbx_ledger.record(day, tid)
     json.dump({"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
+    dbx_ledger.record(day, tid)

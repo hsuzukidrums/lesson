@@ -150,7 +150,7 @@ def main():
         if filled:
             diff = [f"{k}：一覧 {g[k]} / お店 {v}" for k, v in (got or {}).items() if k in ("start", "price") and g.get(k) and re.sub(r"\D", "", g[k]) != re.sub(r"\D", "", v)]
             if diff and not o.dry_run:
-                warn(f"gigfill {g['date']}", f"{g['date']} {g['venue']}の時刻・料金がお店のページと違います（{'、'.join(diff)}）。書き換えていません")
+                warn(f"gigfill {g['date']}（{got.get('start')} {got.get('price')}）", f"{g['date']} {g['venue']}の時刻・料金がお店のページと違います（{'、'.join(diff)}）。書き換えていません")
             for x in diff:
                 print(f"{g['date']} {g['venue']}：食い違い {x}")
             continue

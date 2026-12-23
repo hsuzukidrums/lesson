@@ -37,8 +37,10 @@ jobs:
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: |
-          python3 tools/post/story.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
-          python3 tools/post/fb_sync.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
+          rc=0
+          python3 tools/post/story.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }} || rc=1
+          python3 tools/post/fb_sync.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }} || rc=1
+          exit $rc
       - name: 予定表から作る所の失敗を知らせる（1日1回）
         if: steps.plan.outcome == 'failure'
         run: |

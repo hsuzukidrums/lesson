@@ -23,9 +23,11 @@ jobs:
           GIG_ICAL_URL: ${{ secrets.GIG_ICAL_URL }}
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
+            python3 tools/announce/gigfill.py --dry-run || echo "::warning::お店のページの確認で失敗"
             python3 tools/announce/xdraft.py --print
             python3 tools/announce/captions.py --ja
           else
+            python3 tools/announce/gigfill.py || echo "::warning::お店のページの確認で失敗"
             python3 tools/announce/xdraft.py
             python3 tools/announce/captions.py --blocks
           fi
@@ -34,7 +36,7 @@ jobs:
         run: |
           git config user.name "hsuzukidrums"
           git config user.email "hsuzukidrums@users.noreply.github.com"
-          git add post-queue/drafts announce/blocks post-queue/items
+          git add post-queue/drafts announce/blocks announce/gigs.json post-queue/items
           git diff --cached --quiet && exit 0
           git commit -m "告知の下書き $(TZ=Asia/Tokyo date +%F)"
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done

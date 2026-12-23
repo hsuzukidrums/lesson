@@ -145,16 +145,19 @@
    "venue": "恵比寿 Blue Note Place",
    "shop": "bnp",
    "name": "The Jazz Room",
-   "members": "",
-   "open": "",
-   "start": "",
-   "price": "",
-   "reserve": "",
+   "members": "曽根麻央(p) Ema(vo) David Negrete(sax) 伊藤勇司(b) 鈴木宏紀(ds)",
+   "open": "17:30",
+   "start": "18:15",
+   "price": "1F席 ¥6,900 / 2F席 ¥5,900",
+   "reserve": "ご予約はウェブサイトから",
    "link": "https://www.bluenoteplace.jp/live/the-jazz-room-270113/",
    "leader": false,
    "announce": true,
-   "ready": false,
-   "check": "時刻・料金・メンバーを公式ページで確認"
+   "ready": true,
+   "times": [
+    "1st Open 17:30 / Start 18:15",
+    "2nd Open 19:45 / Start 20:30"
+   ]
   },
   {
    "id": "2027-01-14-billboard-jazzroom",
@@ -162,16 +165,19 @@
    "venue": "Billboard Live YOKOHAMA",
    "shop": "billboard",
    "name": "The Jazz Room",
-   "members": "",
-   "open": "",
-   "start": "",
-   "price": "",
-   "reserve": "",
+   "members": "曽根麻央(p) JU!iE(vo) 國府方章弘(tp) 伊藤勇司(b) 鈴木宏紀(ds)",
+   "open": "16:30",
+   "start": "17:30",
+   "price": "¥4,500〜¥7,550",
+   "reserve": "ご予約はウェブサイトから",
    "link": "https://feverup.com/m/835351",
    "leader": false,
    "announce": true,
-   "ready": false,
-   "check": "時刻・料金・メンバーを公式ページで確認"
+   "ready": true,
+   "times": [
+    "1st Open 16:30 / Start 17:30",
+    "2nd Open 19:30 / Start 20:30"
+   ]
   },
   {
    "id": "2027-01-22-ms-ikedo",
@@ -180,15 +186,14 @@
    "shop": "ms",
    "name": "池戸祐太Quartet",
    "members": "池戸祐太(g) 布施音人(p) 渡邊修二(b) 鈴木宏紀(ds)",
-   "open": "",
-   "start": "",
-   "price": "",
+   "open": "19:00",
+   "start": "19:30",
+   "price": "¥2,000",
    "reserve": "ご予約 042-325-7767",
    "link": "http://artjazz-ms.com/2701.html",
    "leader": false,
    "announce": true,
-   "ready": false,
-   "check": "時刻・料金をM'sのページ（2701.html）で確認"
+   "ready": true
   },
   {
    "id": "2027-01-26-alfie-ebbb",
@@ -197,28 +202,27 @@
    "shop": "alfie",
    "name": "Electric BeBoplicity Band (EBBB)",
    "members": "David Negrete(ts) 荻原亮(g) 馬場孝喜(g) 織原良次(fretless b) 鈴木宏紀(ds)",
-   "open": "",
-   "start": "",
-   "price": "",
-   "reserve": "",
-   "link": "",
+   "open": "18:45",
+   "start": "19:15",
+   "price": "¥5,500",
+   "reserve": "ご予約 03-3479-2037",
+   "link": "https://alfie.tokyo/schedule/202701.html",
    "leader": true,
    "announce": true,
-   "ready": false,
-   "check": "時刻・料金・予約方法・お店のURLを確認",
+   "ready": true,
    "en": {
     "when": "",
     "venue": "Alfie, Roppongi",
     "name": "Hironori Suzuki Electric BeBoplicity Band (EBBB)",
     "members": "",
-    "times": "",
-    "price": ""
+    "times": "Open 18:45 / Start 19:15",
+    "price": "¥5,500"
    },
    "info": {
     "venue": "六本木 Alfie",
     "name": "鈴木宏紀 Electric BeBoplicity Band (EBBB)",
     "members": "",
-    "line": ""
+    "line": "Open 18:45 / Start 19:15 ¥5,500"
    }
   },
   {
@@ -228,15 +232,14 @@
    "shop": "ms",
    "name": "速水真理Trio",
    "members": "速水真理(p) 山田晃道(b) 鈴木宏紀(ds)",
-   "open": "",
-   "start": "",
-   "price": "",
+   "open": "19:00",
+   "start": "19:30",
+   "price": "¥2,000",
    "reserve": "ご予約 042-325-7767",
    "link": "http://artjazz-ms.com/2701.html",
    "leader": false,
    "announce": true,
-   "ready": false,
-   "check": "時刻・料金をM'sのページ（2701.html）で確認"
+   "ready": true
   },
   {
    "id": "2027-02-11-pitinn-ebbb",

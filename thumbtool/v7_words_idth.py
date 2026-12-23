@@ -192,3 +192,17 @@ W['cID3W-nMR_g']={l:['CANOPUS','NV50-M1',b,g] for l,b,g in zip(_LL,['NEW BUT VIN
 W['fJWB9pVgCEY']={l:[W['YPpL2aDXOL0'][l][0],W['YPpL2aDXOL0'][l][1],W['YPpL2aDXOL0'][l][2],'PART 1 "BRIGHT ROCK"'] for l in _LL}
 W['gk9tSQJv1_E']={l:['CUSTOM SHOP CANOPUS','NV60-M1',b,g] for l,b,g in zip(_LL,['NEO VINTAGE SNARE','네오 빈티지 스네어','新復古小鼓','SNARE NEO VINTAGE','สแนร์นีโอวินเทจ'],['PART 2','2편','第2集','BAGIAN 2','ตอนที่ 2'])}
 for _l in _LL: W['gk9tSQJv1_E'][_l][0]='CANOPUS'
+# frame-based batch 5
+def _z(*cols): return {l:[c[k] for c in cols] for k,l in enumerate(_LL)}
+for _l,_b in zip(_LL,['ARTIFACT: "YOICHI"','ARTIFACT "YOICHI"','ARTIFACT「夜市 YOICHI」','ARTIFACT: "YOICHI"','ARTIFACT "YOICHI"']): W['_oKRyRWIX8g'][_l][2]=_b
+_DC=['DRUMMER COMPOSING','드러머의 작곡','鼓手作曲','DRUMMER MENCIPTA','มือกลองแต่งเพลง']; _FP=['FULL PROCESS!','전 과정 공개!','全程公開！','PROSES LENGKAP!','เปิดทุกขั้นตอน!']
+W['ekcROoUqyP8']=_z(_DC,_FP,['PART 1','1편','第1集','BAGIAN 1','ตอนที่ 1'],['FROM A HUMMED IDEA','콧노래에서 넓히기','從哼唱開始發展','DARI SENANDUNG','ต่อยอดจากฮัมเพลง'])
+W['zDSosEFwnek']=_z(_DC,_FP,['PART 2','2편','第2集','BAGIAN 2','ตอนที่ 2'],['ALMOST DONE?','드디어 완성?','終於要完成？','HAMPIR JADI?','ใกล้เสร็จแล้ว?'])
+W['h7sMFRBqd6M']={l:[W['YPpL2aDXOL0'][l][0],W['YPpL2aDXOL0'][l][1],W['YPpL2aDXOL0'][l][2],'PART 2 "SENTIMENTAL BALLAD"'] for l in _LL}
+W['j3_7UtMvcmc']=_z([W['YPpL2aDXOL0'][l][0] for l in _LL],['SIGHT-READING IT','프로의 초견 소감!','職業鼓手視奏心得！','KESAN SIGHT-READING','ความเห็นจากการอ่านโน้ต'],[W['YPpL2aDXOL0'][l][1] for l in _LL],['"WITH FEEL" = ?','"WITH FEEL"이란?','「WITH FEEL」是？','APA "WITH FEEL"?','"WITH FEEL" คือ?'])
+W['lpG11G4dUFU']=_z(['DRUMS','드럼','打鼓','DRUM','กลอง'],['NEW SNARE WRAP!','스네어 색 교체!','小鼓換色！','GANTI WARNA SNARE!','เปลี่ยนสีสแนร์!'],['SOUND CHANGE?','소리가 바뀔까?','聲音會變嗎？','SUARA BERUBAH?','เสียงเปลี่ยนไหม?'],['COLOR SWAP','컬러 체인지','換色實驗','UJI WARNA','ลองเปลี่ยนสี'])
+W['nmiyZHKg45A']=_z(['DRUMS','드럼','打鼓','DRUM','กลอง'],['WHICH BRUSHES NOW?','이제 브러시는?','現在用哪種鼓刷？','BRUSH APA SEKARANG?','ใช้แปรงไหนดี?'],['NO MORE REGAL TIP...','REGAL TIP 단종 후...','REGAL TIP 停產後…','TANPA REGAL TIP...','ไม่มี REGAL TIP แล้ว...'],['INNOVATIVE PERCUSSION']*5)
+W['wt0EzKtnE6Y']=_z(['DRUMS','드럼','打鼓','DRUM','กลอง'],['PICKING STICKS','스틱 고르는 법','鼓棒怎麼挑','MEMILIH STIK','วิธีเลือกไม้กลอง'],['MATCHED PAIR?','맞는 한 쌍?','成對檢查','PASANGAN PAS?','คู่ที่เข้ากัน?'],['PITCH & WEIGHT','음정 & 무게','音高與重量','NADA & BERAT','เสียง & น้ำหนัก'])
+W['zYQc04hYJq0']=_z(['JAZZ DRUMS','재즈 드럼','爵士鼓','DRUM JAZZ','กลองแจ๊ส'],['WHAT DO THEY WANT','드러머에게 바라는 것','對鼓手的要求','APA YANG DIMINTA','สิ่งที่อยากได้จากมือกลอง'],['TRUMPETER & PIANIST','트럼펫 & 피아니스트','小號手與鋼琴家','TRUMPET & PIANIS','ทรัมเป็ต & เปียโน'],['FROM A DRUMMER?','그게 뭘까?','是什麼？','DARI DRUMMER?','คืออะไร?'])
+W['lpG11G4dUFU']['en'][1]='SNARE REWRAP!'; W['lpG11G4dUFU']['id'][1]='SNARE GANTI WARNA!'
+W['nmiyZHKg45A']['en'][1]='BRUSHES NOW?'; W['nmiyZHKg45A']['id'][1]='BRUSH APA?'

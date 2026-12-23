@@ -2,7 +2,8 @@
 # usage: python framesheet.py ID [N]  -> frames/sheet_<ID>.jpg ; python framesheet.py ID --save SEC -> src/frame_<ID>.jpg (1280x720)
 import sys,json,struct,numpy as np,cv2
 ID=sys.argv[1]
-d=open(f'frames/{ID}_frames.bin','rb').read(); n=struct.unpack('>I',d[:4])[0]; H=json.loads(d[4:4+n]); p=4+n; fr=[]
+SRC=sys.argv[sys.argv.index('--src')+1] if '--src' in sys.argv else ID   # take the frame from another video of the same shoot
+d=open(f'frames/{SRC}_frames.bin','rb').read(); n=struct.unpack('>I',d[:4])[0]; H=json.loads(d[4:4+n]); p=4+n; fr=[]
 for t,l in H['times']:
     fr.append((t,cv2.imdecode(np.frombuffer(d[p:p+l],np.uint8),1))); p+=l
 def run(v):   # longest contiguous run of True -> (start,end)
@@ -24,7 +25,7 @@ def crop(f):
     return cv2.resize(f,(1280,720),interpolation=cv2.INTER_LANCZOS4)
 if '--save' in sys.argv:
     t=float(sys.argv[sys.argv.index('--save')+1]); f=[x for tt,x in fr if tt==t][0]
-    cv2.imwrite(f'src/frame_{ID}.jpg',crop(f),[cv2.IMWRITE_JPEG_QUALITY,97]); open(f'src/t_{ID}.txt','w').write(f'{t} frames.bin'); sys.exit()
+    cv2.imwrite(f'src/frame_{ID}.jpg',crop(f),[cv2.IMWRITE_JPEG_QUALITY,97]); open(f'src/t_{ID}.txt','w').write(f'{t} {SRC}_frames.bin'); sys.exit()
 N=int(sys.argv[2]) if len(sys.argv)>2 else 15
 th=cv2.resize(cv2.imread(f'src/jpthumb_{ID}.jpg'),(160,90)).astype(np.float32)
 sc=[]

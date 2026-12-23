@@ -49,7 +49,7 @@ def first_words(path):
                 c = " ".join(str(c or "").split())
                 if c and not c.startswith("<"):
                     return c[:30]
-    except OSError:
+    except Exception:  # noqa: BLE001  記録の形がおかしくても、知らせは出す
         pass
     return ""
 

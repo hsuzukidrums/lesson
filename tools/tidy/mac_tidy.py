@@ -261,9 +261,11 @@ def main():
         pass
     # 使わないと決めたモデルの見張り（別プログラム。失敗しても片付けは続ける）
     watch = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_usage.py")
-    if os.path.exists(watch):
+    if os.path.exists(watch) and "--home" not in sys.argv:  # --home の試しでは本物の記録に触らない
         try:
-            subprocess.run([sys.executable, "-I", watch] + (["--dry-run"] if dry else []), timeout=300, check=False)
+            r = subprocess.run([sys.executable, "-I", watch] + (["--dry-run"] if dry else []), timeout=300, check=False)
+            if r.returncode != 0:
+                print(f"モデルの見張りが失敗しました（終了コード {r.returncode}）")
         except (OSError, subprocess.SubprocessError) as e:
             print(f"モデルの見張りができませんでした（{e}）")
     now = time.time()

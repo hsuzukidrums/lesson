@@ -95,6 +95,31 @@ def alert(name, kind, msg, t):
         pass
 
 
+def ledger_result(entry):
+    """台帳の記録から done に残す形を作る。posted なら fb_sync が印を付けられるよう id を直下に置く。"""
+    if entry.get("state") == "posted":
+        return {"status": "posted", "id": entry.get("id"), "posted_at": entry.get("at"), "from_ledger": True}
+    return {"status": "already_in_ledger", "ledger": entry}
+
+
+def alert_new(title, found, t):
+    """found: [(印のキー, 文)]。まだ知らせていないものだけを1行にまとめて書く。"""
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
+    new = [(k, m) for k, m in found if k not in seen]
+    if not new:
+        return
+    try:
+        with open(ALERTS, "a", encoding="utf-8") as f:
+            f.write(f"- {t:%m/%d %H:%M} preview：{title}" + "／".join(m for _, m in new)[:900] + "\n")
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write("".join(k + "\n" for k, _ in new))
+    except OSError:
+        pass
+
+
 def save(path, item):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(item, f, ensure_ascii=False, indent=1)
@@ -137,7 +162,12 @@ def horizon(items, t):
     rows = [it for _, it in items] + done_items()
     reels = {str(it.get("at", ""))[:10] for it in rows
              if it.get("platform") == "instagram" and it.get("kind") in ("reel", "trial")}
-    short = [f"{d:%m/%d}" for d in days if str(d) not in reels]
+    missing = [d for d in days if str(d) not in reels]
+    last_reel = max(reels) if reels else ""
+    # 知らせるのは3日以内の空きと、後ろに予約があるのに抜けている日だけ（残りはログに出すだけ）
+    short = [f"{d:%m/%d}" for d in missing if (d - today).days <= 3 or str(d) < last_reel]
+    if missing:
+        print("インスタの通常リールがまだない日:", "、".join(f"{d:%m/%d}" for d in missing))
     if short:
         alert("horizon_インスタの通常リール", str(today), f"インスタの通常リールがまだない日：{'、'.join(short)}", t)
     plan = read_plan()
@@ -164,7 +194,11 @@ def preview(items, t):
     if t.hour < 18:
         return
     d = str(t.date() + dt.timedelta(days=1))
-    bad = []
+    bad = []  # (印のキー, 文)
+
+    def add(key, msg):
+        bad.append((f"preview_{d}|{key}", msg))
+    queued = {os.path.basename(p) for p, _ in items}
 
     def has(path):  # True / False。確かめられないときは True（誤報を出さない）
         try:
@@ -176,40 +210,40 @@ def preview(items, t):
             continue
         errs = rules.check(it)
         if errs:
-            bad.append(f"{os.path.basename(p)}：決まりに合わない（{errs[0][:60]}）")
+            add(os.path.basename(p) + "|ng", f"{os.path.basename(p)}：決まりに合わない（{errs[0][:60]}）")
         elif it.get("media") and "://" not in it["media"] and not has(it["media"]):
-            bad.append(f"{os.path.basename(p)}：動画・画像がDropboxにない")
+            add(os.path.basename(p) + "|media", f"{os.path.basename(p)}：動画・画像がDropboxにない")
     plan = read_plan()
     if plan is None:
-        bad.append("FBの予定表を読めない")
+        add("read_plan", "FBの予定表を読めない（次の回にもう一度見る）")
     else:
         for e in plan:
-            if e.get("date") != d or e.get("fb_video"):
+            item = f"{d}_{str(e.get('time', '')).replace(':', '')}_facebook_{e.get('yt')}.json"
+            if e.get("date") != d or e.get("fb_video") or item in queued:  # 予約になった枠は上で見ている
                 continue
             src = e.get("src") or ""
             paths = [f"/sns_queue/fb/{e.get('yt')}.{x}" for x in ("mp4", "mov")] + ([src] if src.startswith("/sns_queue/") else [])
             if not any(has(x) for x in paths):
-                bad.append(f"FB {e.get('time')} {e.get('yt')}：動画がDropboxにない")
+                add(item, f"FB {e.get('time')} {e.get('yt')}：動画がDropboxにない")
     try:
         cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
         if cfg.get("story") and d not in skip_days():
             st = json.load(open(os.path.join(HERE, "story_plan.json"), encoding="utf-8")).get(d)
             if not st:
-                bad.append("ストーリーの予定がない")
+                add("story_none", "ストーリーの予定がない")
             elif not st.get("ok") or (st.get("media") and not st.get("checked")):
-                bad.append("ストーリーの予定にOKか確認の印がない")
+                add("story_ok", "ストーリーの予定にOKか確認の印がない")
             elif st.get("media") and not has(st["media"]):
-                bad.append("ストーリーの動画がDropboxにない")
+                add("story_media", "ストーリーの動画がDropboxにない")
     except (OSError, ValueError):
-        bad.append("ストーリーの予定を読めない")
+        add("story_read", "ストーリーの予定を読めない")
     for sub, files in ((d, ("video.mp4", "text.txt")), (d + "-noon", ("text.txt",))):
         folder = os.path.join(ROOT, "x-queue", sub)
         if os.path.isdir(folder):
             miss = [f for f in files if not os.path.exists(os.path.join(folder, f))]
             if miss:
-                bad.append(f"本人X {sub}：{'、'.join(miss)} がない")
-    if bad:
-        alert("preview", d, f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：" + "／".join(bad)[:600], t)
+                add("x_" + sub, f"本人X {sub}：{'、'.join(miss)} がない")
+    alert_new(f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：", bad, t)
 
 
 def space_check(t):
@@ -304,7 +338,7 @@ def process(items, dry, used, failed_media):
             name = os.path.basename(path)
             if led.get(name, {}).get("state") == "posted":
                 print(f"済み扱い {name}: 台帳に posted の記録がある")
-                it["result"] = {"status": "already_in_ledger", "ledger": led[name]}
+                it["result"] = ledger_result(led[name])
                 save(path, it); shutil.move(path, os.path.join(DONE, name))
                 continue
         bad = rules.check(it)
@@ -371,7 +405,7 @@ def process(items, dry, used, failed_media):
         if name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
-            it["result"] = {"status": "already_in_ledger", "ledger": ledger[name]}
+            it["result"] = ledger_result(ledger[name])
             if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
                 print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
                 failed += 1

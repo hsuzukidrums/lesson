@@ -102,7 +102,7 @@ def ledger_result(entry):
     return {"status": "already_in_ledger", "ledger": entry}
 
 
-def alert_new(title, found, t):
+def alert_new(title, found, t, who="preview"):
     """found: [(印のキー, 文)]。まだ知らせていないものだけを1行にまとめて書く。"""
     try:
         seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
@@ -113,7 +113,7 @@ def alert_new(title, found, t):
         return
     try:
         with open(ALERTS, "a", encoding="utf-8") as f:
-            f.write(f"- {t:%m/%d %H:%M} preview：{title}" + "／".join(m for _, m in new)[:900] + "\n")
+            f.write(f"- {t:%m/%d %H:%M} {who}：{title}" + "／".join(m for _, m in new)[:900] + "\n")
         with open(ALERT_STATE, "a", encoding="utf-8") as f:
             f.write("".join(k + "\n" for k, _ in new))
     except OSError:
@@ -246,6 +246,70 @@ def preview(items, t):
     alert_new(f"明日（{d[5:7]}/{d[8:]}）の分で足りないもの：", bad, t)
 
 
+def end_of_day(items, t):
+    """21時以降：今日の予定と出た記録を比べ、足りないものを1行で知らせる（1件1回）。"""
+    if t.hour < 21:
+        return
+    d = str(t.date())
+    bad = []  # (印のキー, 文)
+
+    def add(key, msg):
+        bad.append((f"eod_{d}|{key}", msg))
+
+    def past(at):  # 予定の時刻を30分過ぎたか
+        try:
+            return parse_at(at) <= t - dt.timedelta(minutes=30)
+        except (ValueError, TypeError):
+            return True
+    queued = {os.path.basename(p): it for p, it in items if str(it.get("at", ""))[:10] == d}
+    done = {}
+    for p in glob.glob(os.path.join(DONE, f"{d}_*.json")):
+        try:
+            done[os.path.basename(p)] = json.load(open(p, encoding="utf-8"))
+        except (OSError, ValueError):
+            done[os.path.basename(p)] = {}
+    for n, it in sorted(queued.items()):
+        if past(it.get("at")):
+            add(n, f"{n}：まだ出ていない")
+    for n, it in sorted(done.items()):
+        if (it.get("result") or {}).get("status") != "posted":
+            add(n, f"{n}：出ていないか、出たか分からない")
+    skipped = d in skip_days()
+    try:
+        cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        cfg = {}
+    if not skipped:
+        if cfg.get("facebook"):
+            plan = read_plan()
+            if plan is None:
+                add("plan", "FBの予定表を読めないので、FBは確かめられていない")
+            for e in plan or []:
+                hhmm = str(e.get("time", ""))
+                name = f"{d}_{hhmm.replace(':', '')}_facebook_{e.get('yt')}.json"
+                if e.get("date") == d and not e.get("fb_video") and name not in queued and name not in done and past(f"{d}T{hhmm}"):
+                    add(name, f"FB {hhmm} {e.get('yt')}：出した記録がない")
+        if cfg.get("story"):
+            try:
+                st = json.load(open(os.path.join(HERE, "story_plan.json"), encoding="utf-8")).get(d)
+            except (OSError, ValueError):
+                st = None
+                add("story_read", "ストーリーの予定を読めない")
+            name = f"{d}_1907_instagram_story.json"
+            if st and name not in queued and name not in done:
+                add(name, "インスタのストーリー：出した記録がない")
+        if not any(it.get("platform") == "instagram" and it.get("kind") == "reel" for it in [*queued.values(), *done.values()]):
+            add("reel", "インスタの通常リール：今日の分がない")
+        announced = any("_x_announce" in n for n in [*queued, *done])
+        for sub_, label in ((d, "本人Xの動画"), (d + "-noon", "本人Xの告知")):
+            folder = os.path.join(ROOT, "x-queue", sub_)
+            if sub_.endswith("-noon") and announced:
+                continue
+            if os.path.isdir(folder) and not os.path.exists(os.path.join(folder, "posted.json")):
+                add("x_" + sub_, f"{label}：出した記録がない")
+    alert_new(f"今日（{d[5:7]}/{d[8:]}）の分で出ていないもの：", bad, t, who="今日の確かめ")
+
+
 def space_check(t):
     try:
         r = media_mod().space_ratio()
@@ -296,6 +360,11 @@ def main():
                 print("最新の予約を読めないので、待った分は出さずに次の回へ")
             else:
                 failed += process(fresh, dry, used, failed_media)
+    if not dry:
+        try:
+            end_of_day(load_items(), now())
+        except Exception as e:  # noqa: BLE001
+            print("今日の分を確かめられなかった:", type(e).__name__)
     cleanup(used, failed_media)
     sys.exit(1 if failed else 0)
 

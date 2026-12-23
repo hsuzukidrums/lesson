@@ -98,7 +98,7 @@ def real_upload(tool, job):
     full = (r.stderr or "") + (r.stdout or "")
     err = full.strip()[-200:]
     # 送る前の失敗だと分かるものだけ。その1本が悪いもの（not_sent）と、全部に効くもの（stop）を分ける
-    if re.search(r"題名の点検|No such file", full):
+    if re.search(r"題名の点検|No such file|init failed: 400", full):
         return "not_sent", err
     if re.search(r"token refresh failed|init failed", full):
         return "stop", err

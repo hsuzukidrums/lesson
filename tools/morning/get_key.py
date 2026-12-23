@@ -29,8 +29,8 @@ def main():
     except urllib.error.HTTPError as e:
         why = json.load(e).get("error", "")
         sys.exit(f"鍵に交換できません（{why}）。許可リンクからやり直して、10分以内に実行してください")
-    if not tok.get("refresh_token") or not NEED <= set(tok.get("scope", "").split()):
-        sys.exit("メールとカレンダーの両方を許可できていません。許可リンクからやり直してください")
+    if not tok.get("refresh_token") or set(tok.get("scope", "").split()) != NEED:
+        sys.exit("権限が「メールとカレンダーを読むだけ」の2つと一致しないので保存しません。許可リンクからやり直してください")
     media.write_json(STORE, {"refresh_token": tok["refresh_token"]})
     print("鍵を保存しました")
 

@@ -96,7 +96,7 @@ def calendar(env, now, api=None):
     events, note = [], []
     if api:
         events, note = api
-    for line in (env or "").splitlines():
+    for line in ("" if api else env or "").splitlines():  # APIで読めたら iCal は足さない（二重になる）
         name, _, url = line.partition("=")
         if not url.strip().startswith("https://"):
             continue

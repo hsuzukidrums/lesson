@@ -435,6 +435,26 @@ def fb_status(t):
             f.write("".join(k + "\n" for k in ok))
 
 
+def visible_check(t):
+    """21時以降に1日1回：出したFB動画が、ログインしていない人にも見えるか。"""
+    if t.hour < 21:
+        return
+    mark = f"visible_{t.date()}|done"
+    try:
+        if mark in open(ALERT_STATE, encoding="utf-8").read().split("\n"):
+            return
+    except OSError:
+        pass
+    import visible
+    ok, hidden = visible.check(DONE, t, parse_at)
+    if not ok:
+        return  # 次の回にもう一度
+    if hidden:
+        alert(f"visible_{t.date()}", "hidden", f"FBに出した動画のうち{len(hidden)}本が、ログインしていない人に見えません（{'、'.join(hidden[:3])}）。Metaのアプリが公開モードか、ページで確かめてください", t)
+    with open(ALERT_STATE, "a", encoding="utf-8") as f:
+        f.write(mark + "\n")
+
+
 def space_check(t):
     try:
         r = media_mod().space_ratio()
@@ -502,6 +522,7 @@ def main():
     if not dry:
         try:
             end_of_day(load_items(), now())
+            visible_check(now())
         except Exception as e:  # noqa: BLE001
             print("今日の分を確かめられなかった:", type(e).__name__)
     cleanup(used, failed_media)

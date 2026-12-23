@@ -4,6 +4,7 @@ name: YouTubeの数字の記録（毎朝）
 on:
   schedule:
     - cron: "40 20 * * *"   # 5:40 JST
+    - cron: "40 8 * * *"    # 17:40 JST。朝がAPIの枠切れで失敗した日の取り直し（記録済みなら何もしない）
   workflow_dispatch:
 concurrency: { group: repo-write, cancel-in-progress: false }
 permissions: { contents: write }
@@ -23,7 +24,9 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python3 tools/yt/daily_stats.py
+        run: |
+          python3 tools/yt/daily_stats.py
+          python3 tools/yt/weekly.py
       - name: 保存
         if: steps.keys.outputs.ok == '1'
         run: |

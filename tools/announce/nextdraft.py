@@ -4,8 +4,8 @@
 鈴木さんが画面で直してOKを押したものだけが予約に進む（このプログラムは予約に触れない）。
   python3 tools/announce/nextdraft.py lesson --word1 チューニング --word2 "ネジ1個だけ回してない？" --start 2027-01-04
   python3 tools/announce/nextdraft.py live --band artifact --date 2024.11.24 --venue "No Room For Squares" \
-      --en "artifact – 2024.11.24 No Room For Squares, Tokyo" --song "♪Dear Crocodiles - 速水真理" --start 2027-01-04
-  --jazz（レッスンがジャズの話のとき） --fb-plan 予定表.json（Dropboxのfb_plan.json） --out 出力先
+      --en "artifact – 2024.11.24 No Room For Squares, Tokyo" --start 2027-01-04
+  どちらにも --fb-plan 予定表.json --yt-plan YouTube予約.json --pending 確認待ち が要る。--jazz（ジャズの話） --out 出力先
 """
 import argparse, datetime as dt, glob, json, os, sys
 
@@ -27,13 +27,26 @@ def queued():
     return out
 
 
-def next_day(platform, kind, start, hhmm, plan=()):
-    """start 以降で、その時刻にまだ予約（FBは予定表も）がない最初の日。"""
-    used = {str(i.get("at", ""))[:16] for i in queued() if i.get("platform") == platform and i.get("kind") == kind}
-    if platform == "facebook":
-        used |= {f"{e.get('date')}T{e.get('time')}" for e in plan}
+def used_slots(plan, pending, yt_plan):
+    """使っている日時 {SNS: {"YYYY-MM-DDTHH:MM"}}：予約・出した記録・FB予定表・YouTubeの予約・OK待ちの下書き。"""
+    used = {k: set() for k in ("facebook", "instagram", "youtube")}
+    rows = queued()
+    for f in glob.glob(os.path.join(pending, "*_投稿.json")):
+        with open(f, encoding="utf-8") as h:
+            rows += json.load(h)  # 読めなければ止まる（空きと間違えない）
+    for x in rows:
+        k = x.get("platform")
+        if k in used and x.get("kind") != "story" and not (k == "instagram" and x.get("kind") != "reel"):
+            used[k].add(str(x.get("at", ""))[:16])
+    used["facebook"] |= {f"{e.get('date')}T{e.get('time')}" for e in plan}
+    used["youtube"] |= {str(t)[:16] for t in yt_plan}
+    return used
+
+
+def free_day(used, start, hhmm, platforms):
+    """全部のSNSでその時刻が空いている最初の日（同じ素材は同じ日）。"""
     d = start
-    while f"{d}T{hhmm}" in used:
+    while any(f"{d}T{hhmm}" in used[k] for k in platforms):
         d += dt.timedelta(days=1)
     return f"{d}T{hhmm}"
 
@@ -47,51 +60,41 @@ def lesson_footer():
     return ""
 
 
-def next_gig(d, day):
-    """day より後の、次のリーダーライブ（日本語の情報があるもの）。"""
-    return next((g for g in captions.upcoming(d, day + dt.timedelta(days=1)) if (g.get("info") or {}).get("venue")), None)
-
-
-def x_text(d, day, song):
-    g = next_gig(d, day)
-    lines = []
-    if g:
-        i = g["info"]
-        lines += [f"{g['_d'].month}/{g['_d'].day}（{captions.WD_JA[g['_d'].weekday()]}）{i['venue']}", i.get("name", ""), i.get("line", ""), ""]
-    if song:
-        lines += [song, ""]
-    lines.append("#ジャズ")
-    return "\n".join(l for i, l in enumerate(lines) if l or (i and lines[i - 1]))
-
-
-def build(a, plan=()):
-    d = captions.load()
+def build(a, plan, yt_plan, pending, today=None):
+    today = today or dt.datetime.now(captions.JST).date()
+    need = ["word1", "word2"] if a.kind == "lesson" else ["band", "date", "venue", "en"]
+    miss = [n for n in need if not getattr(a, n).strip()]
+    if miss:
+        raise ValueError("足りないので作らない：" + "、".join(miss))
+    if not isinstance(plan, list) or not isinstance(yt_plan, list):
+        raise ValueError("FB予定表とYouTubeの予約は一覧の形で渡す")
     start = dt.date.fromisoformat(a.start)
-    drafts = []
+    if start <= today:
+        raise ValueError("--start は明日より後にする")
+    d = captions.load()
+    used = used_slots(plan, pending, yt_plan)
     if a.kind == "lesson":
         head = "【ジャズドラム】" if a.jazz else "【ドラム】"
         title = f"{head}{a.word1} {a.word2}"
-        post = f"{title}\n\n{lesson_footer()}".strip()
-        at = next_day("facebook", "video", start, "19:00", plan)
-        drafts += [{"platform": "youtube", "kind": "short", "at": at, "title": f"{title} #ドラム #ドラムレッスン #drums"},
-                   {"platform": "facebook", "kind": "video", "at": at, "text": post},
-                   {"platform": "threads", "kind": "video", "at": at, "text": post},
-                   {"platform": "tiktok", "kind": "video", "at": at, "caption": f"{title} #ドラム #ドラムレッスン #drums"}]
+        footer = lesson_footer()
+        if not footer:
+            raise ValueError("募集の行が過去の投稿に見つからないので作らない")
+        post = f"{title}\n\n{footer}"
+        tagged = f"{title} #ドラム #ドラムレッスン #drums"
+        at = free_day(used, start, "19:00", ("facebook", "youtube"))
     else:
-        title = f"【ライブ映像アーカイブ】{a.band} {a.date} {a.venue}".strip()
-        at = next_day("facebook", "video", start, "12:00", plan)
-        day = dt.date.fromisoformat(at[:10])
+        title = f"【ライブ映像アーカイブ】{a.band} {a.date} {a.venue}"
+        post = title
         tagged = f"{title} #jazz #ジャズドラム #drums"
-        drafts += [{"platform": "youtube", "kind": "short", "at": at, "title": tagged},
-                   {"platform": "facebook", "kind": "video", "at": at, "text": title},
-                   {"platform": "threads", "kind": "video", "at": at, "text": title},
-                   {"platform": "tiktok", "kind": "video", "at": at, "caption": tagged},
-                   {"platform": "x", "kind": "video", "at": f"{day}T12:12", "text": x_text(d, day, a.song)}]
-        if a.en:
-            iat = next_day("instagram", "reel", day, "12:00")
-            drafts.append({"platform": "instagram", "kind": "reel", "at": iat,
-                           "caption": captions.instagram(d, dt.date.fromisoformat(iat[:10]), a.en)})
-    return drafts
+        at = free_day(used, start, "12:00", ("facebook", "youtube", "instagram"))
+    drafts = [{"platform": "youtube", "kind": "short", "at": at, "title": tagged},
+              {"platform": "facebook", "kind": "video", "at": at, "text": post},
+              {"platform": "threads", "kind": "video", "at": at, "text": post},
+              {"platform": "tiktok", "kind": "video", "at": at, "caption": tagged}]
+    if a.kind == "live":
+        drafts.append({"platform": "instagram", "kind": "reel", "at": at,
+                       "caption": captions.instagram(d, dt.date.fromisoformat(at[:10]), a.en)})
+    return drafts  # 本人Xは作らない：昼の動画（x-queue）と二重になるので、道を1つに決めてから
 
 
 def check(drafts):
@@ -99,8 +102,9 @@ def check(drafts):
     ng = []
     for x in drafts:
         t = x.get("text") or x.get("caption") or x.get("title", "")
-        if x["platform"] in ("youtube", "tiktok"):
-            ng += [f"{x['platform']}: {m}" for rx, m in rules.WRONG_NAMES if rx.search(t)]
+        if x["platform"] in ("youtube", "tiktok"):  # FBの投稿と同じ点検に通す
+            y = {"platform": "facebook", "kind": "video", "at": x["at"], "ok": "下書き", "media": "/sns_queue/draft.mp4", "text": t}
+            ng += [f"{x['platform']}: {m}" for m in rules.check(y)]
         else:
             ng += [f"{x['platform']}: {m}" for m in rules.check(dict(x, ok="下書き", media="/sns_queue/draft.mp4"))]
     return ng
@@ -109,23 +113,34 @@ def check(drafts):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("kind", choices=["lesson", "live"])
-    for n in ("word1", "word2", "band", "date", "venue", "en", "song", "out", "fb-plan"):
+    for n in ("word1", "word2", "band", "date", "venue", "en", "out"):
         p.add_argument("--" + n, default="")
     p.add_argument("--jazz", action="store_true")
     p.add_argument("--start", required=True)
+    p.add_argument("--fb-plan", required=True, help="Dropboxの /post-bot/fb_plan.json")
+    p.add_argument("--yt-plan", required=True, help="YouTubeの予約済み日時の一覧（JSON）")
+    p.add_argument("--pending", required=True, help="確認待ちのフォルダ")
     a = p.parse_args()
-    plan = json.load(open(a.fb_plan, encoding="utf-8")) if a.fb_plan else []
-    drafts = build(a, plan)
+
+    def read(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    if a.out and os.path.exists(a.out):
+        sys.exit(f"{a.out} はもうあります（直した文を上書きしない）")
+    try:
+        drafts = build(a, read(a.fb_plan), read(a.yt_plan), a.pending)
+    except (ValueError, OSError) as e:
+        sys.exit(str(e))
     text = json.dumps(drafts, ensure_ascii=False, indent=1)
+    ng = check(drafts)
+    if ng:
+        print(text)
+        sys.exit("決まりの点検に合わないので置かない: " + " / ".join(ng))
     if a.out:
-        if os.path.exists(a.out):
-            sys.exit(f"{a.out} はもうあります（直した文を上書きしない）")
-        open(a.out, "w", encoding="utf-8").write(text + "\n")
+        with open(a.out, "x", encoding="utf-8") as f:
+            f.write(text + "\n")
     else:
         print(text)
-    print("決まりの点検:", check(drafts) or "問題なし", file=sys.stderr)
-    if not a.fb_plan:
-        print("⚠ FB予定表を渡していないので、FBの空きは予約と出した記録だけで見ています", file=sys.stderr)
 
 
 if __name__ == "__main__":

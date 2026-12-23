@@ -294,6 +294,10 @@ def main():
     else:
         print("⚠ history.json を読めなかったので、今日は上書きしない")
     print("Dropbox に保存しました")
+    miss = [n for n, bad in (("インスタ", not ig_h.get("ig_followers")), ("インスタの投稿ごとの数字", bool(IG_ERR)), ("YouTube", not yt_h)) if bad]
+    if miss:  # 取れた分は保存してから落とす（alert-on-failure が知らせる。理由は公開の記録に書かず daily.md を見る）
+        print("取れなかった数字：" + "、".join(miss))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

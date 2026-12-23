@@ -7,6 +7,7 @@ import os
 import urllib.request
 
 PAGE = "https://www.facebook.com/100347286253225"
+PROFILE = "https://www.facebook.com/profile.php?id=100347286253225"  # アプリで出していないもの（読めるかの目安）
 UA = "facebookexternalhit/1.1"
 
 
@@ -40,7 +41,7 @@ def check(done_dir, t, parse_at, read=readable):
     if not vids:
         return True, []
     try:
-        if not read(PAGE):
+        if not read(PROFILE):
             return False, []
         return True, [n for n, i in vids if not read(f"{PAGE}/videos/{i}/")]
     except Exception as e:  # noqa: BLE001

@@ -17,7 +17,7 @@ on:
         description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）/ threads-check（Threadsの鍵の確認。投稿しない）"
         default: "check"
 concurrency: { group: post-queue, cancel-in-progress: false }
-permissions: { contents: write }
+permissions: { contents: write, issues: write }
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -83,3 +83,9 @@ jobs:
             sleep 5
           done
           echo "記録を保存できませんでした"; exit 1
+      - name: 操作が要る失敗を鈴木さんに1日1通知らせる（21時半以降）
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/post/notice.py

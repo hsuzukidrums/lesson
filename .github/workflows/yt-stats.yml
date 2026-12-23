@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 鍵があるか確かめる
         id: keys
         env: { T: "${{ secrets.YT_REFRESH_TOKEN }}" }

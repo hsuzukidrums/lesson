@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 点検（決まりに合わないものは赤く出る。そのものだけ出さず、他は出す）
         continue-on-error: true
         run: python3 tools/post/run.py --check

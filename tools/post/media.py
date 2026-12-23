@@ -46,10 +46,13 @@ def exists(path):
             urllib.request.urlopen(urllib.request.Request(path, method="HEAD"), timeout=30); return True
         except Exception:  # noqa: BLE001
             return False
+    # 「ない」は 409（not_found）だけ。401・429・500 などは「確かめられない」として例外にする
     try:
         _rpc("files/get_metadata", {"path": path}); return True
-    except urllib.error.HTTPError:
-        return False
+    except urllib.error.HTTPError as e:
+        if e.code == 409 and "not_found" in e.read().decode("utf-8", "replace"):
+            return False
+        raise
 
 
 # 投稿のために作った写しの置き場だけ。大元の録画・ライブ素材はここに置かない決まり
@@ -75,6 +78,15 @@ def download(path, dest):
                 break
             f.write(c)
     return dest
+
+
+def space_ratio():
+    """Dropboxの使用の割合（0〜1）。"""
+    req = urllib.request.Request("https://api.dropboxapi.com/2/users/get_space_usage", b"null",
+                                 {"Authorization": "Bearer " + _token(), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        j = json.load(r)
+    return j["used"] / j["allocation"]["allocated"]
 
 
 def read_json(path):

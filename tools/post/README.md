@@ -80,3 +80,9 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - 切り替え：インスタ担当が自分の19:07の定期実行を止めた日に、post-queue/fb_sync.json の story を true にする（両方で出すと二重）。
 - 画像を差し替えるときは、先に鈴木さんのOKを取る（差し替えると確認なしで出るため）。インスタは英語だけ。
 - media に書けるURLは https://hsuzukidrums.github.io/lesson/ のものだけ（rules.py と media.py で止める）。
+
+## ThreadsをWindsorから公式のしくみへ移す手順（切り替え前の準備）
+
+1. `THREADS_TOKEN` を入れる → `post-queue` を mode=threads-check で手で1回（投稿しない）。
+2. その日の最後の枠（19:00）が出たあと、Claudeの定期実行が先に出した枠の印を Dropbox `/sns_queue/fb_plan_add/` に置く：`{"date","time","yt","threads_done":"<投稿id>"}`。`fb_threads` の予定（dry-run）にその枠がThreadsで出ないことを確かめる。
+3. `post-queue/fb_sync.json` の threads を true にし、同時に定期実行の文面からThreadsの投稿を外す（個人ページのシェアは残す）。次の9:00より前に。

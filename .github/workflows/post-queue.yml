@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）"
+        description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）/ threads-check（Threadsの鍵の確認。投稿しない）"
         default: "check"
 concurrency: { group: post-queue, cancel-in-progress: false }
 permissions: { contents: write }
@@ -28,8 +28,16 @@ jobs:
       - name: 点検（決まりに合わないものは赤く出る。そのものだけ出さず、他は出す）
         continue-on-error: true
         run: python3 tools/post/run.py --check
+      - name: Threadsの公式のしくみの確認（投稿はしない）
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'threads-check'
+        env:
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/post/threads_check.py
       - name: FB・Threads 1日3本の予定表から投稿を作る（文は予定表のまま。投稿はしない）
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check' && inputs.mode != 'threads-check')
         continue-on-error: true
         env:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
@@ -39,7 +47,7 @@ jobs:
           python3 tools/post/story.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
           python3 tools/post/fb_sync.py ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
       - name: 投稿
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check' && inputs.mode != 'threads-check')
         env:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}

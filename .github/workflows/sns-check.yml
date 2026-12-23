@@ -15,6 +15,7 @@ jobs:
       - name: 数字を取って基準を計算（読み取りだけ。結果はDropboxの非公開の場所へ）
         env:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}

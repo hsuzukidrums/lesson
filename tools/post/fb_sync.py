@@ -88,6 +88,18 @@ def ingest(plan, media):
             continue
         try:
             e = media.read_json(f"{ADD_DIR}/{f['name']}")
+            if e.get("threads_done"):  # ほかの方法でThreadsに出し済みの印（二重に出さないため。何も投稿しない）
+                cur = next((x for x in plan if all(x.get(k) == e.get(k) for k in ("date", "time", "yt"))), None)
+                assert cur, "印を付ける枠が予定表にない（日付・時刻・yt が合わない）"
+                if not cur.get("threads"):
+                    cur["threads"] = str(e["threads_done"])
+                    changed = True
+                waiting = Q / "items" / item_path(cur, "threads").name
+                if waiting.exists():
+                    waiting.unlink()
+                print(f"Threads出し済みの印を付けた {f['name']}")
+                media._rpc("files/move_v2", {"from_path": f"{ADD_DIR}/{f['name']}", "to_path": f"{DONE_DIR}/{f['name']}", "autorename": True})
+                continue
             assert all(e.get(k) for k in ("date", "time", "yt", "text", "ok")), "date/time/yt/text/ok（鈴木さんのOKの記録）が要る"
             cur = next((x for x in plan if x["date"] == e["date"] and x["time"] == e["time"]), None)
             if e.get("text_fix"):  # 文の直しだけ：作成済み（まだ出ていない）の投稿の文と、FBに予約済みの動画の文も直す

@@ -76,15 +76,28 @@ def upload(path):
 if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.argv[1] not in ("--dry-run", "--post"): sys.exit(__doc__)
     mode, path, text = sys.argv[1:]
-    n = base.weighted_len(text)
-    if not text.strip(): sys.exit("本文が空")
-    print(f"文字数 {n}/280、{check_video(path)}")
-    if n > 280: sys.exit("長すぎ")
-    base.creds()  # 鍵がそろっているかだけ確認（値は出さない）
+    try:
+        n = base.weighted_len(text)
+        if not text.strip(): sys.exit("本文が空")
+        print(f"文字数 {n}/280、{check_video(path)}")
+        if n > 280: sys.exit("長すぎ")
+        base.creds()  # 鍵がそろっているかだけ確認（値は出さない）
+    except BaseException:
+        print("NOTSENT", file=sys.stderr, flush=True)
+        raise
     if mode == "--dry-run":
         print("dry-run: 送信していません"); sys.exit(0)
-    mid = upload(path)
-    d = call("POST", f"{API}/tweets", json.dumps({"text": text, "media": {"media_ids": [mid]}}).encode(), "application/json")
+    try:
+        mid = upload(path)
+    except BaseException:
+        print("NOTSENT", file=sys.stderr, flush=True)  # まだ投稿の送信をしていない
+        raise
+    try:
+        d = call("POST", f"{API}/tweets", json.dumps({"text": text, "media": {"media_ids": [mid]}}).encode(), "application/json")
+    except SystemExit as e:
+        if str(e).startswith("X API error 4"):
+            print("REJECTED", file=sys.stderr, flush=True)  # 断られた（出ていない）
+        raise
     print(d["data"]["id"])
     log = os.path.join(os.path.dirname(os.path.abspath(base.__file__)), "posted_video_log.jsonl")  # post_suzuki_x.py と同じ場所
     with open(log, "a") as f:

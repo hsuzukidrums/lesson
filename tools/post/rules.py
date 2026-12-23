@@ -122,6 +122,20 @@ def weighted_len(text):
 
 
 def check(it):
+    """合わない点の一覧。点検そのものが落ちる書き方も「合わない」にする（1件の間違いで全部を止めない）。"""
+    try:
+        at = it.get("at")
+        if at and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?", str(at))
+                       and dt.datetime.fromisoformat(str(at))):
+            return ["時刻（at）の書き方が違う（YYYY-MM-DDTHH:MM）"]
+        return _check(it)
+    except ValueError:
+        return ["時刻（at）の書き方が違う（YYYY-MM-DDTHH:MM）"]
+    except Exception as x:  # noqa: BLE001
+        return [f"点検できない書き方（{type(x).__name__}）"]
+
+
+def _check(it):
     e = []
     p, k = it.get("platform"), it.get("kind")
     if p not in KINDS:

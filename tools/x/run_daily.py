@@ -14,6 +14,12 @@ day = os.environ.get("QUEUE_DAY") or datetime.datetime.now(datetime.timezone(dat
 d = os.path.join(ROOT, "x-queue", day)
 if not os.path.isdir(d): print(f"{day}: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day}: 投稿済み"); sys.exit(0)
+sys.path.insert(0, os.path.join(ROOT, "tools/x"))
+import dbx_ledger
+old = None if dry else dbx_ledger.seen(day)
+if old:  # gitの記録の保存に失敗していた：記録を作り直すだけ
+    json.dump({"id": old["id"], "url": f"https://x.com/hsuzukidrums/status/{old['id']}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
+    print(f"{day}: 投稿済み（Dropboxの記録）"); sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
 r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
@@ -32,4 +38,5 @@ if r.returncode != 0:
     sys.exit(r.returncode)
 if not dry:
     tid = r.stdout.strip().splitlines()[-1]
+    dbx_ledger.record(day, tid)
     json.dump({"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}, open(os.path.join(d, "posted.json"), "w"))

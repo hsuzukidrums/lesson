@@ -17,6 +17,11 @@ if glob.glob(os.path.join(ROOT, "post-queue", "items", f"{day}_x_announce*.json"
 d = os.path.join(ROOT, "x-queue", day + "-noon")
 if not os.path.isdir(d): print(f"{day} 昼: 予定なし"); sys.exit(0)
 if os.path.exists(os.path.join(d, "posted.json")): print(f"{day} 昼: 投稿済み"); sys.exit(0)
+import dbx_ledger
+old = None if dry else dbx_ledger.seen(day + "-noon")
+if old:  # gitの記録の保存に失敗していた：記録を作り直すだけ（返信は出し直さない）
+    json.dump({"id": old["id"], "url": f"https://x.com/hsuzukidrums/status/{old['id']}", "day": day}, open(os.path.join(d, "posted.json"), "w"))
+    print(f"{day} 昼: 投稿済み（Dropboxの記録）"); sys.exit(0)
 text = open(os.path.join(d, "text.txt"), encoding="utf-8").read()
 rp = os.path.join(d, "reply.txt")
 reply = open(rp, encoding="utf-8").read() if os.path.exists(rp) else None
@@ -33,5 +38,6 @@ except Exception as ex:  # 出せなかったことをPに知らせてから落�
     raise
 out = {"id": tid, "url": f"https://x.com/hsuzukidrums/status/{tid}", "day": day}
 json.dump(out, open(os.path.join(d, "posted.json"), "w"))   # 返信に失敗しても二度出さない
+dbx_ledger.record(day + "-noon", tid)
 if reply: out["reply_id"] = base.post(reply, reply_to=tid); json.dump(out, open(os.path.join(d, "posted.json"), "w"))
 print(tid)

@@ -35,6 +35,9 @@ jobs:
           SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
           SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
           QUEUE_DAY: ${{ inputs.day }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: python3 tools/x/run_daily.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
       - name: post（昼の告知）
         if: (github.event_name == 'workflow_dispatch' && inputs.slot != 'night') || (github.event_name == 'schedule' && (startsWith(github.event.schedule, '17 23') || startsWith(github.event.schedule, '47 23')))
@@ -44,6 +47,9 @@ jobs:
           SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
           SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
           QUEUE_DAY: ${{ inputs.day }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: python3 tools/x/run_noon.py ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false') && '--dry-run' || '' }}
       - name: record
         if: always()

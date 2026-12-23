@@ -113,6 +113,19 @@ def fill(g, got):
         g["check"] = "メンバー・予約方法・リンクのうち空いているものを確認（時刻と料金は公式ページから入れた）"
 
 
+def warn(mark, text):
+    """alerts.md に1回だけ知らせる。"""
+    path = os.path.join(ROOT, "post-queue", "alerts.md")
+    try:
+        old = open(path, encoding="utf-8").read()
+    except OSError:
+        old = ""
+    if mark in old:
+        return
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"- {dt.datetime.now(JST):%m/%d %H:%M} {mark}：{text}\n")
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--dry-run", action="store_true")
@@ -121,10 +134,9 @@ def main():
     today, pages, changed = dt.datetime.now(JST).date(), {}, False
     for g in data["gigs"]:
         d = dt.date.fromisoformat(g["date"])
-        if g.get("ready") or not g.get("announce", True) or not 0 <= (d - today).days <= HORIZON:
+        if not g.get("announce", True) or not 0 <= (d - today).days <= HORIZON:
             continue
-        if g.get("start") and g.get("price"):
-            continue
+        filled = g.get("ready") or (g.get("start") and g.get("price"))  # 埋まっている分は、お店のページと食い違わないかだけ見る
         url, parse = source(g)
         if not url:
             continue
@@ -135,6 +147,13 @@ def main():
                 pages[url] = None
                 print(f"{url}：読めなかった（{type(e).__name__}）")
         got = parse(pages[url], d) if pages[url] else None
+        if filled:
+            diff = [f"{k}：一覧 {g[k]} / お店 {v}" for k, v in (got or {}).items() if k in ("start", "price") and g.get(k) and re.sub(r"\D", "", g[k]) != re.sub(r"\D", "", v)]
+            if diff and not o.dry_run:
+                warn(f"gigfill {g['date']}", f"{g['date']} {g['venue']}の時刻・料金がお店のページと違います（{'、'.join(diff)}）。書き換えていません")
+            for x in diff:
+                print(f"{g['date']} {g['venue']}：食い違い {x}")
+            continue
         if not got:
             print(f"{g['date']} {g['venue']} {g['name']}：公式ページにまだないか、書き方がいつもと違う")
             continue

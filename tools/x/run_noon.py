@@ -37,7 +37,8 @@ errs = sendmark.ng(day, "text", text, reply)
 if errs:
     sendmark.alert(f"x-archive {day} 昼（点検）", "本人Xの告知の文が決まりに合わないので出していません：" + " / ".join(errs)[:200])
     sys.exit("出していません: " + " / ".join(errs))
-sendmark.start(d, key)
+if not sendmark.start(d, key, "08:40"):
+    sys.exit("Dropboxに印を書けないので、この回は送りません")
 try:
     tid = base.post(text)
 except (Exception, SystemExit) as ex:  # 出せなかったことをPに知らせてから落とす（402は買い足しが要る。鈴木さんの判断）

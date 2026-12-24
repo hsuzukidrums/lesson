@@ -1,0 +1,26 @@
+name: probe-read
+on:
+  push:
+    branches: [claude/watch-read]
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+        run: |
+          cat > /tmp/p.py <<'PY'
+          import sys, datetime as dt
+          sys.path.insert(0, "tools/post")
+          import run, watch
+          t = run.now()
+          for d in sorted(run.done_items(), key=lambda d: str(d.get("at"))):
+              r = d.get("result") or {}
+              at = watch.when(d.get("at"))
+              if d.get("platform") in ("instagram", "facebook", "threads") and r.get("status") == "posted" and at and t - at <= dt.timedelta(days=4) and d.get("kind") != "story":
+                  print(d.get("at"), d.get("platform"), d.get("kind"), "見えない" if watch.meta_missing(r.get("id")) else "見える")
+          print("にせの番号:", "見えない" if watch.meta_missing("100000000000001") else "見える")
+          PY
+          python3 /tmp/p.py

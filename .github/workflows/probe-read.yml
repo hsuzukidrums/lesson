@@ -10,6 +10,9 @@ jobs:
       - uses: actions/checkout@v4
       - env:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: |
           cat > /tmp/p.py <<'PY'
           import sys, datetime as dt
@@ -17,11 +20,17 @@ jobs:
           import run, watch
           t = run.now()
           import p_meta
+          tok = p_meta.page_token()
+          for d in sorted(run.done_items(), key=lambda d: str(d.get("at"))):
+              r = d.get("result") or {}
+              at = watch.when(d.get("at"))
+              if d.get("platform") in ("instagram", "facebook") and r.get("status") == "posted" and at and t - at <= dt.timedelta(days=4) and d.get("kind") != "story":
+                  print("結果", d.get("at"), d.get("platform"), d.get("kind"), watch.meta_missing(r.get("id")))
           for i in ("1128627809665999", "17976661206099999", "999999999999999999"):
               try:
-                  p_meta._call("GET", f"{p_meta.GRAPH}/{i}", {"fields": "id", "access_token": p_meta.page_token()}, timeout=30)
-                  print("結果", i, "返事あり")
+                  p_meta._call("GET", f"{p_meta.GRAPH}/{i}", {"fields": "id", "access_token": tok}, timeout=30)
+                  print("結果 にせ", i, "返事あり")
               except Exception as e:
-                  print("結果", i, type(e).__name__, str(e)[:300], "->", watch.meta_missing(i))
+                  print("結果 にせ", i, str(e).split('"message":')[-1][:90], "->", watch.meta_missing(i))
           PY
           python3 /tmp/p.py

@@ -2,7 +2,8 @@
 """YouTubeの動画に、日本語の字幕（自動・手作り）と英語の自動吹き替えが付いているかを調べる。
 見るだけで何も変えない。鍵もAPIの枠も使わず、だれでも見られる動画ページを読む。
   python3 -I ytcheck.py ids.txt 出力フォルダ [--weekly] [--limit N]
-ids.txt は1行に「動画ID<TAB>題名」。新しい公開動画は、毎日の数字の記録（GitHubの公開ファイル）から自動で足す。
+ids.txt は1行に「動画ID<TAB>題名」。出力フォルダに ids_local.txt（同じ形）があれば、それも調べる。
+新しい公開動画は、毎日の数字の記録（GitHubの公開ファイル）から自動で足す。
 --weekly: 前に調べてから6日たっていなければ何もしない。--limit N: 試し用に先頭N本だけ。
 出力: result.json（今回の結果）, changes.txt（前回から変わったもの）, summary.txt（裏方モニター用の1行）"""
 import html, json, os, re, sys, time, urllib.request
@@ -39,13 +40,17 @@ LIMIT_SEC = 2100      # 整理係は2400秒で打ち切る。その前に自分�
 NEW = "https://raw.githubusercontent.com/hsuzukidrums/lesson/main/stats/youtube_videos.csv"
 
 
-def videos(ids):
-    """ids.txt の動画に、毎日の数字の記録にある公開動画を足す。記録が読めなければ ids.txt だけ。"""
+def videos(ids, local=""):
+    """ids.txt と、あれば Mac の中だけの一覧（限定公開の回。GitHubには置かない）の動画に、
+    毎日の数字の記録にある公開動画を足す。記録が読めなければ一覧の分だけ。"""
     out = {}
-    for line in open(ids, encoding="utf-8"):
-        vid, _, title = line.rstrip("\n").partition("\t")
-        if vid:
-            out[vid] = title
+    for path in (ids, local):
+        if path == local and not os.path.exists(path):
+            continue
+        for line in open(path, encoding="utf-8"):
+            vid, _, title = line.rstrip("\n").partition("\t")
+            if vid:
+                out[vid] = out.get(vid) or title
     try:
         with urllib.request.urlopen(NEW, timeout=30) as f:
             for row in f.read().decode("utf-8").splitlines()[1:]:
@@ -68,7 +73,7 @@ def main(ids, out, weekly=False, limit=0):
     except (OSError, ValueError):      # はじめて、または書きかけで壊れている。壊れたままだと毎回止まるので、空から始める
         old = {}
     new, ch, bad, got = {}, [], 0, 0
-    todo = list(videos(ids).items())
+    todo = list(videos(ids, os.path.join(out, "ids_local.txt")).items())
     todo.sort(key=lambda v: old.get(v[0], {}).get("at", 0))      # 前に見てから長いものから。途中で止まっても、次は残りから見られる
     if limit:
         todo = todo[:limit]

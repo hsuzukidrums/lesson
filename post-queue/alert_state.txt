@@ -7,3 +7,12 @@ preview_2026-12-24|2026-12-24_1200_instagram_reel.json|live
 horizon_インスタの通常リール|2026-12-24
 horizon_FB・Threads|2026-12-24
 dropbox|2026-12-24
+gap_reel|12/28
+eod_ran|2026-12-23
+2026-12-22_0900_facebook_q-5Vi7dqC7g.json|fb_status
+2026-12-22_1200_facebook_3P52FNGNfWo.json|fb_status
+2026-12-23_0900_facebook_bI4DF4AkHno.json|fb_status
+2026-12-23_1200_facebook_IKiOfQP-SAE.json|fb_status
+2026-12-23_1900_facebook_LgxgEBwA5to.json|fb_status
+2026-12-24_0900_facebook_6KXt0UnF2l0.json|fb_status
+2026-12-24_1200_facebook_OGS3MM2sbmw.json|fb_status

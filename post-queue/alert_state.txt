@@ -20,3 +20,5 @@ watch|instagram_2026-12-21T19:07|2026-12-24
 watch|stall_tiktok|2026-12-24
 watch|gap_youtube|2026-12-24
 watch|gap_instagramストーリー|2026-12-24
+preview_2026-12-25|2026-12-25_1005_instagram_trial.json|live
+preview_2026-12-25|2026-12-25_1200_instagram_reel.json|live

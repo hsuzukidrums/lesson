@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""YouTubeの動画に、日本語の字幕（自動・手作り）と英語の自動吹き替えが付いているかを調べる。
+見るだけで何も変えない。鍵もAPIの枠も使わず、だれでも見られる動画ページを読む。
+  python3 -I ytcheck.py ids.txt 出力フォルダ [--weekly] [--limit N]
+ids.txt は1行に「動画ID<TAB>題名」。新しい公開動画は、毎日の数字の記録（GitHubの公開ファイル）から自動で足す。
+--weekly: 前に調べてから6日たっていなければ何もしない。--limit N: 試し用に先頭N本だけ。
+出力: result.json（今回の結果）, changes.txt（前回から変わったもの）, summary.txt（裏方モニター用の1行）"""
+import html, json, os, re, sys, time, urllib.request
+
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+
+def parse(page):
+    m = re.search(r"ytInitialPlayerResponse\s*=\s*", page)
+    if not m:
+        return {"error": "ページの形が違う"}
+    p = json.JSONDecoder().raw_decode(page[m.end():])[0]
+    st = p.get("playabilityStatus", {}).get("status")
+    if st != "OK":
+        return {"error": f"再生できない（{st}）"}
+    tr = p.get("captions", {}).get("playerCaptionsTracklistRenderer", {}).get("captionTracks", [])
+    au = {f["audioTrack"]["id"]: bool(f["audioTrack"].get("isAutoDubbed"))
+          for f in p.get("streamingData", {}).get("adaptiveFormats", []) if f.get("audioTrack")}
+    return {"ja_auto": any(t["languageCode"].startswith("ja") and t.get("kind") == "asr" for t in tr),
+            "ja_made": any(t["languageCode"].startswith("ja") and t.get("kind") != "asr" for t in tr),
+            "en_autodub": any(k.startswith("en") and v for k, v in au.items()),
+            "audio": sorted(k + ("*" if v else "") for k, v in au.items())}
+
+
+def fetch(vid):
+    r = urllib.request.Request(f"https://www.youtube.com/watch?v={vid}&hl=ja", headers={"User-Agent": UA})
+    with urllib.request.urlopen(r, timeout=20) as f:
+        return f.read().decode("utf-8", "replace")
+
+
+NEW = "https://raw.githubusercontent.com/hsuzukidrums/lesson/main/stats/youtube_videos.csv"
+
+
+def videos(ids):
+    """ids.txt の動画に、毎日の数字の記録にある公開動画を足す。記録が読めなければ ids.txt だけ。"""
+    out = {}
+    for line in open(ids, encoding="utf-8"):
+        vid, _, title = line.rstrip("\n").partition("\t")
+        if vid:
+            out[vid] = title
+    try:
+        with urllib.request.urlopen(NEW, timeout=30) as f:
+            for row in f.read().decode("utf-8").splitlines()[1:]:
+                vid = row.split(",")[1] if row.count(",") else ""
+                if re.fullmatch(r"[\w-]{11}", vid):
+                    out.setdefault(vid, "")
+    except Exception as e:  # noqa: BLE001
+        print(f"新しい動画の一覧を読めない（{type(e).__name__}）")
+    return out
+
+
+def main(ids, out, weekly=False, limit=0):
+    os.makedirs(out, exist_ok=True)
+    rp = os.path.join(out, "result.json")
+    sp = os.path.join(out, "summary.txt")
+    if weekly and os.path.exists(sp) and time.time() - os.path.getmtime(sp) < 6 * 86400:
+        return
+    old = json.load(open(rp)) if os.path.exists(rp) else {}
+    new, ch, bad = {}, [], 0
+    todo = list(videos(ids).items())
+    if limit:
+        todo = todo[:limit]
+    stopped = False
+    for vid, title in todo:
+        try:
+            page = fetch(vid)
+            if not title:
+                m = re.search(r"<title>(.*?) - YouTube</title>", page)
+                title = html.unescape(m.group(1)) if m else old.get(vid, {}).get("title", "")
+            r = parse(page)
+        except Exception as e:
+            r = {"error": str(e)[:80]}
+        bad = bad + 1 if "error" in r else 0
+        if "error" in r:                      # 読めないときは前回の結果を残し、「無い」とは書かない
+            r = {**old.get(vid, {}), **r}
+        new[vid] = {**r, "title": title}
+        o = old.get(vid)
+        for k in ("ja_auto", "ja_made", "en_autodub"):
+            if o and k in o and k in r and o[k] != r[k]:
+                ch.append(f"{vid}\t{k}\t{o[k]} -> {r[k]}\t{title}")
+        if bad >= 5:                          # 続けて5本読めなければ、止められたとみて終わる
+            ch.append("続けて5本読めなかったので途中で止めた")
+            new, stopped = {**old, **new}, True
+            break
+        time.sleep(1.5)
+    json.dump(new, open(rp, "w"), ensure_ascii=False, indent=1)
+    open(os.path.join(out, "changes.txt"), "w").write("\n".join(ch) + "\n" if ch else "")
+    ok = [v for v in new.values() if "error" not in v]
+    line = (f"{len(ok)}本を確認、読めない {len(new)-len(ok)}本／日本語の自動字幕なし {sum(not (v['ja_auto'] or v['ja_made']) for v in ok)}本"
+            f"／英語の自動吹き替えなし {sum(not v['en_autodub'] for v in ok)}本／変化 {len(ch)}件" + ("（途中で止まった）" if stopped else ""))
+    open(sp, "w", encoding="utf-8").write(time.strftime("%m/%d ") + line + "\n")
+    print(line)
+
+
+if __name__ == "__main__":
+    a = sys.argv[3:]
+    main(sys.argv[1], sys.argv[2], "--weekly" in a, int(a[a.index("--limit") + 1]) if "--limit" in a else 0)

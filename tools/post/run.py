@@ -218,8 +218,8 @@ def horizon(items, t):
              if it.get("platform") == "instagram" and it.get("kind") == "reel"}
     missing = [d for d in days if str(d) not in reels]
     last_reel = max(reels) if reels else ""
-    # 知らせるのは3日以内の空きと、後ろに予約があるのに抜けている日だけ（残りはログに出すだけ）
-    short = [f"{d:%m/%d}" for d in missing if (d - today).days <= 3 or str(d) < last_reel]
+    # 知らせるのは5日以内の空きと、後ろに予約があるのに抜けている日だけ（残りはログに出すだけ）
+    short = [f"{d:%m/%d}" for d in missing if (d - today).days <= 5 or str(d) < last_reel]
     if missing:
         print("インスタの通常リールがまだない日:", "、".join(f"{d:%m/%d}" for d in missing))
     gap(t, "インスタの通常リールがまだない日：", [(d, f"{d:%m/%d}") for d in missing if f"{d:%m/%d}" in short], "reel")
@@ -237,7 +237,7 @@ def horizon(items, t):
         last = max(ds) if ds else today - dt.timedelta(days=1)
     except (OSError, ValueError):
         last = None
-    if last is not None and (last - today).days < 3:
+    if last is not None and (last - today).days < 5:
         alert("horizon_本人Xのライブ映像", str(today), f"本人Xのライブ映像の予定が残り{max((last - today).days, 0)}日です（{last} まで）", t)
 
 

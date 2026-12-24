@@ -21,9 +21,9 @@ def seen(key):
 
 
 def _update(key, value):
-    """value が None なら消す。読めない・書けないときは知らせを出して続ける。"""
+    """value が None なら消す。書けたら True（Dropboxを使わない設定のときも True）。"""
     if not os.environ.get("DROPBOX_REFRESH_TOKEN"):
-        return
+        return True
     try:
         import media
         led = media.read_ledger(STORE)
@@ -34,13 +34,15 @@ def _update(key, value):
         else:
             led[key] = dict(value, at=dt.date.today().isoformat())
         media.write_json(STORE, led)
+        return True
     except Exception as e:  # noqa: BLE001  投稿は出ているかもしれないので落とさない
         print(f"⚠ 出し済みの記録（Dropbox）を書けない（{type(e).__name__}）")
+        return False
 
 
 def start(key):
     """投稿を始める直前の印。返事が途切れても、予備の時刻はもう送らない。"""
-    _update(key, {"state": "sending"})
+    return _update(key, {"state": "sending"})
 
 
 def clear(key):

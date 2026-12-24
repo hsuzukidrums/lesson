@@ -16,7 +16,9 @@ on:
       mode:
         description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）/ threads-check（Threadsの鍵の確認。投稿しない）"
         default: "check"
-concurrency: { group: post-queue, cancel-in-progress: false }
+concurrency:   # 置いたときの点検は別の列（同じ列だと、待っている投稿の回を取り消してしまう）
+  group: ${{ github.event_name == 'push' && format('post-queue-check-{0}', github.ref) || 'post-queue' }}
+  cancel-in-progress: false
 permissions: { contents: write }
 jobs:
   post:

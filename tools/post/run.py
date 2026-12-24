@@ -38,6 +38,8 @@ def parse_at(s):
 
 
 BROKEN = {}  # 読めなかった予約ファイル {名前: 理由}。ほかの予約は止めない
+WAIT_STEP = 300  # 待つ間に予約を読み直す間隔（秒）
+RETRY_GAP = dt.timedelta(minutes=15)  # やり直しの間隔
 RETRY_MAX = 2  # 投稿の送信より前の失敗だけ、この回数までやり直す
 
 
@@ -117,6 +119,13 @@ def ledger_result(entry):
     return {"status": "already_in_ledger", "ledger": entry}
 
 
+def maybe_out(r):
+    """出た、または出たかもしれない結果か。断られた・送る前の失敗（sent: no）は含めない。"""
+    if r.get("status") == "posted" or r.get("status") == "already_in_ledger":
+        return not (r.get("ledger") or {}).get("state") == "failed"
+    return r.get("status") == "error" and r.get("sent") != "no"
+
+
 def same_as(name, it, t):
     """同じSNS・同じ種類で、同じ動画・画像（文だけの投稿は同じ文）を60日以内（文は7日以内）に出していれば、その予約の名前。
     ストーリーと本人Xの告知は、くり返すのが決まりなので見ない。わざと出すときは again: true。"""
@@ -131,7 +140,7 @@ def same_as(name, it, t):
             continue
         try:
             d = json.load(open(p, encoding="utf-8"))
-            if (d.get("platform"), d.get("kind")) != (it.get("platform"), kind) or (d.get("result") or {}).get("status") != "posted":
+            if (d.get("platform"), d.get("kind")) != (it.get("platform"), kind) or not maybe_out(d.get("result") or {}):
                 continue
             same = (d.get(key) == it.get(key) and bool(it.get(key))) or bool(it.get("yt") and d.get("yt") == it.get("yt"))
             if same and t - parse_at(d["at"]) <= dt.timedelta(days=days):
@@ -192,6 +201,12 @@ def skip_days():
         return set()
 
 
+def gap(t, title, days, kind):
+    """days: [(日付, 表示)]。同じ日は1回だけ知らせ、まだ空いていれば前の日にもう1回。"""
+    eve = t.date() + dt.timedelta(days=1)
+    alert_new(title, [(f"gap_{kind}|{d}|eve" if d == eve else f"gap_{kind}|{m}", m) for d, m in days], t, who="予定の空き")
+
+
 def horizon(items, t):
     """7日先まで日ごとの本数を数え、足りない日があればPに知らせる（1日1回）。出し終わった予約（done）も数える。"""
     today = t.date()
@@ -207,17 +222,15 @@ def horizon(items, t):
     short = [f"{d:%m/%d}" for d in missing if (d - today).days <= 3 or str(d) < last_reel]
     if missing:
         print("インスタの通常リールがまだない日:", "、".join(f"{d:%m/%d}" for d in missing))
-    if short:
-        alert("horizon_インスタの通常リール", str(today), f"インスタの通常リールがまだない日：{'、'.join(short)}", t)
+    gap(t, "インスタの通常リールがまだない日：", [(d, f"{d:%m/%d}") for d in missing if f"{d:%m/%d}" in short], "reel")
     plan = read_plan()
     if plan is not None:
         short = []
         for d in days:
             n = sum(1 for e in plan if e.get("date") == str(d))
             if n < 3:
-                short.append(f"{d:%m/%d}（{n}本）")
-        if short:
-            alert("horizon_FB・Threads", str(today), f"FB・Threadsの予定表が1日3本に足りない日：{'、'.join(short)}", t)
+                short.append((d, f"{d:%m/%d}（{n}本）"))
+        gap(t, "FB・Threadsの予定表が1日3本に足りない日：", short, "fb")
     xq = os.path.join(ROOT, "x-queue")  # 本人Xの動画は毎日ではないので、最後の日付だけを見る
     try:
         ds = [dt.date.fromisoformat(n) for n in os.listdir(xq) if len(n) == 10 and n[4] == "-"]
@@ -336,6 +349,17 @@ def end_of_day(items, t):
         except (ValueError, TypeError):
             return True
     queued = {os.path.basename(p): it for p, it in items if str(it.get("at", ""))[:10] == d}
+    told = []  # 失敗をもう知らせた投稿
+
+    def report(n, msg):
+        if any(f"{n}|{k}" in seen for k in TOLD_KINDS):
+            told.append(n)
+        else:
+            add(n, msg)
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
     done = {}
     for p in glob.glob(os.path.join(DONE, f"{d}_*.json")):
         try:
@@ -344,10 +368,10 @@ def end_of_day(items, t):
             done[os.path.basename(p)] = {}
     for n, it in sorted(queued.items()):
         if past(it.get("at")):
-            add(n, f"{n}：まだ出ていない")
+            report(n, f"{n}：まだ出ていない")
     for n, it in sorted(done.items()):
         if (it.get("result") or {}).get("status") != "posted":
-            add(n, f"{n}：出ていないか、出たか分からない")
+            report(n, f"{n}：出ていないか、出たか分からない")
     skipped = d in skip_days()
     try:
         cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
@@ -388,7 +412,73 @@ def end_of_day(items, t):
             add("announce_wait", "本人Xの告知がOK待ちのままで、出ていない")
     except (OSError, ValueError):
         pass
-    alert_new(f"今日（{d[5:7]}/{d[8:]}）の分で出ていないもの：", bad, t, who="今日の確かめ")
+    if bad and told:
+        add("told", f"ほかに知らせ済み{len(told)}件")
+    alert_new(f"{d[5:7]}/{d[8:]}の分で出ていないもの：", bad, t, who="今日の確かめ")
+    ran = f"eod_ran|{d}"
+    if ran not in seen:
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write(ran + "\n")
+
+
+TOLD_KINDS = ("error", "ng", "late", "skipped", "stuck", "write", "ledger", "check", "twin", "nokey", "broken", "samename")
+
+
+def end_of_day_missed(items, t):
+    """前の日の21時以降に一度も確かめていなければ、次の日の最初の回に前の日の分を確かめる。"""
+    y = t.date() - dt.timedelta(days=1)
+    try:
+        if f"eod_ran|{y}" in open(ALERT_STATE, encoding="utf-8").read().split("\n"):
+            return
+    except OSError:
+        return  # 印のファイルがまだない：比べようがない
+    end_of_day(items, dt.datetime.combine(y, dt.time(23, 59), tzinfo=t.tzinfo))
+
+
+FB_CHECKED = "fb_status"  # alert_state.txt の印の頭
+
+
+def fb_status(t):
+    """FBに出した動画が、FBの中で本当に見られる形になったかを読むだけ（投稿はしない）。
+    出して30分〜3日の動画だけ。ready になったら印を付けて二度と聞かない。"""
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
+    ok = []
+    until = now() + dt.timedelta(minutes=2)  # 返事が遅いときは、残りを次の回に回す
+    for p in sorted(glob.glob(os.path.join(DONE, "*_facebook_*.json"))):
+        name = os.path.basename(p)
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+            r = d.get("result") or {}
+            if d.get("kind") != "video" or r.get("status") != "posted" or not r.get("id"):
+                continue
+            age = t - parse_at(r["posted_at"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if f"{name}|{FB_CHECKED}" in seen or not dt.timedelta(minutes=30) <= age <= dt.timedelta(days=3):
+            continue
+        if now() > until:
+            break
+        try:
+            import p_meta
+            s = p_meta.video_status(r["id"])
+        except Exception as e:  # noqa: BLE001
+            print(f"FBの動画の様子を読めない {name}（{type(e).__name__}）")
+            if age > dt.timedelta(hours=6):
+                alert(name, "fb_unread", "FBに渡しましたが、見られる形になったか6時間たっても確かめられません。ページで確かめてください", t)
+            continue
+        if s == "ready":
+            ok.append(f"{name}|{FB_CHECKED}")
+        elif s in ("error", "expired"):
+            alert(name, "fb_error", "FBの中で動画の処理に失敗しました。ページに出ていません。出し直しが要ります（自動では出し直しません）", t)
+            ok.append(f"{name}|{FB_CHECKED}")
+        elif age > dt.timedelta(hours=2):
+            alert(name, "fb_slow", "FBの動画の処理が2時間たっても終わっていません。ページで確かめてください", t)
+    if ok:
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write("".join(k + "\n" for k in ok))
 
 
 def space_check(t):
@@ -438,22 +528,33 @@ def main():
     # その時刻まで1回だけ待ち、出す直前に GitHub の最新の予約を読み直して出す（待つ間に消した・直した予約が効く）
     if "--wait" in sys.argv and not dry:
         lim = int(sys.argv[sys.argv.index("--wait") + 1])
-        soon = [parse_at(it["at"]) for p, it in items if os.path.exists(p) and not rules.check(it)
-                and now() < parse_at(it["at"]) <= now() + dt.timedelta(minutes=lim)]
-        if soon:
+        end, cur = now() + dt.timedelta(minutes=lim), items
+        while True:
+            soon = [parse_at(it["at"]) for p, it in cur if os.path.exists(p) and not rules.check(it)
+                    and now() < parse_at(it["at"]) <= end]
+            if not soon:
+                break
             wait = (min(soon) - now()).total_seconds()
             print(f"{min(soon):%H:%M} の予約まで {int(wait // 60)}分待ちます", flush=True)
-            time.sleep(max(0, wait) + 5)
+            time.sleep(min(max(0, wait) + 5, WAIT_STEP))  # 途中で足した早い予約を拾えるよう、5分ごとに読み直す
             fresh = reload_from_origin()
-            if fresh is None:
-                print("最新の予約を読めないので、待った分は出さずに次の回へ")
-            else:
-                failed += process(fresh, dry, used, failed_media)
+            if fresh is None:  # 読めない：古い予約では出さない。予約の時刻を過ぎていれば次の回へ
+                if now() >= min(soon):
+                    print("最新の予約を読めないので、待った分は出さずに次の回へ")
+                    break
+                continue
+            cur = fresh
+            failed += process(cur, dry, used, failed_media)
     if not dry:
         try:
+            end_of_day_missed(load_items(), now())
             end_of_day(load_items(), now())
         except Exception as e:  # noqa: BLE001
             print("今日の分を確かめられなかった:", type(e).__name__)
+        try:  # 投稿が全部終わってから見る（FBの返事が遅くても投稿を待たせない）
+            fb_status(now())
+        except Exception as e:  # noqa: BLE001
+            print("FBの動画の様子を確かめられなかった:", type(e).__name__)
     cleanup(used, failed_media)
     sys.exit(1 if failed else 0)
 
@@ -480,7 +581,7 @@ def reload_from_origin():
 def x_balance(it, e, t):
     """Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）。"""
     if it["platform"] == "x" and re.search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(e), re.I):
-        alert("x_balance", "402", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
+        alert("x_balance", f"402_{t:%Y-%m-%d}", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
 
 
 def process(items, dry, used, failed_media):
@@ -552,7 +653,7 @@ def process(items, dry, used, failed_media):
         twin = same_as(name, it, t)
         if twin:  # 二重に置かれた：出さずに知らせる（6時間たったら見送りになる）
             print(f"待機 {name}: 同じものを {twin} で出している。わざと出すなら again: true")
-            alert(name, "twin", f"同じものを {twin} で出しているので出していません。わざと出すときは again を付けて置き直してください", t)
+            alert(name, "twin", f"同じものを {twin} で出している（または出たかもしれない）ので出していません。わざと出すときは again を付けて置き直してください", t)
             continue
         if it.get("media"):  # 動画・画像がまだDropboxに上がりきっていなければ、出さずに待つ（6時間過ぎたら上で見送り）
             try:
@@ -583,11 +684,16 @@ def process(items, dry, used, failed_media):
         tries = 0
         if ledger.get(name, {}).get("state") == "retry":  # 前の回は送信の前で失敗した
             tries = ledger[name].get("n", 1)
+            if t - parse_at(ledger[name]["at"]) < RETRY_GAP:  # 5分ごとの読み直しで、やり直しの回数を使い切らない
+                continue
         elif name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
             it["result"] = ledger_result(ledger[name])
-            if st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
+            if st == "failed":
+                failed += 1
+                alert(name, "samename", "前に出せなかったのと同じ名前なので出していません。別の名前で置いてください", t)
+            elif st != "posted":  # 出し始めたまま止まった：出たかどうか分からないので人が確かめる
                 print(f"  ⚠ {name} は途中で止まった記録。SNSで出たか確かめ、出し直すなら別のファイル名で置く")
                 failed += 1
                 alert(name, "stuck", "投稿の途中で止まりました。SNSで出たか確かめてください（自動では出し直しません）", t)
@@ -619,8 +725,9 @@ def process(items, dry, used, failed_media):
                 except Exception:  # noqa: BLE001  印を外せない：やり直さず下で知らせる
                     pass
             failed += 1
-            it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
-            alert(name, "error", "出せませんでした（投稿の前で失敗。出ていません）。自動のやり直しは終わりです", t)
+            it["result"] = {"status": "error", "sent": "no", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            mark_failed(ledger, name, t)
+            alert(name, "error", "出せませんでした（投稿の前で失敗。出ていません）。自動のやり直しは終わりです。直すときは別の名前で置いてください", t)
             x_balance(it, e, t)
             save(path, it); shutil.move(path, os.path.join(DONE, name))
             continue
@@ -628,9 +735,11 @@ def process(items, dry, used, failed_media):
             traceback.print_exc()
             failed += 1
             failed_media.add(it.get("media"))
-            it["result"] = {"status": "error", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
-            if isinstance(e, Rejected):
-                alert(name, "error", "出せませんでした（SNSに断られました。出ていません）。自動では出し直しません", t)  # 鍵や本文は書かない
+            refused = isinstance(e, Rejected)
+            it["result"] = {"status": "error", "sent": "no" if refused else "unknown", "error": str(e)[:500], "at": t.isoformat(timespec="minutes")}
+            if refused:
+                mark_failed(ledger, name, t)
+                alert(name, "error", "出せませんでした（SNSに断られました。出ていません）。自動では出し直しません。直すときは別の名前で置いてください", t)  # 鍵や本文は書かない
             else:
                 alert(name, "error", f"出たかもしれません（{type(e).__name__}）。SNSで確かめてから直してください。自動では出し直しません", t)
             x_balance(it, e, t)
@@ -648,9 +757,20 @@ def process(items, dry, used, failed_media):
             failed += 1
             alert(name, "reply", f"本体は出ましたが、返信（リンク）だけ出ていないかもしれません。本体: {res.get('url') or res.get('id')}。返信を確かめてください（本体は出し直さない）", t)
             x_balance(it, res["reply_error"], t)
+        if tries:  # やり直して出た：使い終わった動画として消してよい
+            failed_media.discard(it.get("media"))
         if it.get("media") and not it.get("keep"):
             used.add(it["media"])
     return failed
+
+
+def mark_failed(ledger, name, t):
+    """出ていないと分かる失敗を台帳に残す（書けなくても「出し始めた」が残るので二重にはならない）。"""
+    ledger[name] = {"state": "failed", "at": t.isoformat(timespec="minutes")}
+    try:
+        media_mod().write_json(LEDGER, ledger)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def cleanup(used, failed_media):

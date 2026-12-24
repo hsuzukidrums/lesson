@@ -26,9 +26,10 @@ def scheduled(tok, now):
         page = r.get("nextPageToken")
         if not page:
             break
-    rows = []
+    rows, got = [], set()
     for i in range(0, len(ids), 50):
         for v in get("videos", tok, part="status", id=",".join(ids[i:i + 50]))["items"]:
+            got.add(v["id"])
             at = v["status"].get("publishAt")
             if not at or v["status"].get("privacyStatus") != "private":
                 continue
@@ -36,17 +37,23 @@ def scheduled(tok, now):
             if when > now:
                 rows.append({"id": v["id"], "kind": "scheduled", "at": when.astimezone(JST).isoformat(),
                              "checked": now.astimezone(JST).isoformat(timespec="seconds")})
-    return sorted(rows, key=lambda x: x["at"])
+    return sorted(rows, key=lambda x: x["at"]), got
 
 
 def main():
     now = datetime.now(timezone.utc)
-    rows = scheduled(token(), now)
+    rows, got = scheduled(token(), now)
     import media
+    old = media.read_ledger(STORE)
     if not rows:  # 返事の欠けで0件になると、下書きが全部空いていると見る。前の一覧の予約が残るうちは書かない
-        old = media.read_ledger(STORE)  # ファイルがないときは一覧ではないものが返る
         if not isinstance(old, list) or any(datetime.fromisoformat(x["at"]) > now for x in old):
             sys.exit("YouTubeの予約が0件と返ったが、信用できないので書かない（前の一覧に今後の予約があるか、一覧がまだない）")
+    if isinstance(old, list):  # 返事から抜けた動画は、前の一覧の予約を残す（空いている日と見ない）
+        lost = [x for x in old if x.get("id") not in got and datetime.fromisoformat(x["at"]) > now]
+        if lost:
+            print(f"⚠ 返事から抜けた予約 {len(lost)}件は前のまま残した")
+            stamp = now.astimezone(JST).isoformat(timespec="seconds")
+            rows = sorted(rows + [dict(x, checked=stamp) for x in lost], key=lambda x: x["at"])
     media.write_json(STORE, rows)
     print(f"予約の一覧を置きました（{len(rows)}件）")
 

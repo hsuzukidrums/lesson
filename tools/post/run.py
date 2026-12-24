@@ -39,6 +39,7 @@ def parse_at(s):
 
 BROKEN = {}  # 読めなかった予約ファイル {名前: 理由}。ほかの予約は止めない
 WAIT_STEP = 300  # 待つ間に予約を読み直す間隔（秒）
+RETRY_GAP = dt.timedelta(minutes=15)  # やり直しの間隔
 RETRY_MAX = 2  # 投稿の送信より前の失敗だけ、この回数までやり直す
 
 
@@ -445,6 +446,7 @@ def fb_status(t):
     except OSError:
         seen = set()
     ok = []
+    until = now() + dt.timedelta(minutes=2)  # 返事が遅いときは、残りを次の回に回す
     for p in sorted(glob.glob(os.path.join(DONE, "*_facebook_*.json"))):
         name = os.path.basename(p)
         try:
@@ -457,6 +459,8 @@ def fb_status(t):
             continue
         if f"{name}|{FB_CHECKED}" in seen or not dt.timedelta(minutes=30) <= age <= dt.timedelta(days=3):
             continue
+        if now() > until:
+            break
         try:
             import p_meta
             s = p_meta.video_status(r["id"])
@@ -494,7 +498,7 @@ def main():
     dry = "--dry-run" in sys.argv
     items = load_items()
     if not check and not dry:
-        for f in (horizon, preview, fb_status):
+        for f in (horizon, preview):
             try:
                 f(items, now())
             except Exception as e:  # noqa: BLE001
@@ -547,6 +551,10 @@ def main():
             end_of_day(load_items(), now())
         except Exception as e:  # noqa: BLE001
             print("今日の分を確かめられなかった:", type(e).__name__)
+        try:  # 投稿が全部終わってから見る（FBの返事が遅くても投稿を待たせない）
+            fb_status(now())
+        except Exception as e:  # noqa: BLE001
+            print("FBの動画の様子を確かめられなかった:", type(e).__name__)
     cleanup(used, failed_media)
     sys.exit(1 if failed else 0)
 
@@ -676,6 +684,8 @@ def process(items, dry, used, failed_media):
         tries = 0
         if ledger.get(name, {}).get("state") == "retry":  # 前の回は送信の前で失敗した
             tries = ledger[name].get("n", 1)
+            if t - parse_at(ledger[name]["at"]) < RETRY_GAP:  # 5分ごとの読み直しで、やり直しの回数を使い切らない
+                continue
         elif name in ledger:
             st = ledger[name].get("state")
             print(f"済み扱い {name}: 台帳に {st} の記録がある。もう一度は出さない")
@@ -747,6 +757,8 @@ def process(items, dry, used, failed_media):
             failed += 1
             alert(name, "reply", f"本体は出ましたが、返信（リンク）だけ出ていないかもしれません。本体: {res.get('url') or res.get('id')}。返信を確かめてください（本体は出し直さない）", t)
             x_balance(it, res["reply_error"], t)
+        if tries:  # やり直して出た：使い終わった動画として消してよい
+            failed_media.discard(it.get("media"))
         if it.get("media") and not it.get("keep"):
             used.add(it["media"])
     return failed

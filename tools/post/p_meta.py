@@ -63,14 +63,14 @@ def page_token():
     return tok
 
 
-def _call(method, url, params):
+def _call(method, url, params, timeout=300):
     data = urllib.parse.urlencode(params).encode()
     if method == "GET":
         req = urllib.request.Request(url + "?" + data.decode())
     else:
         req = urllib.request.Request(url, data, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:600]
@@ -162,7 +162,7 @@ def facebook(it):
 
 def video_status(vid):
     """FBに出した動画の処理の様子（ready / processing / error / expired）。読むだけ。"""
-    r = _call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": page_token()})
+    r = _call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": page_token()}, timeout=30)
     return (r.get("status") or {}).get("video_status")
 
 

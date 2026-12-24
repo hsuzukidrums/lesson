@@ -74,6 +74,7 @@ jobs:
       - name: 滞り・滞りそうの見張り（何も投稿しない）
         if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
         continue-on-error: true
+        timeout-minutes: 5   # 相手の返事が遅くても、次の「記録」（投稿した印の保存）を遅らせない
         env:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}

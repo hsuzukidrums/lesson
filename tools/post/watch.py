@@ -54,6 +54,13 @@ def meta_missing(pid):
     return False
 
 
+def known_good(state, sns, done, t):
+    """同じ鍵で見える投稿が1本でもあるか。Metaは、読む権限が無いときも「存在しない」と返すので、比べる相手がいないと「消えた」と言えない。"""
+    ids = [(d.get("result") or {}).get("id") for d in sorted(done, key=lambda d: str(d.get("at", "")), reverse=True)
+           if d.get("platform") == sns and d.get("kind") != "story" and (d.get("result") or {}).get("status") == "posted"]
+    return any(not meta_missing(i) for i in [i for i in ids if i][:6])
+
+
 def store(path):
     """Dropboxの一覧。なければ None。"""
     try:
@@ -79,6 +86,10 @@ def check_queue(state, items, t):
     done = run.done_items()
     ok_slots = {(d.get("platform"), d.get("kind"), str(d.get("at", ""))[:16]) for d in done
                 if (d.get("result") or {}).get("status") == "posted"}
+    good = {}
+    again = {(d.get("platform"), k, d[k]): max(str(e.get("at", "")) for e in done if e.get(k) == d[k] and e.get("platform") == d.get("platform")
+                                               and (e.get("result") or {}).get("status") == "posted")
+             for d in done for k in ("media", "yt", "text") if d.get(k) and (d.get("result") or {}).get("status") == "posted"}
     for path, it in items:
         at = when(it.get("at"))
         if at and os.path.exists(path) and at + LATE <= t and it.get("platform") in NAMES:
@@ -91,7 +102,8 @@ def check_queue(state, items, t):
         res = d.get("result") or {}
         slot = (sns, d.get("kind"), str(d.get("at", ""))[:16])
         if res.get("status") != "posted":
-            if slot not in ok_slots:
+            redone = any(d.get(k) and again.get((sns, k, d[k]), "") > str(d.get("at", "")) for k in ("media", "yt", "text"))
+            if slot not in ok_slots and not redone:  # 同じ中身をあとで出し直してあれば、直ったとみなす
                 say(t, f"{sns}_{slot[2]}", sns, f"{at:%m/%d %H:%M}の分が出ていないか、出たか分かりません（{res.get('status')}）")
         elif sns in ("instagram", "facebook") and d.get("kind") != "story" and t - at >= LATE and res.get("id"):
             seen = state.setdefault("seen", {})  # 見つかった投稿は1日1回だけ見直す
@@ -99,6 +111,8 @@ def check_queue(state, items, t):
                 continue
             if not meta_missing(res["id"]):
                 seen[res["id"]] = str(t.date())
+            elif sns not in good and not good.setdefault(sns, known_good(state, sns, done, t)) or not good[sns]:
+                say(t, f"noread_{sns}", sns, "出した投稿を1本も確かめられません（鍵に読む権限がないか、全部消えている）")
             else:
                 say(t, f"gone_{res['id']}", sns, f"{at:%m/%d %H:%M}の投稿は記録では出ていますが、実際には見つかりません")
 
@@ -120,10 +134,12 @@ def check_youtube(state, plan, t):
             del exp[vid]
         elif t - d >= LATE:
             code, _ = fetch("https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(f"https://youtu.be/{vid}", safe=""))
-            if code in (200, 404):
+            if code == 200:
                 del exp[vid]
+            elif code in (400, 404):
+                say(t, f"yt_{vid}", "youtube", f"{d:%m/%d %H:%M}に公開の予定だった動画が見つかりません（https://youtu.be/{vid}。わざと消したなら問題ありません）")
             elif code in (401, 403):
-                say(t, f"yt_{vid}", "youtube", f"{d:%m/%d %H:%M}の動画がまだ公開されていません（https://youtu.be/{vid}）")
+                say(t, f"yt_{vid}", "youtube", f"{d:%m/%d %H:%M}の動画がまだ公開されていません（https://youtu.be/{vid}。わざと取り下げたなら問題ありません）")
 
 
 def count_check(state, key, count, t, hours, label):
@@ -137,8 +153,14 @@ def count_check(state, key, count, t, hours, label):
     s.pop("blind", None)
     if s.get("count") is None or count > s["count"]:
         s.update(count=count, since=t.isoformat(timespec="minutes"))
-    else:
-        s["count"] = count
+        s.pop("low", None)
+    elif count == s["count"]:
+        s.pop("low", None)
+    else:  # 古い数が混ざって返ることがある。丸1日ずっと少ないときだけ、消した分とみなして数を下げる（since はそのまま）
+        s.setdefault("low", t.isoformat(timespec="minutes"))
+        if t - when(s["low"]) >= dt.timedelta(hours=24):
+            s["count"] = count
+            s.pop("low")
     since = when(s.get("since"))
     if hours and since and t - since >= dt.timedelta(hours=hours):
         say(t, f"stall_{key}", key, f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）")
@@ -195,6 +217,8 @@ def check_ahead(t, yt_plan, lists):
             rows += [(when(x.get("at")), True, True) for x in (yt_plan or [])]
         ahead(t, sns, [r for r in rows if r[0]], daily=sns != "bilibili")
     try:
+        if not json.load(open(os.path.join(run.ROOT, "post-queue", "fb_sync.json"), encoding="utf-8")).get("story"):
+            return  # ストーリーの仕組みを止めている間は言わない
         st = json.load(open(os.path.join(run.HERE, "story_plan.json"), encoding="utf-8"))
     except (OSError, ValueError):
         return
@@ -210,6 +234,10 @@ def main():
         state = {}
     before = json.dumps(state, sort_keys=True, ensure_ascii=False)
     yt_plan = store("/post-bot/yt_plan.json")
+    stamps = [when(x.get("checked")) for x in yt_plan or [] if when(x.get("checked"))]
+    if stamps and t - max(stamps) > dt.timedelta(hours=36):  # 一覧は毎日2回書き直す。古い一覧で「予約がない」と言わない
+        say(t, "yt_plan_old", "youtube", f"予約の一覧が{max(stamps):%m/%d %H:%M}から新しくなっていません（空きを確かめられません）")
+        yt_plan = None
     lists = {s: store(f"/post-bot/watch/{s}.json") for s in ("youtube", "tiktok", "bilibili")}
     failed = []
     for name, job in (("予約", lambda: check_queue(state, run.load_items(), t)),

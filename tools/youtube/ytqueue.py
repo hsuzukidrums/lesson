@@ -122,7 +122,7 @@ def _job(folder, video, item, ok, ledger_path, plan_path):
 
 
 def reserved(plan_path, now=None):
-    """YouTubeの予約の一覧（Dropbox の post-bot/yt_plan.json。shorts/schedule.json の形でもよい）の今後の日時。
+    """YouTubeの予約の一覧（Dropbox の post-bot/yt_plan.json。checked の時刻がない一覧は使わない）の今後の日時。
     読めない・古い一覧のまま入れると重なるので、ValueError で止める。"""
     now = now or dt.datetime.now(dt.timezone.utc)
     try:
@@ -136,9 +136,11 @@ def reserved(plan_path, now=None):
             times.add(at.timestamp())
             if r.get("checked"):
                 checked.append(dt.datetime.fromisoformat(r["checked"]))
+        assert checked      # 確かめた時刻がない一覧は、古くても分からないので使わない
+        old = now - max(checked) > dt.timedelta(hours=72)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, AssertionError):
         raise ValueError("YouTubeの予約の一覧が読めないので止めました") from None
-    if checked and now - max(checked) > dt.timedelta(hours=72):
+    if old:
         raise ValueError("YouTubeの予約の一覧が3日より古いので止めました")
     return times
 

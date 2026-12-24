@@ -32,6 +32,46 @@ def med(xs):
     return int(statistics.median(xs)) if xs else 0
 
 
+# ---------- 再生が急に落ちた投稿（投稿できていても一般の人に見えていないことがあるので、早く気づくため） ----------
+SEEN = {}  # SNS名 → [(投稿時刻, 種類, 題, 再生)]。各SNSの節が、数字を取れたときだけ入れる
+WATCH = ("インスタ", "Facebook", "YouTube", "X")
+
+
+def guard(name, f, *a):
+    """ここで落ちても、ほかの数字は保存する。"""
+    try:
+        return f(*a)
+    except Exception as e:
+        print(f"⚠ {name}: {type(e).__name__}")
+        return None
+
+
+def low_line():
+    """公開から1〜7日で、再生が1桁か、同じ種類の投稿の中央値の5%未満のものを1行で出す。"""
+    ok, bad = [], []
+    miss = [k for k in WATCH if k not in SEEN]
+    for sns, posts in SEEN.items():
+        old = [p for p in posts if 1 <= (NOW - p[0]).total_seconds() / 86400 <= 7]
+        by = {}
+        for p in posts:
+            if (NOW - p[0]).total_seconds() >= 86400:
+                by.setdefault(p[1], []).append(p[3])
+        hit = [p for p in old if p[3] < 10 or p[3] < statistics.median(by[p[1]]) * 0.05]
+        if hit:
+            bad.append(f"{sns} {len(old)}本中{len(hit)}本（" + "、".join(f"{t:%m/%d %H:%M} {title[:16]} {v:,}回" for t, _, title, v in sorted(hit)[-5:]) + "）")
+        else:
+            ok.append(f"{sns}{len(old)}本" if old else f"{sns}は対象なし")
+    if bad:
+        s = "**⚠ 再生が急に落ちた投稿**: " + "／".join(bad) + "。ログインなしで見えるか確かめる"
+    elif ok:
+        s = "再生が急に落ちた投稿: " + ("見られた分ではなし" if miss else "なし")
+    else:
+        s = "再生が急に落ちた投稿: 調べられなかった"
+    if miss:
+        s += f"。**見られなかった: {'、'.join(miss)}**"
+    return s + (f"（問題なし: {'、'.join(ok)}）" if ok else "") + "。TikTokは見ていない"
+
+
 # ---------- Instagram ----------
 def ig_get(path, **q):
     q["access_token"] = p_meta.page_token()
@@ -107,6 +147,9 @@ def ig_section(hist):
         if p["kind"] == "トライアル" and 2.5 <= age <= 4.5 and isinstance(sk, (int, float)):
             if (sv >= 15 and sk <= 0.55) or (sv >= 45 and sk <= 0.60):
                 cand.append(f"- **シェア候補** {p['title']}（{p['time']:%m/%d %H:%M}）{vw:,}回・保存{sv}・シェア{sh}・離脱{skt}。インスタ既出なら昔の投稿を上回っているか要確認。{p.get('permalink','')}")
+    SEEN["インスタ"] = [(p["time"], p["kind"], p["title"], p["views"]) for p in posts if p.get("views") is not None]
+    if posts and not SEEN["インスタ"]:  # 投稿はあるのに再生が1本も取れない
+        del SEEN["インスタ"]
     L.append("\n### 今日動くこと")
     L += cand or ["- なし"]
     # 出だしの見直し（12/22：再生は3秒離脱で決まる。45%未満 中央値6,183回、65%超 1,901回）
@@ -164,6 +207,7 @@ def yt_section(hist):
     prev = hist.get((TODAY - dt.timedelta(days=1)).isoformat(), {})
     L = ["## YouTube", f"- 登録者 {subs:,}（前日比 {subs - prev.get('yt_subs', subs):+,}）、総再生 {views:,}（前日比 {views - prev.get('yt_views', views):+,}）",
          "\n### 直近10日の公開（予約中は除く）\n| 公開(JST) | 題 | 再生 | いいね | 経過 |\n|---|---|---|---|---|"]
+    SEEN["YouTube"] = []
     for v in sorted(vids, key=lambda x: x["snippet"]["publishedAt"]):
         if v["status"].get("privacyStatus") != "public":
             continue
@@ -172,6 +216,8 @@ def yt_section(hist):
         if age > 10:
             continue
         s = v["statistics"]
+        if "viewCount" in s:
+            SEEN["YouTube"].append((t, "ライブ" if "ライブ映像" in v["snippet"]["title"] else "ほか", v["snippet"]["title"], int(s["viewCount"])))
         L.append(f"| {t:%m/%d %H:%M} | {v['snippet']['title'][:40]} | {int(s.get('viewCount', 0)):,} | {s.get('likeCount', '—')} | {age:.1f}日 |")
     L += yt_weekly(H)
     return L, {"yt_subs": subs, "yt_views": views}
@@ -251,11 +297,40 @@ def x_section():
             continue  # 返信と、リンクだけの返信は数えない
         g = "ライブ映像アーカイブ" if "ライブ映像アーカイブ" in txt else "告知" if any(k in txt for k in ("本日", "明日", "来週", "【", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)", "(日)")) else "そのほか"
         groups[g].append(imp)
+        if r.get("checked", 0) > NOW.timestamp() - 2 * 86400 and not txt.startswith("RT @"):  # 古い記録とリポストは判定しない
+            t = dt.datetime.strptime(r["created_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc).astimezone(JST)
+            SEEN.setdefault("X", []).append((t, g, txt.replace("\n", " "), imp))
         top.append((imp, txt.replace("\n", " ")[:30]))
     L = ["## 本人X（直近10日、表示回数の中央値）"]
     L += [f"- {g}: {med(v):,}（{len(v)}本）" for g, v in groups.items()]
     L += [f"- 上位: {i:,} {t}" for i, t in sorted(top, reverse=True)[:3]]
     return L
+
+
+def facebook_section(hist):
+    """Facebookページのフォロワーと、直近10日の動画の再生。"""
+    try:
+        n = ig_get(p_meta.FB_PAGE_ID, fields="followers_count").get("followers_count")
+    except Exception as e:
+        return ["## Facebook", f"取得できず: {str(e)[:200]}", ""], {}
+    prev = hist.get((TODAY - dt.timedelta(days=1)).isoformat(), {}).get("fb_followers")
+    L = ["## Facebook", f"- フォロワー {n:,}" + (f"（前日比 {n - prev:+,}）" if prev else "")] if n is not None else ["## Facebook"]
+    try:
+        d = ig_get(f"{p_meta.FB_PAGE_ID}/videos", type="uploaded", fields="created_time,title,description,views", limit=40)
+        rows = []
+        for v in d.get("data", []):
+            t = dt.datetime.strptime(v["created_time"], "%Y-%m-%dT%H:%M:%S%z").astimezone(JST)
+            if (NOW - t).days < 10 and v.get("views") is not None:
+                rows.append((t, "動画", (v.get("title") or v.get("description") or "").split("\n")[0], int(v["views"])))
+        if any(v.get("views") is not None for v in d.get("data", [])):
+            SEEN["Facebook"] = rows
+        else:
+            L.append("- 動画の再生: 数字が1本も返らなかった")
+            return L + [""], {"fb_followers": n} if n is not None else {}
+        L += ["- 直近10日の動画の再生: " + ("、".join(f"{t:%m/%d %H:%M} {v:,}" for t, _, _, v in sorted(rows)) or "なし")]
+    except Exception as e:
+        L.append(f"- 動画の再生: 取得できず（{str(e)[:200]}）")
+    return L + [""], {"fb_followers": n} if n is not None else {}
 
 
 def threads_section(hist):
@@ -280,10 +355,13 @@ def main():
         hist, readable = {}, False
     ig, ig_h = ig_section(hist)
     yt, yt_h = yt_section(hist)
+    fb, fb_h = facebook_section(hist)
     th, th_h = threads_section(hist)
-    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", ""] + ig + [""] + th + yt + [""] + x_section()
+    x = guard("本人X", x_section) or ["## 本人X\n調べられなかった"]
+    low = guard("再生が急に落ちた投稿", low_line) or "再生が急に落ちた投稿: 調べられなかった"
+    body = "\n".join([f"# SNSの数字 {TODAY}（{NOW:%H:%M} JST、自動）", "", low, ""] + ig + [""] + fb + th + yt + [""] + x
                      + [""] + feeds_section()) + "\n"
-    hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **th_h, **yt_h}
+    hist[TODAY.isoformat()] = {**hist.get(TODAY.isoformat(), {}), **ig_h, **fb_h, **th_h, **yt_h}
     if "--dry" in sys.argv:
         print(body)
         return

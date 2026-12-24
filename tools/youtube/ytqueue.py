@@ -2,7 +2,7 @@
 """YouTubeのアップと予約（試作。Macで動かす）。鈴木さんの動画と題名のOKが付いた1件を、1回だけ上げる。
 仕事の置き場（JSON1件）：{"file": 動画, "title": 題名, "desc_file": 説明, "publish_at": "2027-01-04T12:00:00+09:00",
                         "ok_video": OKの記録, "ok_title": OKの記録, "ok_sha1": OKした動画の指紋, "ok_text": OKした題名・説明・日時の指紋}
-指紋は OK を押したときに作る。動画編集アプリからは check(…) で確かめてから add(仕事フォルダ, 動画, 下書き, OKの記録, 台帳) を呼ぶ。取り消しは remove(…)。
+指紋は OK を押したときに作る。動画編集アプリからは check(…, 台帳, 予約の一覧) で確かめてから add(仕事フォルダ, 動画, 下書き, OKの記録, 台帳, 予約の一覧) を呼ぶ。取り消しは remove(…)。
 二重に上げない仕組み：上げる前に台帳に印を付ける。送ったかもしれない失敗は、自動では二度と上げない。
 使い方: python3 tools/youtube/ytqueue.py --init 台帳.json        （最初の1回だけ）
         python3 tools/youtube/ytqueue.py 仕事フォルダ 台帳.json 道具(yt_api.py)"""
@@ -87,7 +87,7 @@ def problem(job, now, desc=None):
     return None
 
 
-def _job(folder, video, item, ok, ledger_path=None):
+def _job(folder, video, item, ok, ledger_path, plan_path):
     """下書き1件から仕事を組み立てる。置かない。出せないものは ValueError（画面に出せる日本語）。
     戻り値は (仕事の名前, 仕事, 説明, すでに同じ仕事がある)。"""
     title, desc = str(item.get("title") or "").strip(), str(item.get("text") or item.get("caption") or "").strip()
@@ -116,7 +116,31 @@ def _job(folder, video, item, ok, ledger_path=None):
     for n, sha, when_at in _others(folder, ledger_path):
         if n != name and (sha == job["ok_sha1"] or when(when_at) == when(at)):
             raise ValueError(f"同じ動画か、同じ日時の仕事がもうあります（{n}）")
+    if when(at) in reserved(plan_path):
+        raise ValueError("その日時には、YouTubeの予約がもうあります")
     return name, job, desc, False
+
+
+def reserved(plan_path, now=None):
+    """YouTubeの予約の一覧（Dropbox の post-bot/yt_plan.json。shorts/schedule.json の形でもよい）の今後の日時。
+    読めない・古い一覧のまま入れると重なるので、ValueError で止める。"""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    try:
+        with open(plan_path, encoding="utf-8") as f:
+            rows = json.load(f)
+        assert isinstance(rows, list) and rows
+        times, checked = set(), []
+        for r in rows:
+            at = dt.datetime.fromisoformat(str(r.get("at") or r["publishAt"]).replace("Z", "+00:00"))
+            assert at.tzinfo
+            times.add(at.timestamp())
+            if r.get("checked"):
+                checked.append(dt.datetime.fromisoformat(r["checked"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, AssertionError):
+        raise ValueError("YouTubeの予約の一覧が読めないので止めました") from None
+    if checked and now - max(checked) > dt.timedelta(hours=72):
+        raise ValueError("YouTubeの予約の一覧が3日より古いので止めました")
+    return times
 
 
 def _others(folder, ledger_path):
@@ -132,17 +156,17 @@ def _others(folder, ledger_path):
     return out
 
 
-def check(folder, video, item, ledger_path=None):
+def check(folder, video, item, ledger_path, plan_path):
     """置かずに確かめるだけ。アプリは全SNSを確かめてから置く（半分だけ入るのを防ぐ）。出せなければ ValueError。"""
-    return _job(folder, video, item, "確かめ", ledger_path)[0]
+    return _job(folder, video, item, "確かめ", ledger_path, plan_path)[0]
 
 
-def add(folder, video, item, ok, ledger_path=None):
+def add(folder, video, item, ok, ledger_path, plan_path):
     """動画編集アプリのOKボタンから呼ぶ。下書き1件 {"at": "2027-01-04T19:00", "title": 題名, "text": 説明} を仕事にする。
     指紋はこの場（OKを押したとき）に作る。戻り値は仕事の名前。出せないものは ValueError で、何も置かない。
-    ledger_path を渡すと、上げ済みの分との重なりも見る。"""
+    台帳（上げ済み）と予約の一覧の両方と重なりを見る。"""
     os.makedirs(folder, exist_ok=True)
-    name, job, desc, again = _job(folder, video, item, ok, ledger_path)
+    name, job, desc, again = _job(folder, video, item, ok, ledger_path, plan_path)
     if not again:
         with open(job["desc_file"], "w", encoding="utf-8") as f:
             f.write(desc)
@@ -169,6 +193,10 @@ def remove(folder, name, ledger_path):
         desc = path[:-5] + ".desc.txt"
         if os.path.exists(desc):
             os.remove(desc)
+        if rec:   # 送る前に失敗しただけの行。残すと、直して置き直しても同じ名前なので、失敗の回数で止まったままになる
+            led = load(ledger_path, {})
+            led.pop(name, None)
+            save(ledger_path, led)
 
 
 QUIET = ("済み", "ほかの回が動いているので何もしない", "上げた ")

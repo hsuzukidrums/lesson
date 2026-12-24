@@ -45,12 +45,13 @@ def fetch(url, tries=3):
 
 
 def meta_missing(pid):
-    """Metaに「その投稿はない」と言われたときだけ True。確かめられないときは False（誤報を出さない）。"""
+    """Metaに「その投稿はない」と言われたら True、見えたら False、確かめられなければ None。"""
     import p_meta
     try:
         p_meta._call("GET", f"{p_meta.GRAPH}/{pid}", {"fields": "id", "access_token": p_meta.page_token()}, timeout=30)
     except Exception as e:  # noqa: BLE001
-        return bool(re.search(r"does not exist|cannot be loaded", str(e), re.I))
+        print("投稿の確かめ:", type(e).__name__)
+        return True if re.search(r"does not exist|cannot be loaded", str(e), re.I) else None
     return False
 
 
@@ -58,7 +59,7 @@ def known_good(state, sns, done, t):
     """同じ鍵で見える投稿が1本でもあるか。Metaは、読む権限が無いときも「存在しない」と返すので、比べる相手がいないと「消えた」と言えない。"""
     ids = [(d.get("result") or {}).get("id") for d in sorted(done, key=lambda d: str(d.get("at", "")), reverse=True)
            if d.get("platform") == sns and d.get("kind") != "story" and (d.get("result") or {}).get("status") == "posted"]
-    return any(not meta_missing(i) for i in [i for i in ids if i][:6])
+    return any(meta_missing(i) is False for i in [i for i in ids if i][:6])
 
 
 def store(path):
@@ -109,7 +110,10 @@ def check_queue(state, items, t):
             seen = state.setdefault("seen", {})  # 見つかった投稿は1日1回だけ見直す
             if seen.get(res["id"]) == str(t.date()):
                 continue
-            if not meta_missing(res["id"]):
+            missing = meta_missing(res["id"])
+            if missing is None:
+                say(t, f"noread_{sns}", sns, "出した投稿が実際にあるかを確かめられません（記録では出ています）")
+            elif not missing:
                 seen[res["id"]] = str(t.date())
             elif sns not in good and not good.setdefault(sns, known_good(state, sns, done, t)) or not good[sns]:
                 say(t, f"noread_{sns}", sns, "出した投稿を1本も確かめられません（鍵に読む権限がないか、全部消えている）")

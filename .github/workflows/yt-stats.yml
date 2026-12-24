@@ -28,8 +28,18 @@ jobs:
         run: |
           python3 tools/yt/daily_stats.py
           python3 tools/yt/weekly.py
+      - name: 予約の一覧をDropboxへ
+        if: ${{ !cancelled() && steps.keys.outputs.ok == '1' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/yt/plan.py
       - name: 保存
-        if: steps.keys.outputs.ok == '1'
+        if: ${{ !cancelled() && steps.keys.outputs.ok == '1' }}
         run: |
           git config user.name "yt-stats-bot"; git config user.email "actions@users.noreply.github.com"
           git add stats

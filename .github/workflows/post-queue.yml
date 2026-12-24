@@ -16,7 +16,9 @@ on:
       mode:
         description: "run（時刻が来たものを出す）/ check（点検だけ）/ dry-run（出す予定の表示だけ）/ threads-check（Threadsの鍵の確認。投稿しない）"
         default: "check"
-concurrency: { group: post-queue, cancel-in-progress: false }
+concurrency:   # 置いたときの点検は別の列（同じ列だと、待っている投稿の回を取り消してしまう）
+  group: ${{ github.event_name == 'push' && format('post-queue-check-{0}', github.ref) || 'post-queue' }}
+  cancel-in-progress: false
 permissions: { contents: write }
 jobs:
   post:
@@ -69,6 +71,16 @@ jobs:
         run: |
           git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
           python3 tools/post/run.py --wait 65 ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && '--dry-run' || '' }}
+      - name: 滞り・滞りそうの見張り（何も投稿しない）
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
+        continue-on-error: true
+        timeout-minutes: 5   # 相手の返事が遅くても、次の「記録」（投稿した印の保存）を遅らせない
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/post/watch.py
       - name: 記録
         if: always()
         run: |

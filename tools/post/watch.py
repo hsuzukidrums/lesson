@@ -4,7 +4,8 @@
 滞った：予定の1時間後に出ていない。滞りそう：5日先までの空き、3日先までのOK待ち。
 
 予約の担当が置く一覧（Dropbox /post-bot/watch/<youtube|tiktok|bilibili>.json。担当が自分の分を丸ごと書き直す）：
-  [{"at": "2026-12-28T12:00", "ok": true}, ...]   ← これから出る分。OK待ちは "ok": false"""
+  [{"at": "2026-12-28T12:00", "ok": true, "ready": true}, ...]   ← これから出る分。OK待ちは "ok": false、
+  動画がまだできていない分は "ready": false（どちらも書かなければ true）"""
 import datetime as dt
 import json
 import os
@@ -168,14 +169,18 @@ def check_bili(state, count, t):
 
 
 def ahead(t, sns, rows, daily=True, label=""):
-    """rows=[(時刻, OKか)]。5日先までの空きと、3日先までのOK待ち。"""
+    """rows=[(時刻, OKか[, 完成しているか])]。5日先までの空きと、3日先までのOK待ち・未完成。"""
     today = t.date()
     skip = run.skip_days()
-    have = {a.date() for a, _ in rows}
+    have = {r[0].date() for r in rows}
     gaps = [d for d in (today + dt.timedelta(days=i) for i in range(1, 6)) if daily and d not in have and str(d) not in skip]
     if gaps:
         say(t, f"gap_{sns}{label}", sns, label + "予約がない日：" + "、".join(f"{d:%m/%d}" for d in gaps), "鈴木さんの操作：動画を見せられたらOKの返事")
-    wait = sorted({a.date() for a, ok in rows if not ok and t <= a and (a.date() - today).days <= 3})
+    soon = [r for r in rows if t <= r[0] and (r[0].date() - today).days <= 3]
+    unready = sorted({r[0].date() for r in soon if len(r) > 2 and not r[2]})
+    if unready:
+        say(t, f"ready_{sns}{label}", sns, label + "動画がまだ完成していない日：" + "、".join(f"{d:%m/%d}" for d in unready))
+    wait = sorted({r[0].date() for r in soon if not r[1]})
     if wait:
         say(t, f"ok_{sns}{label}", sns, label + "OK待ちのままの日：" + "、".join(f"{d:%m/%d}" for d in wait), "鈴木さんの操作：OKの返事")
 
@@ -185,10 +190,10 @@ def check_ahead(t, yt_plan, lists):
         mine = lists.get(sns)
         if mine is None and not (sns == "youtube" and yt_plan is not None):
             continue  # 一覧がまだない担当の分は、空きを言えないので何も言わない
-        rows = [(when(x.get("at")), x.get("ok", True)) for x in (mine or [])]
+        rows = [(when(x.get("at")), x.get("ok", True), x.get("ready", True)) for x in (mine or [])]
         if sns == "youtube":
-            rows += [(when(x.get("at")), True) for x in (yt_plan or [])]
-        ahead(t, sns, [(a, ok) for a, ok in rows if a], daily=sns != "bilibili")
+            rows += [(when(x.get("at")), True, True) for x in (yt_plan or [])]
+        ahead(t, sns, [r for r in rows if r[0]], daily=sns != "bilibili")
     try:
         st = json.load(open(os.path.join(run.HERE, "story_plan.json"), encoding="utf-8"))
     except (OSError, ValueError):

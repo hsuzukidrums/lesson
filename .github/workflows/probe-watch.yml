@@ -9,9 +9,12 @@ jobs:
     steps:
       - run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
-          echo "== youtube rss"; curl -s -m 30 -A "$UA" -o y.xml -w "%{http_code}\n" "https://www.youtube.com/feeds/videos.xml?channel_id=UCgPvfOkYxF6GB9fHiTNEZHQ"; grep -o "<published>[^<]*</published>\|href=\"[^\"]*shorts[^\"]*\"" y.xml | head -6
-          for u in hsuzukidrums hirosuzuki_drums hironorisuzuki hironori_suzuki_drums; do
-            echo "== tiktok $u"; curl -s -m 30 -A "$UA" -o t.html -w "%{http_code}\n" "https://www.tiktok.com/@$u"; grep -o '"videoCount":[0-9]*\|"followerCount":[0-9]*\|"uniqueId":"[^"]*"' t.html | head -3; grep -c createTime t.html || true
-          done
-          echo "== bili view"; curl -s -m 30 -A "$UA" "https://api.bilibili.com/x/web-interface/view?bvid=BV1jtmUzKEoH" | head -c 300; echo
-          echo "== bili list"; curl -s -m 30 -A "$UA" -H "Referer: https://space.bilibili.com/" "https://api.bilibili.com/x/series/recArchivesByKeywords?mid=3747595438525427&keywords=&ps=5" | head -c 600; echo
+          for n in 1 2 3; do curl -s -m 30 -o y.xml -w "rss %{http_code}\n" "https://www.youtube.com/feeds/videos.xml?channel_id=UCgPvfOkYxF6GB9fHiTNEZHQ"; sleep 4; done; grep -o "<published>[^<]*" y.xml | head -4
+          curl -s -m 30 -o p.xml -w "rss-playlist %{http_code}\n" "https://www.youtube.com/feeds/videos.xml?playlist_id=UUgPvfOkYxF6GB9fHiTNEZHQ"; grep -o "<published>[^<]*" p.xml | head -3
+          curl -s -m 30 -A "$UA" -c c.txt -o /dev/null -w "bili home %{http_code}\n" https://www.bilibili.com/
+          curl -s -m 30 -A "$UA" -b c.txt https://api.bilibili.com/x/frontend/finger/spi -o f.json; B3=$(python3 -c "import json;print(json.load(open('f.json'))['data']['b_3'])" 2>/dev/null); echo "buvid ${B3:0:6}"
+          curl -s -m 30 -A "$UA" -b "buvid3=$B3" -H "Referer: https://www.bilibili.com/" "https://api.bilibili.com/x/web-interface/view?bvid=BV1jtmUzKEoH" | head -c 200; echo
+          curl -s -m 30 -A "$UA" -b "buvid3=$B3" -H "Referer: https://space.bilibili.com/" "https://api.bilibili.com/x/space/arc/search?mid=3747595438525427&ps=5" | head -c 200; echo
+          curl -s -m 30 -A "$UA" -w "\nplayer %{http_code}\n" "https://api.bilibili.com/x/player/pagelist?bvid=BV1jtmUzKEoH" | tail -c 300
+          curl -s -m 30 -A "$UA" "https://api.bilibili.com/x/web-interface/card?mid=3747595438525427" | head -c 400; echo
+          curl -s -m 30 -A "$UA" -o t.html https://www.tiktok.com/@hironori_suzuki_drums; grep -o '"videoCount":[0-9]*' t.html | head -1

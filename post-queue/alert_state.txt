@@ -24,3 +24,7 @@ preview_2026-12-25|2026-12-25_1005_instagram_trial.json|live
 preview_2026-12-25|2026-12-25_1200_instagram_reel.json|live
 2026-12-24_1900_facebook_xiLDqnBKwbo.json|fb_status
 eod_ran|2026-12-24
+gap_fb|01/01（1本）
+watch|stall_tiktok|2026-12-25
+watch|ok_youtube|2026-12-25
+watch|gap_instagramストーリー|2026-12-25

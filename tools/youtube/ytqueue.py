@@ -2,7 +2,7 @@
 """YouTubeのアップと予約（試作。Macで動かす）。鈴木さんの動画と題名のOKが付いた1件を、1回だけ上げる。
 仕事の置き場（JSON1件）：{"file": 動画, "title": 題名, "desc_file": 説明, "publish_at": "2027-01-04T12:00:00+09:00",
                         "ok_video": OKの記録, "ok_title": OKの記録, "ok_sha1": OKした動画の指紋, "ok_text": OKした題名・説明・日時の指紋}
-指紋は OK を押したときに python3 ytqueue.py --fingerprint 仕事.json で作って書き足す。
+指紋は OK を押したときに作る。動画編集アプリからは add(仕事フォルダ, 動画, 下書き, OKの記録) を1回呼ぶだけでよい。
 二重に上げない仕組み：上げる前に台帳に印を付ける。送ったかもしれない失敗は、自動では二度と上げない。
 使い方: python3 tools/youtube/ytqueue.py --init 台帳.json        （最初の1回だけ）
         python3 tools/youtube/ytqueue.py 仕事フォルダ 台帳.json 道具(yt_api.py)"""
@@ -83,6 +83,44 @@ def problem(job, now):
     if text_print(job) != job["ok_text"]:
         return "OKのあとに題名・説明・日時が変わっている"
     return None
+
+
+def add(folder, video, item, ok):
+    """動画編集アプリのOKボタンから呼ぶ。下書き1件 {"at": "2027-01-04T19:00", "title": 題名, "text": 説明} を仕事にする。
+    指紋はこの場（OKを押したとき）に作る。戻り値は仕事の名前。出せないものは ValueError で、何も置かない。"""
+    title, desc = str(item.get("title") or "").strip(), str(item.get("text") or item.get("caption") or "").strip()
+    at = str(item.get("at") or "").strip()
+    if not title or not desc:
+        raise ValueError("YouTubeは題名と説明の両方が要ります（予約に入れていません）")
+    if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", at):
+        at += ":00+09:00"
+    os.makedirs(folder, exist_ok=True)
+    stem = re.sub(r"[^\w\-]", "_", os.path.splitext(os.path.basename(video))[0])[:60] + "_" + re.sub(r"\D", "", at)[:12]
+    path, desc_file = os.path.join(folder, stem + ".json"), os.path.join(folder, stem + ".desc.txt")
+    job = {"file": os.path.abspath(video), "title": title, "desc_file": os.path.abspath(desc_file), "publish_at": at,
+           "ok_video": ok, "ok_title": ok, "ok_sha1": digest(video)}
+    job["ok_text"] = hashlib.sha1("\n".join([title, desc, at]).encode()).hexdigest()
+    if os.path.exists(path):
+        old = load(path, {})
+        if all(old.get(k) == job[k] for k in ("ok_sha1", "ok_text")):
+            return stem + ".json"       # もう置いてある（OKの押し直し）
+        raise ValueError(f"同じ名前で中身の違う仕事がもうあります（{stem}.json）")
+    with open(desc_file, "w", encoding="utf-8") as f:
+        f.write(desc)
+    why = problem(job, dt.datetime.now(dt.timezone(dt.timedelta(hours=9))))
+    if why:
+        os.remove(desc_file)
+        raise ValueError(why)
+    save(path, job)
+    return stem + ".json"
+
+
+QUIET = ("済み", "ほかの回が動いているので何もしない", "上げた ")
+
+
+def alerts(results):
+    """知らせる必要がある結果だけ。"""
+    return [(n, m) for n, m in results if not m.startswith(QUIET)]
 
 
 def real_upload(tool, job):
@@ -181,5 +219,11 @@ if __name__ == "__main__":
         print(json.dumps({"ok_sha1": digest(job["file"]), "ok_text": text_print(job)}))
         sys.exit(0)
     folder, ledger_path, tool = sys.argv[1:4]
-    for n, m in run(folder, ledger_path, lambda j: real_upload(tool, j)):
+    results = run(folder, ledger_path, lambda j: real_upload(tool, j))
+    for n, m in results:
         print(n, m)
+    # 裏方モニターが読む1行（同じ場所の ytqueue_状態.txt）
+    bad = alerts(results)
+    line = f"{dt.datetime.now():%m/%d %H:%M} " + (f"要確認 {len(bad)}件：{bad[0][0]} {bad[0][1]}" if bad else "問題なし")
+    with open(os.path.join(os.path.dirname(os.path.abspath(ledger_path)), "ytqueue_状態.txt"), "w", encoding="utf-8") as f:
+        f.write(line[:160] + "\n")

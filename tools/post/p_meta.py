@@ -159,6 +159,12 @@ def facebook(it):
     return {"id": pid, "url": f"https://www.facebook.com/{pid}"}
 
 
+def video_status(vid):
+    """FBに出した動画の処理の様子（ready / processing / error / expired）。読むだけ。"""
+    r = _call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": page_token()})
+    return (r.get("status") or {}).get("video_status")
+
+
 # ---------- Threads ----------
 STORE = "/post-bot/threads_token.json"
 

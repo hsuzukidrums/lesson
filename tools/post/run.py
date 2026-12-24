@@ -38,6 +38,7 @@ def parse_at(s):
 
 
 BROKEN = {}  # 読めなかった予約ファイル {名前: 理由}。ほかの予約は止めない
+WAIT_STEP = 300  # 待つ間に予約を読み直す間隔（秒）
 RETRY_MAX = 2  # 投稿の送信より前の失敗だけ、この回数までやり直す
 
 
@@ -391,6 +392,49 @@ def end_of_day(items, t):
     alert_new(f"今日（{d[5:7]}/{d[8:]}）の分で出ていないもの：", bad, t, who="今日の確かめ")
 
 
+FB_CHECKED = "fb_status"  # alert_state.txt の印の頭
+
+
+def fb_status(t):
+    """FBに出した動画が、FBの中で本当に見られる形になったかを読むだけ（投稿はしない）。
+    出して30分〜3日の動画だけ。ready になったら印を付けて二度と聞かない。"""
+    try:
+        seen = set(open(ALERT_STATE, encoding="utf-8").read().split("\n"))
+    except OSError:
+        seen = set()
+    ok = []
+    for p in sorted(glob.glob(os.path.join(DONE, "*_facebook_*.json"))):
+        name = os.path.basename(p)
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+            r = d.get("result") or {}
+            if d.get("kind") != "video" or r.get("status") != "posted" or not r.get("id"):
+                continue
+            age = t - parse_at(r["posted_at"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if f"{name}|{FB_CHECKED}" in seen or not dt.timedelta(minutes=30) <= age <= dt.timedelta(days=3):
+            continue
+        try:
+            import p_meta
+            s = p_meta.video_status(r["id"])
+        except Exception as e:  # noqa: BLE001
+            print(f"FBの動画の様子を読めない {name}（{type(e).__name__}）")
+            if age > dt.timedelta(hours=6):
+                alert(name, "fb_unread", "FBに渡しましたが、見られる形になったか6時間たっても確かめられません。ページで確かめてください", t)
+            continue
+        if s == "ready":
+            ok.append(f"{name}|{FB_CHECKED}")
+        elif s in ("error", "expired"):
+            alert(name, "fb_error", "FBの中で動画の処理に失敗しました。ページに出ていません。出し直しが要ります（自動では出し直しません）", t)
+            ok.append(f"{name}|{FB_CHECKED}")
+        elif age > dt.timedelta(hours=2):
+            alert(name, "fb_slow", "FBの動画の処理が2時間たっても終わっていません。ページで確かめてください", t)
+    if ok:
+        with open(ALERT_STATE, "a", encoding="utf-8") as f:
+            f.write("".join(k + "\n" for k in ok))
+
+
 def space_check(t):
     try:
         r = media_mod().space_ratio()
@@ -408,7 +452,7 @@ def main():
     dry = "--dry-run" in sys.argv
     items = load_items()
     if not check and not dry:
-        for f in (horizon, preview):
+        for f in (horizon, preview, fb_status):
             try:
                 f(items, now())
             except Exception as e:  # noqa: BLE001
@@ -438,17 +482,23 @@ def main():
     # その時刻まで1回だけ待ち、出す直前に GitHub の最新の予約を読み直して出す（待つ間に消した・直した予約が効く）
     if "--wait" in sys.argv and not dry:
         lim = int(sys.argv[sys.argv.index("--wait") + 1])
-        soon = [parse_at(it["at"]) for p, it in items if os.path.exists(p) and not rules.check(it)
-                and now() < parse_at(it["at"]) <= now() + dt.timedelta(minutes=lim)]
-        if soon:
+        end, cur = now() + dt.timedelta(minutes=lim), items
+        while True:
+            soon = [parse_at(it["at"]) for p, it in cur if os.path.exists(p) and not rules.check(it)
+                    and now() < parse_at(it["at"]) <= end]
+            if not soon:
+                break
             wait = (min(soon) - now()).total_seconds()
             print(f"{min(soon):%H:%M} の予約まで {int(wait // 60)}分待ちます", flush=True)
-            time.sleep(max(0, wait) + 5)
+            time.sleep(min(max(0, wait) + 5, WAIT_STEP))  # 途中で足した早い予約を拾えるよう、5分ごとに読み直す
             fresh = reload_from_origin()
-            if fresh is None:
-                print("最新の予約を読めないので、待った分は出さずに次の回へ")
-            else:
-                failed += process(fresh, dry, used, failed_media)
+            if fresh is None:  # 読めない：古い予約では出さない。予約の時刻を過ぎていれば次の回へ
+                if now() >= min(soon):
+                    print("最新の予約を読めないので、待った分は出さずに次の回へ")
+                    break
+                continue
+            cur = fresh
+            failed += process(cur, dry, used, failed_media)
     if not dry:
         try:
             end_of_day(load_items(), now())
@@ -480,7 +530,7 @@ def reload_from_origin():
 def x_balance(it, e, t):
     """Xの利用残高切れ。買い足しは鈴木さんの判断（こちらでは何も買わない）。"""
     if it["platform"] == "x" and re.search(r"(error|HTTP|status)\D{0,3}402|402 Payment|credits? (are )?depleted", str(e), re.I):
-        alert("x_balance", "402", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
+        alert("x_balance", f"402_{t:%Y-%m-%d}", "Xの利用残高が切れました（402）。買い足しは鈴木さんの判断です。本人Xの投稿は止まっています", t)
 
 
 def process(items, dry, used, failed_media):

@@ -19,6 +19,8 @@ def parse(page):
     if st != "OK":
         return {"error": f"再生できない（{st}）"}
     tr = p.get("captions", {}).get("playerCaptionsTracklistRenderer", {}).get("captionTracks", [])
+    if not p.get("streamingData", {}).get("adaptiveFormats"):
+        return {"error": "音声の一覧がない"}      # 「吹き替えなし」と取り違えない
     au = {f["audioTrack"]["id"]: bool(f["audioTrack"].get("isAutoDubbed"))
           for f in p.get("streamingData", {}).get("adaptiveFormats", []) if f.get("audioTrack")}
     return {"ja_auto": any(t["languageCode"].startswith("ja") and t.get("kind") == "asr" for t in tr),
@@ -33,6 +35,7 @@ def fetch(vid):
         return f.read().decode("utf-8", "replace")
 
 
+LIMIT_SEC = 2100      # 整理係は2400秒で打ち切る。その前に自分で終わって記録を残す
 NEW = "https://raw.githubusercontent.com/hsuzukidrums/lesson/main/stats/youtube_videos.csv"
 
 
@@ -60,12 +63,16 @@ def main(ids, out, weekly=False, limit=0):
     sp = os.path.join(out, "summary.txt")
     if weekly and os.path.exists(sp) and time.time() - os.path.getmtime(sp) < 6 * 86400:
         return
-    old = json.load(open(rp)) if os.path.exists(rp) else {}
-    new, ch, bad = {}, [], 0
+    try:
+        old = json.load(open(rp, encoding="utf-8"))
+    except (OSError, ValueError):      # はじめて、または書きかけで壊れている。壊れたままだと毎回止まるので、空から始める
+        old = {}
+    new, ch, bad, got = {}, [], 0, 0
     todo = list(videos(ids).items())
+    todo.sort(key=lambda v: old.get(v[0], {}).get("at", 0))      # 前に見てから長いものから。途中で止まっても、次は残りから見られる
     if limit:
         todo = todo[:limit]
-    stopped = False
+    stopped, end = False, time.time() + LIMIT_SEC
     for vid, title in todo:
         try:
             page = fetch(vid)
@@ -76,24 +83,29 @@ def main(ids, out, weekly=False, limit=0):
         except Exception as e:
             r = {"error": str(e)[:80]}
         bad = bad + 1 if "error" in r else 0
+        got += "error" not in r
         if "error" in r:                      # 読めないときは前回の結果を残し、「無い」とは書かない
             r = {**old.get(vid, {}), **r}
-        new[vid] = {**r, "title": title}
+        new[vid] = {**r, "title": title, "at": int(time.time())}
         o = old.get(vid)
         for k in ("ja_auto", "ja_made", "en_autodub"):
             if o and k in o and k in r and o[k] != r[k]:
                 ch.append(f"{vid}\t{k}\t{o[k]} -> {r[k]}\t{title}")
-        if bad >= 5:                          # 続けて5本読めなければ、止められたとみて終わる
-            ch.append("続けて5本読めなかったので途中で止めた")
+        if bad >= 5 or time.time() > end:     # 続けて5本読めなければ、止められたとみて終わる。時間切れでも、ここまでの分は残す
             new, stopped = {**old, **new}, True
             break
         time.sleep(1.5)
-    json.dump(new, open(rp, "w"), ensure_ascii=False, indent=1)
-    open(os.path.join(out, "changes.txt"), "w").write("\n".join(ch) + "\n" if ch else "")
+    with open(rp + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(new, f, ensure_ascii=False, indent=1)
+    os.replace(rp + ".tmp", rp)
+    with open(os.path.join(out, "changes.txt"), "a" if stopped else "w", encoding="utf-8") as f:
+        f.write("".join(x + "\n" for x in ch))
     ok = [v for v in new.values() if "error" not in v]
-    line = (f"{len(ok)}本を確認、読めない {len(new)-len(ok)}本／日本語の自動字幕なし {sum(not (v['ja_auto'] or v['ja_made']) for v in ok)}本"
+    line = (f"今回{got}本を確認（全部で{len(new)}本）、読めない {len(new)-len(ok)}本／日本語の自動字幕なし {sum(not (v['ja_auto'] or v['ja_made']) for v in ok)}本"
             f"／英語の自動吹き替えなし {sum(not v['en_autodub'] for v in ok)}本／変化 {len(ch)}件" + ("（途中で止まった）" if stopped else ""))
     open(sp, "w", encoding="utf-8").write(time.strftime("%m/%d ") + line + "\n")
+    if stopped:      # ネットがない朝などに1週間あけない。次の朝にもう一度見る
+        os.utime(sp, (time.time(), time.time() - 5.5 * 86400))
     print(line)
 
 

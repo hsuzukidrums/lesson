@@ -146,7 +146,7 @@ def check_youtube(state, plan, t):
                 say(t, f"yt_{vid}", "youtube", f"{d:%m/%d %H:%M}の動画がまだ公開されていません（https://youtu.be/{vid}。わざと取り下げたなら問題ありません）")
 
 
-def count_check(state, key, count, t, hours, label):
+def count_check(state, key, count, t, hours, label, plan=None):
     """公開の本数が hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。"""
     s = state.setdefault(key, {})
     if count is None:
@@ -167,7 +167,13 @@ def count_check(state, key, count, t, hours, label):
             s.pop("low")
     since = when(s.get("since"))
     if hours and since and t - since >= dt.timedelta(hours=hours):
-        say(t, f"stall_{key}", key, f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）")
+        msg = f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）"
+        todo = NONE
+        nxt = min((a for a in (when(x.get("at")) for x in plan or [] if x.get("ok", True)) if a and a > t), default=None)
+        if nxt:  # 予約が入っていれば、止まったままではないと分かるように書く
+            msg += f"。予約は入っていて、{nxt:%m/%d %H:%M}から再開の予定です"
+            todo = "鈴木さんの操作：なし"
+        say(t, f"stall_{key}", key, msg, todo)
 
 
 def page_count(url, pattern):
@@ -246,7 +252,7 @@ def main():
     failed = []
     for name, job in (("予約", lambda: check_queue(state, run.load_items(), t)),
                       ("YouTube", lambda: check_youtube(state, yt_plan, t)),
-                      ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画")),
+                      ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画", lists["tiktok"])),
                       ("ビリビリ", lambda: check_bili(state, page_count(BILI, r'"archive_count":(\d+)'), t)),
                       ("先の分", lambda: check_ahead(t, yt_plan, lists))):
         try:

@@ -111,8 +111,12 @@ def check_queue(state, items, t):
             if seen.get(res["id"]) == str(t.date()):
                 continue
             missing = meta_missing(res["id"])
-            if missing is None:
-                say(t, f"noread_{sns}", sns, "出した投稿が実際にあるかを確かめられません（記録では出ています）")
+            if missing is not None:
+                state.get("noread", {}).pop(sns, None)
+            if missing is None:  # 通信の一時的な失敗では言わない。3時間続いたときだけ
+                since = state.setdefault("noread", {}).setdefault(sns, t.isoformat(timespec="minutes"))
+                if t - when(since) >= dt.timedelta(hours=3):
+                    say(t, f"noread_{sns}", sns, "出した投稿が実際にあるかを確かめられません（記録では出ています）")
             elif not missing:
                 seen[res["id"]] = str(t.date())
             elif sns not in good and not good.setdefault(sns, known_good(state, sns, done, t)) or not good[sns]:
@@ -170,7 +174,10 @@ def count_check(state, key, count, t, hours, label, plan=None):
         msg = f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）"
         todo = NONE
         nxt = min((a for a in (when(x.get("at")) for x in plan or [] if x.get("ok", True)) if a and a > t), default=None)
-        if nxt:  # 予約が入っていれば、止まったままではないと分かるように書く
+        late = [a for a in (when(x.get("at")) for x in plan or [] if x.get("ok", True)) if a and since < a <= t - dt.timedelta(hours=1)]
+        if late:  # 予約の時刻を過ぎても増えていなければ「再開の予定」と言わない
+            msg += f"。予約していた{max(late):%m/%d %H:%M}の分も出ていません"
+        elif nxt:  # 予約が入っていれば、止まったままではないと分かるように書く
             msg += f"。予約は入っていて、{nxt:%m/%d %H:%M}から再開の予定です"
             todo = "鈴木さんの操作：なし"
         say(t, f"stall_{key}", key, msg, todo)

@@ -16,11 +16,12 @@ jobs:
           sys.path.insert(0, "tools/post")
           import run, watch
           t = run.now()
-          for d in sorted(run.done_items(), key=lambda d: str(d.get("at"))):
-              r = d.get("result") or {}
-              at = watch.when(d.get("at"))
-              if d.get("platform") in ("instagram", "facebook", "threads") and r.get("status") == "posted" and at and t - at <= dt.timedelta(days=4) and d.get("kind") != "story":
-                  print(d.get("at"), d.get("platform"), d.get("kind"), "見えない" if watch.meta_missing(r.get("id")) else "見える")
-          print("にせの番号:", "見えない" if watch.meta_missing("100000000000001") else "見える")
+          import p_meta
+          for i in ("1128627809665999", "17976661206099999", "999999999999999999"):
+              try:
+                  p_meta._call("GET", f"{p_meta.GRAPH}/{i}", {"fields": "id", "access_token": p_meta.page_token()}, timeout=30)
+                  print("結果", i, "返事あり")
+              except Exception as e:
+                  print("結果", i, type(e).__name__, str(e)[:300], "->", watch.meta_missing(i))
           PY
           python3 /tmp/p.py

@@ -13,13 +13,12 @@
 | 2026-12-23 | 20,800 | 8,267,234 | +17,692 | 481 |
 | 2026-12-24 | 20,800 | 8,277,600 | +10,366 | 484 |
 | 2026-12-25 | 20,800 | 8,281,166 | +3,566 | 489 |
+| 2026-12-26 | 20,800 | 8,295,380 | +14,214 | 491 |
 
 ## ショート（3分以内）　直近3週に公開
 
 | 公開（日本時間） | 動画 | 3日後 | 7日後 | 14日後 |
 |---|---|---|---|---|
-| 12/04 20:00 | https://youtu.be/bFwec7xY0TQ | — | — | 2,663 |
-| 12/04 21:00 | https://youtu.be/r5l1ub8PE-g | — | — | 1,702 |
 | 12/05 20:00 | https://youtu.be/4vPgLQjz57c | — | — | 2,243 |
 | 12/05 21:00 | https://youtu.be/H3ih49IaTyw | — | — | 1,338 |
 | 12/06 20:00 | https://youtu.be/OGS3MM2sbmw | — | — | 10,698 |
@@ -35,7 +34,7 @@
 | 12/10 19:00 | https://youtu.be/LgxgEBwA5to | — | 3,295 | 3,550 |
 | 12/11 12:00 | https://youtu.be/f2oVOr54c2s | — | 1,946 | 2,163 |
 | 12/11 19:00 | https://youtu.be/jDO5u2T4Zf0 | — | 2,662 | — |
-| 12/12 12:00 | https://youtu.be/XMlEFjIubVk | — | 1,987 | — |
+| 12/12 12:00 | https://youtu.be/XMlEFjIubVk | — | 1,987 | 2,044 |
 | 12/12 19:00 | https://youtu.be/E6EUWyYvtPI | — | 2,038 | — |
 | 12/13 12:00 | https://youtu.be/YMdDrKLEyZA | — | 1,806 | — |
 | 12/13 19:00 | https://youtu.be/PN1uwJwh08Y | — | 10,500 | — |
@@ -49,18 +48,20 @@
 | 12/17 19:00 | https://youtu.be/Pb6ui-3pNA8 | 3,065 | 3,881 | — |
 | 12/18 12:00 | https://youtu.be/pUYayyEYwW0 | 303 | 351 | — |
 | 12/18 19:00 | https://youtu.be/YFwcS-bTKC8 | 11,145 | 13,709 | — |
-| 12/19 12:00 | https://youtu.be/L9-umNM6Cfg | 1,295 | — | — |
-| 12/19 19:00 | https://youtu.be/RkSneFUk01A | 6,919 | — | — |
+| 12/19 12:00 | https://youtu.be/L9-umNM6Cfg | 1,295 | 1,390 | — |
+| 12/19 19:00 | https://youtu.be/RkSneFUk01A | 6,919 | 8,060 | — |
 | 12/20 12:00 | https://youtu.be/4pZvjnhSH1o | 3,810 | — | — |
 | 12/20 19:00 | https://youtu.be/RjkWVtaOZts | 4,335 | — | — |
 | 12/21 12:00 | https://youtu.be/9Hk9Wt5664M | 1,198 | — | — |
 | 12/21 19:00 | https://youtu.be/dxkQLOixb7k | 6,455 | — | — |
 | 12/22 12:00 | https://youtu.be/3P52FNGNfWo | 1,329 | — | — |
 | 12/22 19:00 | https://youtu.be/zp9euaeemu8 | 5,438 | — | — |
-| 12/23 12:00 | https://youtu.be/IKiOfQP-SAE | — | — | — |
-| 12/23 19:00 | https://youtu.be/IGcjdqiwq5Y | — | — | — |
+| 12/23 12:00 | https://youtu.be/IKiOfQP-SAE | 585 | — | — |
+| 12/23 19:00 | https://youtu.be/IGcjdqiwq5Y | 2,613 | — | — |
 | 12/24 12:00 | https://youtu.be/1wpKP16x8NY | — | — | — |
 | 12/24 19:00 | https://youtu.be/1FmMJxVwRL0 | — | — | — |
+| 12/25 12:00 | https://youtu.be/-6Zs8I3sfws | — | — | — |
+| 12/25 19:00 | https://youtu.be/Y2FYsiZB6Q0 | — | — | — |
 
 ## 長い動画　直近3週に公開
 
@@ -72,7 +73,7 @@
 
 | 時台 | 本数 | 中央値 |
 |---|---|---|
-| 12時 | 9 | 1,329 |
-| 19時 | 9 | 5,438 |
+| 12時 | 10 | 1,312 |
+| 19時 | 10 | 5,192 |
 
 登録者の増えた動画・流入元はStudioにしかないので、ここには入りません。

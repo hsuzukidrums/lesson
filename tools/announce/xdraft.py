@@ -81,6 +81,8 @@ def milestones(gig, days, today, history, exact_days):
         done_from = lo if t >= 7 else target - dt.timedelta(days=1)
         if not (lo <= today <= hi) or announced_between(history, gig["id"], done_from, hi):
             continue
+        if hi > today and announced_between(history, gig["id"], today - dt.timedelta(days=1), today):
+            continue            # 前の日に同じライブを出していれば、2日続けない（まだ出せる日が残っているので翌日に回す）
         if today == target:
             out.append((t, 0))
         elif today > target:

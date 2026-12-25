@@ -32,3 +32,5 @@ watch|gap_instagramストーリー|2026-12-25
 2026-12-25_1200_facebook_IGcjdqiwq5Y.json|fb_status
 2026-12-25_1900_facebook_zp9euaeemu8.json|fb_status
 eod_ran|2026-12-25
+gap_fb|01/02（2本）
+watch|ok_youtube|2026-12-26

@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "0 21 * * *"   # 6:00 JST
   workflow_dispatch:
+    inputs:
+      now: { description: "いまのインスタの数字だけ取る（毎朝の記録は書き換えない）", type: boolean, default: false }
 concurrency: { group: sns-check, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -11,7 +13,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event_name == 'push' && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
+        with: { ref: "${{ (github.event_name == 'push' || inputs.now) && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
       - name: 数字を取って基準を計算（読み取りだけ。結果はDropboxの非公開の場所へ）
         env:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
@@ -19,4 +21,4 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python3 tools/sns/daily_check.py
+        run: python3 tools/sns/${{ inputs.now && 'now_check.py' || 'daily_check.py' }}

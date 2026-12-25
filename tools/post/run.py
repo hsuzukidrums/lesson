@@ -312,11 +312,10 @@ def preview(items, t):
         cfg = json.load(open(os.path.join(ROOT, "post-queue", "fb_sync.json"), encoding="utf-8"))
         if cfg.get("story") and d not in skip_days():
             st = json.load(open(os.path.join(HERE, "story_plan.json"), encoding="utf-8")).get(d)
-            if not st:
-                add("story_none", "ストーリーの予定がない")
-            elif not st.get("ok") or (st.get("media") and not st.get("checked")):
+            # 予定がない日は知らせない（ストーリーの再利用は12/27で終わり。2026-12-25 鈴木さん）
+            if st and (not st.get("ok") or (st.get("media") and not st.get("checked"))):
                 add("story_ok", "ストーリーの予定にOKか確認の印がない")
-            elif st.get("media") and not has(st["media"]):
+            elif st and st.get("media") and not has(st["media"]):
                 add("story_media", "ストーリーの動画がDropboxにない")
     except (OSError, ValueError):
         add("story_read", "ストーリーの予定を読めない")

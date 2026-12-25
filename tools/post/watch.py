@@ -229,21 +229,21 @@ def check_bili(state, count, t):
         say(t, "stall_bilibili", "bilibili", f"{slot:%m/%d %H:%M}の回が出ていません（公開の動画{count}本のまま）")
 
 
-def ahead(t, sns, rows, daily=True, label=""):
+def ahead(t, sns, rows, daily=True):
     """rows=[(時刻, OKか[, 完成しているか])]。5日先までの空きと、3日先までのOK待ち・未完成。"""
     today = t.date()
     skip = run.skip_days()
     have = {r[0].date() for r in rows}
     gaps = [d for d in (today + dt.timedelta(days=i) for i in range(1, 6)) if daily and d not in have and str(d) not in skip]
     if gaps:
-        say(t, f"gap_{sns}{label}", sns, label + "予約がない日：" + "、".join(f"{d:%m/%d}" for d in gaps), "鈴木さんの操作：動画を見せられたらOKの返事")
+        say(t, f"gap_{sns}", sns, "予約がない日：" + "、".join(f"{d:%m/%d}" for d in gaps), "鈴木さんの操作：動画を見せられたらOKの返事")
     soon = [r for r in rows if t <= r[0] and (r[0].date() - today).days <= 3]
     unready = sorted({r[0].date() for r in soon if len(r) > 2 and not r[2]})
     if unready:
-        say(t, f"ready_{sns}{label}", sns, label + "動画がまだ完成していない日：" + "、".join(f"{d:%m/%d}" for d in unready))
+        say(t, f"ready_{sns}", sns, "動画がまだ完成していない日：" + "、".join(f"{d:%m/%d}" for d in unready))
     wait = sorted({r[0].date() for r in soon if not r[1]})
     if wait:
-        say(t, f"ok_{sns}{label}", sns, label + "OK待ちのままの日：" + "、".join(f"{d:%m/%d}" for d in wait), "鈴木さんの操作：OKの返事")
+        say(t, f"ok_{sns}", sns, "OK待ちのままの日：" + "、".join(f"{d:%m/%d}" for d in wait), "鈴木さんの操作：OKの返事")
 
 
 def check_ahead(t, yt_plan, lists):
@@ -255,14 +255,6 @@ def check_ahead(t, yt_plan, lists):
         if sns == "youtube":
             rows += [(when(x.get("at")), True, True) for x in (yt_plan or [])]
         ahead(t, sns, [r for r in rows if r[0]], daily=sns != "bilibili")
-    try:
-        if not json.load(open(os.path.join(run.ROOT, "post-queue", "fb_sync.json"), encoding="utf-8")).get("story"):
-            return  # ストーリーの仕組みを止めている間は言わない
-        st = json.load(open(os.path.join(run.HERE, "story_plan.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    rows = [(when(f"{d}T19:07"), bool(v.get("ok"))) for d, v in st.items()]
-    ahead(t, "instagram", [(a, ok) for a, ok in rows if a], label="ストーリー")
 
 
 def main():

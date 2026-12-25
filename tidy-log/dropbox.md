@@ -18,3 +18,9 @@
 
 ## 2026-12-25 05:41 空けた 0.0MB / 使用 1.62GB / 2.1GB（75%） ⚠ 7割を超えています
 
+## 2026-12-26 05:38 空けた 0.6MB / 使用 1.49GB / 2.1GB（70%）
+- 消去 /sns_queue/threads_lG1H4f-Em3o.jpg（0.1MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_Vn-Fyv2LuL4.jpg（0.2MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_6Ae3zs33sOI.jpg（0.1MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_cBftPvu70I8.jpg（0.2MB、使い終わった静止画の写し）
+

@@ -23,6 +23,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Sa
 TIKTOK = "https://www.tiktok.com/@hironori_suzuki_drums"
 BILI = "https://api.bilibili.com/x/web-interface/card?mid=3747595438525427"
 LATE = dt.timedelta(hours=1)
+LAG = dt.timedelta(hours=24)  # TikTokの公開の本数は、出たあと半日以上おくれて増えることがある（12/24の分は12/25 3時台に反映）
 NAMES = {"instagram": "インスタ", "facebook": "Facebook", "threads": "Threads", "x": "本人X",
          "youtube": "YouTube", "tiktok": "TikTok", "bilibili": "ビリビリ"}
 NONE = "鈴木さんの操作：なし（担当が直す）"
@@ -151,7 +152,8 @@ def check_youtube(state, plan, t):
 
 
 def count_check(state, key, count, t, hours, label, plan=None):
-    """公開の本数が hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。"""
+    """予約の時刻から丸1日たっても公開の本数がふえなければ知らせる（hours=0 は本数を覚えるだけ）。
+    予約の一覧がないときは hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。"""
     s = state.setdefault(key, {})
     if count is None:
         s.setdefault("blind", t.isoformat(timespec="minutes"))
@@ -170,17 +172,23 @@ def count_check(state, key, count, t, hours, label, plan=None):
             s["count"] = count
             s.pop("low")
     since = when(s.get("since"))
-    if hours and since and t - since >= dt.timedelta(hours=hours):
-        msg = f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）"
-        todo = NONE
-        nxt = min((a for a in (when(x.get("at")) for x in plan or [] if x.get("ok", True)) if a and a > t), default=None)
-        late = [a for a in (when(x.get("at")) for x in plan or [] if x.get("ok", True)) if a and since < a <= t - dt.timedelta(hours=1)]
-        if late:  # 予約の時刻を過ぎても増えていなければ「再開の予定」と言わない
-            msg += f"。予約していた{max(late):%m/%d %H:%M}の分も出ていません"
-        elif nxt:  # 予約が入っていれば、止まったままではないと分かるように書く
-            msg += f"。予約は入っていて、{nxt:%m/%d %H:%M}から再開の予定です"
-            todo = "鈴木さんの操作：なし"
-        say(t, f"stall_{key}", key, msg, todo)
+    if not hours or not since:
+        return
+    # 予約の時刻を覚えておく（一覧は「これから出る分」だけに書き直されるので、過ぎた分はここに残す）
+    due = set(s.get("due", []))
+    if plan is not None:
+        now = {x.get("at") for x in plan if x.get("ok", True) and when(x.get("at"))}
+        due = {a for a in due if when(a) <= t} | now  # 先の分で一覧から消えたものは、取り下げ・変更とみなす
+    due = sorted((a for a in due if when(a) > since), key=when)  # 本数が増えたより前の分は、出たとみなす
+    if due:
+        s["due"] = due
+    else:
+        s.pop("due", None)
+    late = [when(a) for a in due if when(a) <= t - LAG]
+    if late:
+        say(t, f"stall_{key}", key, f"{min(late):%m/%d %H:%M}に予約していた分が、丸1日たっても出たと確かめられません（公開{label}{count}本のまま）")
+    elif plan is None and not due and t - since >= dt.timedelta(hours=hours):  # 予約の一覧がないときは本数だけで見る
+        say(t, f"stall_{key}", key, f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）")
 
 
 def page_count(url, pattern):

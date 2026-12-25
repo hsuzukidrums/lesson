@@ -76,8 +76,10 @@ def milestones(gig, days, today, history, exact_days):
     for t in ts:
         target = gig["_d"] - dt.timedelta(days=t)
         lo, hi = target - dt.timedelta(days=SHIFT), target + dt.timedelta(days=SHIFT)
-        # 目安の前日〜2日後に出していれば済み（2日前に出したものは別の告知として数える）
-        if not (lo <= today <= hi) or announced_between(history, gig["id"], target - dt.timedelta(days=1), hi):
+        # 目安の前日〜2日後に出していれば済み。1週間前より早い目安は、2日前に前倒しで出した分も済みにする
+        # （12/25に前倒しで出した2週間前の告知が、翌日もう一度選ばれた）
+        done_from = lo if t >= 7 else target - dt.timedelta(days=1)
+        if not (lo <= today <= hi) or announced_between(history, gig["id"], done_from, hi):
             continue
         if today == target:
             out.append((t, 0))

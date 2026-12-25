@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/IGcjdqiwq5Y.mov",
  "keep": false,
  "ok": "cmsg_014uYHzasiiMhVoX92aXRruMP8vPA1exzpVzCeDxarXdb9",
- "yt": "IGcjdqiwq5Y"
+ "yt": "IGcjdqiwq5Y",
+ "result": {
+  "id": "1635436308613447",
+  "url": "https://www.facebook.com/100347286253225/videos/1635436308613447",
+  "status": "posted",
+  "posted_at": "2026-12-25T12:00+09:00"
+ }
 }

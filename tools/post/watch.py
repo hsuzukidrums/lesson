@@ -151,10 +151,29 @@ def check_youtube(state, plan, t):
                 say(t, f"yt_{vid}", "youtube", f"{d:%m/%d %H:%M}の動画がまだ公開されていません（https://youtu.be/{vid}。わざと取り下げたなら問題ありません）")
 
 
+def remember(s, plan, t):
+    """予約の時刻を覚えておく（一覧は「これから出る分」だけに書き直されるので、過ぎた分はここに残す）。"""
+    due = set(s.get("due", []))
+    if plan is not None:
+        now = {x.get("at") for x in plan if x.get("ok", True) and when(x.get("at"))}
+        since = when(s.get("since")) or t
+        due = {a for a in due if when(a) <= t or a in now} | {a for a in now if when(a) > since}  # 先の分で一覧から消えたものは、取り下げ・変更とみなす
+        s["due"] = sorted(due, key=when)
+    return sorted(due, key=when)
+
+
+def settle(due, n, t, told=None):
+    """本数が n 本ふえたとき、過ぎた予約を古い順に n 本だけ「出た」とみなす（1日2本のうち1本だけ止まっても気づくため）。
+    told（知らせた分の最後の時刻）までは、もう知らせてあるので、数に入れずに外す。"""
+    past = [a for a in due if when(a) <= t and not (told and when(a) <= told)]
+    return past[n:] + [a for a in due if when(a) > t]
+
+
 def count_check(state, key, count, t, hours, label, plan=None):
     """予約の時刻から丸1日たっても公開の本数がふえなければ知らせる（hours=0 は本数を覚えるだけ）。
     予約の一覧がないときは hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。"""
     s = state.setdefault(key, {})
+    due = remember(s, plan, t) if hours else []
     if count is None:
         s.setdefault("blind", t.isoformat(timespec="minutes"))
         if t - when(s["blind"]) >= dt.timedelta(hours=24):
@@ -162,6 +181,7 @@ def count_check(state, key, count, t, hours, label, plan=None):
         return
     s.pop("blind", None)
     if s.get("count") is None or count > s["count"]:
+        due = settle(due, count - s["count"] if s.get("count") is not None else len(due), t, when(s.get("told")))
         s.update(count=count, since=t.isoformat(timespec="minutes"))
         s.pop("low", None)
     elif count == s["count"]:
@@ -174,19 +194,13 @@ def count_check(state, key, count, t, hours, label, plan=None):
     since = when(s.get("since"))
     if not hours or not since:
         return
-    # 予約の時刻を覚えておく（一覧は「これから出る分」だけに書き直されるので、過ぎた分はここに残す）
-    due = set(s.get("due", []))
-    if plan is not None:
-        now = {x.get("at") for x in plan if x.get("ok", True) and when(x.get("at"))}
-        due = {a for a in due if when(a) <= t} | now  # 先の分で一覧から消えたものは、取り下げ・変更とみなす
-    due = sorted((a for a in due if when(a) > since), key=when)  # 本数が増えたより前の分は、出たとみなす
-    if due:
-        s["due"] = due
-    else:
-        s.pop("due", None)
+    s["due"] = due
+    if not due:
+        s.pop("due")
     late = [when(a) for a in due if when(a) <= t - LAG]
     if late:
-        say(t, f"stall_{key}", key, f"{min(late):%m/%d %H:%M}に予約していた分が、丸1日たっても出たと確かめられません（公開{label}{count}本のまま）")
+        s["told"] = max(late).isoformat(timespec="minutes")
+        say(t, f"stall_{key}", key, f"{max(late):%m/%d %H:%M}までの予約のうち{len(late)}本が、丸1日たっても出たと確かめられません（公開{label}{count}本。出た動画を消したときも、この知らせが出ることがあります）")
     elif plan is None and not due and t - since >= dt.timedelta(hours=hours):  # 予約の一覧がないときは本数だけで見る
         say(t, f"stall_{key}", key, f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）")
 

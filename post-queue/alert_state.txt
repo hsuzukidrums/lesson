@@ -39,3 +39,4 @@ dropbox|2026-12-26
 gap_fb|01/01（2本）
 2026-12-26_1200_facebook_1FmMJxVwRL0.json|fb_status
 watch|stall_tiktok|2026-12-26
+2026-12-26_1900_facebook_1zaWQdbtQKg.json|fb_status

@@ -37,3 +37,4 @@ watch|ok_youtube|2026-12-26
 dropbox|2026-12-26
 2026-12-26_0900_facebook_dxkQLOixb7k.json|fb_status
 gap_fb|01/01（2本）
+2026-12-26_1200_facebook_1FmMJxVwRL0.json|fb_status

@@ -33,6 +33,16 @@ def main():
             "reach": total(ig, "reach", a, b, "follow_type,media_product_type"),
             "profile_views": total(ig, "profile_views", a, b),
         }
+    # フォロワーと反応した人の国、フォロワーがいる時間帯（Metaが返す分だけ）
+    def raw(**q):
+        try:
+            return d.ig_get(f"{ig}/insights", **q).get("data", [])
+        except Exception as e:
+            return {"error": str(e)[:200]}
+
+    out["country"] = {m: raw(metric=m, period="lifetime", metric_type="total_value", breakdown="country", timeframe="this_month")
+                      for m in ("follower_demographics", "engaged_audience_demographics")}
+    out["online"] = raw(metric="online_followers", period="lifetime", since=int((day0 - dt.timedelta(days=8)).timestamp()), until=int(day0.timestamp()))
     posts, after = [], None
     for _ in range(8):
         q = dict(fields="id,caption,timestamp,media_product_type,permalink,like_count,comments_count", limit=50)

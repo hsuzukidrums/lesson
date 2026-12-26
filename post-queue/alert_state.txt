@@ -41,3 +41,4 @@ gap_fb|01/01（2本）
 watch|stall_tiktok|2026-12-26
 2026-12-26_1900_facebook_1zaWQdbtQKg.json|fb_status
 eod_ran|2026-12-26
+dropbox|2026-12-26-full

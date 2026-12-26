@@ -42,3 +42,7 @@ watch|stall_tiktok|2026-12-26
 2026-12-26_1900_facebook_1zaWQdbtQKg.json|fb_status
 eod_ran|2026-12-26
 dropbox|2026-12-26-full
+gap_reel|01/03
+gap_fb|01/03（1本）
+horizon_本人Xのライブ映像|2026-12-27
+watch|gone_18009962112009860|2026-12-27

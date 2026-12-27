@@ -51,3 +51,6 @@ dropbox|2026-12-27
 2026-12-27_1200_facebook_NCw_58WlRhA.json|fb_status
 2026-12-27_1900_facebook_1wpKP16x8NY.json|fb_status
 eod_ran|2026-12-27
+gap_fb|01/04（0本）
+horizon_本人Xのライブ映像|2026-12-28
+watch|gone_18009962112009860|2026-12-28

@@ -7,7 +7,7 @@ KINDS = {
     "instagram": {"reel", "trial", "story", "image"},
     "facebook": {"video", "text", "photo"},
     "threads": {"text", "image", "video"},
-    "x": {"text", "video"},
+    "x": {"text", "video", "image"},
 }
 NEEDS_MEDIA = {"reel", "trial", "story", "image", "video", "photo"}
 JP = re.compile(r"[぀-ヿ㐀-䶿一-鿿＀-￯　-〿]")  # かな・漢字・全角（かっこ・コロン・数字など U+FF00〜FFEF）
@@ -188,4 +188,8 @@ def _check(it):
             e.append("本人Xのライブ告知は朝8時台に出す決まり")
     if p == "x" and k == "video" and not (it.get("media") or "").lower().endswith(".mp4"):
         e.append("X の動画は mp4")
+    if p == "x" and k == "image" and not re.search(r"\.(jpe?g|png)$", it.get("media") or "", re.I):
+        e.append("X の画像は jpg か png")
+    if it.get("reply_to") and not (p == "x" and k == "text" and re.fullmatch(r"\d{10,25}", str(it["reply_to"]))):
+        e.append("reply_to は本人Xの文だけの投稿で、返信先の投稿の番号を書く")
     return e

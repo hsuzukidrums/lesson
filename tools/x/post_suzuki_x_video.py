@@ -44,10 +44,10 @@ def check_video(path):
         info = "（ffprobe で中身は確認できず）"
     return f"動画 {mb:.1f}MB{info}"
 
-def upload(path):
+def upload(path, mtype="video/mp4", category="tweet_video"):
     size = os.path.getsize(path)
     d = call("POST", f"{API}/media/upload/initialize",
-             json.dumps({"media_type": "video/mp4", "total_bytes": size, "media_category": "tweet_video"}).encode(),
+             json.dumps({"media_type": mtype, "total_bytes": size, "media_category": category}).encode(),
              "application/json")
     mid = d["data"]["id"]
     with open(path, "rb") as f:

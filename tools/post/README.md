@@ -9,7 +9,7 @@ Claude は「OKが出た時に予約を1件置く」だけで、時刻に起き�
 | インスタ | reel（通常リール）/ trial（トライアル、手動切り替え）/ story / image | META_PAGE_TOKEN + Dropbox |
 | Facebookページ | video / text / photo | META_PAGE_TOKEN + Dropbox |
 | Threads | text / image / video（reply で返信も） | THREADS_TOKEN + Dropbox |
-| 本人X | text / video（reply で返信も） | SUZUKI_X_*（+ 動画は Dropbox） |
+| 本人X | text / video / image（reply で返信も。text は `reply_to` に投稿の番号を書くと、前の投稿への返信になる） | SUZUKI_X_*（+ 動画は Dropbox） |
 
 まだ対応していないもの: YouTube（公式の仕組みは審査前だと非公開でしか上がらない）、TikTok（審査前は自分だけ見える投稿になる）、ビリビリ（公式の投稿の仕組みがない）。Facebookの**個人ページへのシェア**も公式の仕組みでは不可。
 

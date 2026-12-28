@@ -174,11 +174,12 @@ def remember(s, plan, t):
     return sorted(due, key=when)
 
 
-def settle(due, n, t, told=None):
+def settle(due, n, t, told=None, newest=False):
     """本数が n 本ふえたとき、過ぎた予約を古い順に n 本だけ「出た」とみなす（1日2本のうち1本だけ止まっても気づくため）。
-    told（知らせた分の最後の時刻）までは、もう知らせてあるので、数に入れずに外す。"""
+    told（知らせた分の最後の時刻）までは、もう知らせてあるので、数に入れずに外す。
+    newest：新しい順に外す。一覧で出てすぐ分かるときに使う。古い順だと、1本抜けても次の動画が穴をうめ、抜けに気づけない。"""
     past = [a for a in due if when(a) <= t and not (told and when(a) <= told)]
-    return past[n:] + [a for a in due if when(a) > t]
+    return (past[:max(0, len(past) - n)] if newest else past[n:]) + [a for a in due if when(a) > t]
 
 
 def tiktok_ids():
@@ -201,11 +202,18 @@ def tiktok_ids():
     return ids or None
 
 
-def new_videos(known, ids):
+def uploaded(vid):
+    """番号に入っている、アップした時刻。"""
+    return int(vid) >> 32
+
+
+def new_videos(known, ids, t=None):
     """前に見ていない番号のうち、見たことのある動画より前（新しい側）にあるものの数。
-    後ろに増えた分は、消したときに古い動画がくり上がったものなので数えない。"""
+    後ろに増えた分は、消したときに古い動画がくり上がったものなので数えない。
+    40日より前にアップした番号も数えない（古い動画を先頭に固定・公開に戻したもの。TikTokの予約は30日先まで）。"""
+    old = t.timestamp() - 40 * 86400 if t else 0
     last = max((i for i, v in enumerate(ids) if v in known), default=len(ids))
-    return sum(1 for v in ids[:last] if v not in known)
+    return sum(1 for v in ids[:last] if v not in known and not 0 < uploaded(v) < old)
 
 
 def count_check(state, key, count, t, hours, label, plan=None, ids=None):
@@ -229,9 +237,9 @@ def count_check(state, key, count, t, hours, label, plan=None, ids=None):
         s.pop("low", None)
         if ids:
             known = s.get("ids")
-            n = new_videos(set(known), ids) if known is not None else 0  # 初回は覚えるだけ
+            n = new_videos(set(known), ids, t) if known is not None else 0  # 初回は覚えるだけ
             if n:
-                due = settle(due, n, t, when(s.get("told")))
+                due = settle(due, n, t, when(s.get("told")), newest=True)
             if n or known is None:
                 s["since"] = t.isoformat(timespec="minutes")
             s["ids"] = (ids + [v for v in known or [] if v not in ids])[:200]

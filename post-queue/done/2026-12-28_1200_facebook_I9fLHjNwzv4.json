@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/I9fLHjNwzv4.mov",
  "keep": false,
  "ok": "鈴木さんOK 2026-12-23（shorts/schedule.json の記録。YouTubeもこの題で予約済み）",
- "yt": "I9fLHjNwzv4"
+ "yt": "I9fLHjNwzv4",
+ "result": {
+  "id": "1175097428608070",
+  "url": "https://www.facebook.com/100347286253225/videos/1175097428608070",
+  "status": "posted",
+  "posted_at": "2026-12-28T12:00+09:00"
+ }
 }

@@ -152,7 +152,8 @@ def choose(gigs, history, today):
         if nxt:
             return {"id": "weekly-" + str(today), "weekly": nxt}, "日曜なので来週のライブの一覧"
     # 当てはまる日がない日：前日と違うライブ（リーダー多め・しばらく出していないもの・近いもの）
-    ylist = [e["gig"] for e in history if e["day"] == yest]
+    tom = str(today + dt.timedelta(days=1))   # 先に予約した告知（1/10 Trioなど）とも2日続けない
+    ylist = [e["gig"] for e in history if e["day"] in (yest, tom)]
     yshop = {g.get("shop") for g in gigs if g["id"] in ylist}
     last3 = {e["gig"] for e in history if today - dt.timedelta(days=3) <= dt.date.fromisoformat(e["day"]) < today}
     pool = [g for g in cands if g["id"] not in ylist and g.get("shop") not in yshop] or [g for g in cands if g["id"] not in ylist]

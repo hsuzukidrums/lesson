@@ -21,6 +21,9 @@ import run  # noqa: E402
 STATE = os.path.join(run.ROOT, "post-queue", "watch_state.json")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
 TIKTOK = "https://www.tiktok.com/@hironori_suzuki_drums"
+TIKTOK_LIST = "https://www.tiktok.com/embed/@hironori_suzuki_drums"  # 公開の新しい10本が番号で見える
+# 本人が下げた（アーカイブ・削除した）投稿。[{"id": "投稿の番号", "why": "いつ・誰が"}]。ここにある番号は「見つからない」と知らせない
+WITHDRAWN = os.path.join(run.ROOT, "post-queue", "withdrawn.json")
 BILI = "https://api.bilibili.com/x/web-interface/card?mid=3747595438525427"
 LATE = dt.timedelta(hours=1)
 LAG = dt.timedelta(hours=24)  # TikTokの公開の本数は、出たあと半日以上おくれて増えることがある（12/24の分は12/25 3時台に反映）
@@ -63,6 +66,14 @@ def known_good(state, sns, done, t):
     return any(meta_missing(i) is False for i in [i for i in ids if i][:6])
 
 
+def withdrawn():
+    """本人が下げた投稿の番号。ファイルが読めなければ空（知らせるほうに倒す）。"""
+    try:
+        return {str(x["id"]) for x in json.load(open(WITHDRAWN, encoding="utf-8"))}
+    except (OSError, ValueError, TypeError, KeyError):
+        return set()
+
+
 def store(path):
     """Dropboxの一覧。なければ None。"""
     try:
@@ -89,6 +100,7 @@ def check_queue(state, items, t):
     ok_slots = {(d.get("platform"), d.get("kind"), str(d.get("at", ""))[:16]) for d in done
                 if (d.get("result") or {}).get("status") == "posted"}
     good = {}
+    down = withdrawn()
     again = {(d.get("platform"), k, d[k]): max(str(e.get("at", "")) for e in done if e.get(k) == d[k] and e.get("platform") == d.get("platform")
                                                and (e.get("result") or {}).get("status") == "posted")
              for d in done for k in ("media", "yt", "text") if d.get(k) and (d.get("result") or {}).get("status") == "posted"}
@@ -107,7 +119,7 @@ def check_queue(state, items, t):
             redone = any(d.get(k) and again.get((sns, k, d[k]), "") > str(d.get("at", "")) for k in ("media", "yt", "text"))
             if slot not in ok_slots and not redone:  # 同じ中身をあとで出し直してあれば、直ったとみなす
                 say(t, f"{sns}_{slot[2]}", sns, f"{at:%m/%d %H:%M}の分が出ていないか、出たか分かりません（{res.get('status')}）")
-        elif sns in ("instagram", "facebook") and d.get("kind") != "story" and t - at >= LATE and res.get("id"):
+        elif sns in ("instagram", "facebook") and d.get("kind") != "story" and t - at >= LATE and res.get("id") and str(res["id"]) not in down:
             seen = state.setdefault("seen", {})  # 見つかった投稿は1日1回だけ見直す
             if seen.get(res["id"]) == str(t.date()):
                 continue
@@ -169,18 +181,61 @@ def settle(due, n, t, told=None):
     return past[n:] + [a for a in due if when(a) > t]
 
 
-def count_check(state, key, count, t, hours, label, plan=None):
+def tiktok_ids():
+    """公開の一覧にある動画の番号（新しい順）。読めなければ None。"""
+    code, body = fetch(TIKTOK_LIST)
+    m = re.search(r'id="__FRONTITY_CONNECT_STATE__"[^>]*>(.*?)</script>', body, re.S) if code == 200 else None
+    try:
+        todo, found = [json.loads(m.group(1))], []
+        while todo and not found:
+            o = todo.pop()
+            if isinstance(o, dict):
+                found = o.get("videoList") or []
+                todo += o.values()
+            elif isinstance(o, list):
+                todo += o
+        ids = [str(v["id"]) for v in found if str(v.get("id", "")).isdigit() and not v.get("privateItem")]
+    except (AttributeError, ValueError, TypeError, KeyError):
+        ids = []
+    print(f"TikTokの公開の一覧：{len(ids)}本（{code}）")
+    return ids or None
+
+
+def new_videos(known, ids):
+    """前に見ていない番号のうち、見たことのある動画より前（新しい側）にあるものの数。
+    後ろに増えた分は、消したときに古い動画がくり上がったものなので数えない。"""
+    last = max((i for i, v in enumerate(ids) if v in known), default=len(ids))
+    return sum(1 for v in ids[:last] if v not in known)
+
+
+def count_check(state, key, count, t, hours, label, plan=None, ids=None):
     """予約の時刻から丸1日たっても公開の本数がふえなければ知らせる（hours=0 は本数を覚えるだけ）。
-    予約の一覧がないときは hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。"""
+    予約の一覧がないときは hours 時間ふえなければ知らせる。取れない状態が1日続いたときも知らせる。
+    ids（公開の一覧の番号）が一度でも読めたあとは、本数ではなく新しい番号で「出た」を数える（本数は何日もおくれることがある）。
+    そのあと一覧が読めない間は何も「出た」にしない（二重に数えて、止まりを見落とさないため）。"""
     s = state.setdefault(key, {})
     due = remember(s, plan, t) if hours else []
+    if count is None and ids:
+        count = s.get("count") or 0
     if count is None:
         s.setdefault("blind", t.isoformat(timespec="minutes"))
         if t - when(s["blind"]) >= dt.timedelta(hours=24):
             say(t, f"blind_{key}", key, f"{when(s['blind']):%m/%d %H:%M}から公開ページを確かめられません")
         return
     s.pop("blind", None)
-    if s.get("count") is None or count > s["count"]:
+    by_ids = bool(ids) or "ids" in s
+    if by_ids:
+        s["count"] = count  # 表示に使うだけ
+        s.pop("low", None)
+        if ids:
+            known = s.get("ids")
+            n = new_videos(set(known), ids) if known is not None else 0  # 初回は覚えるだけ
+            if n:
+                due = settle(due, n, t, when(s.get("told")))
+            if n or known is None:
+                s["since"] = t.isoformat(timespec="minutes")
+            s["ids"] = (ids + [v for v in known or [] if v not in ids])[:200]
+    elif s.get("count") is None or count > s["count"]:
         due = settle(due, count - s["count"] if s.get("count") is not None else len(due), t, when(s.get("told")))
         s.update(count=count, since=t.isoformat(timespec="minutes"))
         s.pop("low", None)
@@ -200,7 +255,8 @@ def count_check(state, key, count, t, hours, label, plan=None):
     late = [when(a) for a in due if when(a) <= t - LAG]
     if late:
         s["told"] = max(late).isoformat(timespec="minutes")
-        say(t, f"stall_{key}", key, f"{max(late):%m/%d %H:%M}までの予約のうち{len(late)}本が、丸1日たっても出たと確かめられません（公開{label}{count}本。出た動画を消したときも、この知らせが出ることがあります）")
+        unread = "。公開の一覧は今読めていません" if by_ids and not ids else ""
+        say(t, f"stall_{key}", key, f"{max(late):%m/%d %H:%M}までの予約のうち{len(late)}本が、丸1日たっても出たと確かめられません（公開{label}{count}本{unread}。出た動画を消したときも、この知らせが出ることがあります）")
     elif plan is None and not due and t - since >= dt.timedelta(hours=hours):  # 予約の一覧がないときは本数だけで見る
         say(t, f"stall_{key}", key, f"{since:%m/%d %H:%M}から新しい投稿が出ていません（公開{label}{count}本のまま）")
 
@@ -273,7 +329,7 @@ def main():
     failed = []
     for name, job in (("予約", lambda: check_queue(state, run.load_items(), t)),
                       ("YouTube", lambda: check_youtube(state, yt_plan, t)),
-                      ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画", lists["tiktok"])),
+                      ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画", lists["tiktok"], tiktok_ids())),
                       ("ビリビリ", lambda: check_bili(state, page_count(BILI, r'"archive_count":(\d+)'), t)),
                       ("先の分", lambda: check_ahead(t, yt_plan, lists))):
         try:

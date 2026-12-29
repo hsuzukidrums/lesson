@@ -67,3 +67,5 @@ dropbox|2026-12-29
 2026-12-29_1200_facebook_M9LfoRlksog.json|fb_status
 2026-12-29_1900_facebook_1AcTLv8VsA0.json|fb_status
 eod_ran|2026-12-29
+gap_reel|01/06
+gap_fb|01/06（0本）

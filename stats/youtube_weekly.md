@@ -17,14 +17,12 @@
 | 2026-12-27 | 20,800 | 8,307,515 | +12,135 | 493 |
 | 2026-12-28 | 20,800 | 8,317,858 | +10,343 | 495 |
 | 2026-12-29 | 20,900 | 8,326,037 | +8,179 | 497 |
+| 2026-12-30 | 20,900 | 8,339,968 | +13,931 | 500 |
 
 ## ショート（3分以内）　直近3週に公開
 
 | 公開（日本時間） | 動画 | 3日後 | 7日後 | 14日後 |
 |---|---|---|---|---|
-| 12/08 19:00 | https://youtu.be/CitIk25rSBE | — | — | 3,967 |
-| 12/08 19:00 | https://youtu.be/Klnwwko14eA | — | — | 2,794 |
-| 12/08 20:50 | https://youtu.be/RhJOUKKTCAM | — | — | 2,020 |
 | 12/09 19:00 | https://youtu.be/bI4DF4AkHno | — | — | 1,122 |
 | 12/09 19:00 | https://youtu.be/q-5Vi7dqC7g | — | — | 11,078 |
 | 12/10 19:00 | https://youtu.be/6KXt0UnF2l0 | — | 1,682 | 1,759 |
@@ -39,8 +37,8 @@
 | 12/14 19:00 | https://youtu.be/eOOYRcE4CaQ | 7,625 | 9,711 | 10,253 |
 | 12/15 12:00 | https://youtu.be/ZsQXurm1xW8 | 2,149 | 2,413 | 2,486 |
 | 12/15 19:00 | https://youtu.be/ZfoyJC9wsxg | 4,946 | 6,440 | 6,641 |
-| 12/16 12:00 | https://youtu.be/ZEhe9aiC4Vk | 836 | 931 | — |
-| 12/16 19:00 | https://youtu.be/MJX4TunLlHE | 4,206 | 5,302 | — |
+| 12/16 12:00 | https://youtu.be/ZEhe9aiC4Vk | 836 | 931 | 952 |
+| 12/16 19:00 | https://youtu.be/MJX4TunLlHE | 4,206 | 5,302 | 5,428 |
 | 12/17 12:00 | https://youtu.be/CEhwhATM3wo | 1,861 | 2,086 | — |
 | 12/17 19:00 | https://youtu.be/Pb6ui-3pNA8 | 3,065 | 3,881 | — |
 | 12/18 12:00 | https://youtu.be/pUYayyEYwW0 | 303 | 351 | — |
@@ -53,31 +51,32 @@
 | 12/21 19:00 | https://youtu.be/dxkQLOixb7k | 6,455 | 8,534 | — |
 | 12/22 12:00 | https://youtu.be/3P52FNGNfWo | 1,329 | 1,434 | — |
 | 12/22 19:00 | https://youtu.be/zp9euaeemu8 | 5,438 | 7,740 | — |
-| 12/23 12:00 | https://youtu.be/IKiOfQP-SAE | 585 | — | — |
-| 12/23 19:00 | https://youtu.be/IGcjdqiwq5Y | 2,613 | — | — |
+| 12/23 12:00 | https://youtu.be/IKiOfQP-SAE | 585 | 686 | — |
+| 12/23 19:00 | https://youtu.be/IGcjdqiwq5Y | 2,613 | 3,356 | — |
 | 12/24 12:00 | https://youtu.be/1wpKP16x8NY | 728 | — | — |
 | 12/24 19:00 | https://youtu.be/1FmMJxVwRL0 | 4,290 | — | — |
 | 12/25 12:00 | https://youtu.be/-6Zs8I3sfws | 2,552 | — | — |
 | 12/25 19:00 | https://youtu.be/Y2FYsiZB6Q0 | 7,026 | — | — |
 | 12/26 12:00 | https://youtu.be/1zaWQdbtQKg | 826 | — | — |
 | 12/26 19:00 | https://youtu.be/I9fLHjNwzv4 | 2,252 | — | — |
-| 12/27 12:00 | https://youtu.be/NCw_58WlRhA | — | — | — |
-| 12/27 19:00 | https://youtu.be/Mx8IaC5Knmg | — | — | — |
+| 12/27 12:00 | https://youtu.be/NCw_58WlRhA | 1,629 | — | — |
+| 12/27 19:00 | https://youtu.be/Mx8IaC5Knmg | 1,205 | — | — |
 | 12/28 12:00 | https://youtu.be/asoXqSf2cvs | — | — | — |
 | 12/28 19:00 | https://youtu.be/emKJg335qHA | — | — | — |
+| 12/29 12:00 | https://youtu.be/M9LfoRlksog | — | — | — |
+| 12/29 19:00 | https://youtu.be/1AcTLv8VsA0 | — | — | — |
 
 ## 長い動画　直近3週に公開
 
 | 公開（日本時間） | 動画 | 3日後 | 7日後 | 14日後 |
 |---|---|---|---|---|
-| 12/08 18:57 | https://youtu.be/UfnM6pC8Gl8 | — | — | 14,419 |
 | 12/28 19:00 | https://youtu.be/WhCBVBsUosY | — | — | — |
 
 ## 公開時刻ごとのショート（3日後の再生の中央値、直近90日の記録分）
 
 | 時台 | 本数 | 中央値 |
 |---|---|---|
-| 12時 | 13 | 1,295 |
-| 19時 | 13 | 4,946 |
+| 12時 | 14 | 1,312 |
+| 19時 | 14 | 4,640 |
 
 登録者の増えた動画・流入元はStudioにしかないので、ここには入りません。

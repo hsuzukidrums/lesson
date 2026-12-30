@@ -1,10 +1,15 @@
 {
- "platform": "facebook",
- "kind": "video",
+ "platform": "threads",
+ "kind": "image",
  "at": "2026-12-30T19:00",
  "text": "【ドラム】ダブルの2打目を強く 腕の重みを使う\n\nドラムレッスン受付中（対面・オンライン）お問い合わせ hironori.suzuki.info@gmail.com",
- "media": "/sns_queue/fb/vwZmh6b3Phc.mov",
- "keep": false,
+ "media": "/sns_queue/threads_vwZmh6b3Phc.jpg",
  "ok": "鈴木さんOK 2026-12-23（shorts/schedule.json の記録。YouTubeもこの題で予約済み）",
- "yt": "vwZmh6b3Phc"
+ "yt": "vwZmh6b3Phc",
+ "result": {
+  "id": "18124234715000419",
+  "url": "https://www.threads.com/@hirosuzuki_drums/post/DhkY1UNG-3X",
+  "status": "posted",
+  "posted_at": "2026-12-30T19:00+09:00"
+ }
 }

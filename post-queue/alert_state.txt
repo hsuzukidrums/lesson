@@ -70,3 +70,4 @@ eod_ran|2026-12-29
 gap_reel|01/06
 gap_fb|01/06（0本）
 2026-12-30_0900_facebook_RhJOUKKTCAM.json|fb_status
+2026-12-30_1200_facebook_dinpC9YyB3M.json|fb_status

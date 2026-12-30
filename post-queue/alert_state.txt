@@ -69,3 +69,4 @@ dropbox|2026-12-29
 eod_ran|2026-12-29
 gap_reel|01/06
 gap_fb|01/06（0本）
+2026-12-30_0900_facebook_RhJOUKKTCAM.json|fb_status

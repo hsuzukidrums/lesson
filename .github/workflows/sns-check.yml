@@ -5,12 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       now: { description: "いまのインスタの数字だけ取る（毎朝の記録は書き換えない）", type: boolean, default: false }
+      scan: { description: "自分のリールの出だしと音を測る（nowと一緒に使う）", type: boolean, default: false }
 concurrency: { group: sns-check, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.scan && 45 || 10 }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ (github.event_name == 'push' || inputs.now) && github.ref || 'main' }}" }   # 待たされた実行も最新の版を読む
@@ -21,4 +22,6 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python3 tools/sns/${{ inputs.now && 'now_check.py' || 'daily_check.py' }}
+        run: |
+          if [ "${{ inputs.scan }}" = "true" ]; then pip -q install numpy opencv-python-headless imageio-ffmpeg && python3 tools/sns/reel_scan.py
+          else python3 tools/sns/${{ inputs.now && 'now_check.py' || 'daily_check.py' }}; fi

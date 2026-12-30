@@ -42,6 +42,8 @@ def main():
 
     out["country"] = {m: raw(metric=m, period="lifetime", metric_type="total_value", breakdown="country", timeframe="this_month")
                       for m in ("follower_demographics", "engaged_audience_demographics")}
+    out["city"] = {m: raw(metric=m, period="lifetime", metric_type="total_value", breakdown="city", timeframe="this_month")
+                   for m in ("follower_demographics", "engaged_audience_demographics")}
     out["online"] = raw(metric="online_followers", period="lifetime", since=int((day0 - dt.timedelta(days=8)).timestamp()), until=int(day0.timestamp()))
     posts, after = [], None
     for _ in range(8):

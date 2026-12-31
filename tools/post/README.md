@@ -90,4 +90,5 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 ## 本人Xの告知のOKを動画編集アプリで受ける（tools/announce/appok.py）
 - 12時以降、明日の下書きを Dropbox `/post-bot/ok/x_announce.json` に置く（state: wait＝OK待ち／queued＝予約済み／none＝告知なし／ng＝点検に合わない）。
 - アプリはOKで `/post-bot/ok/x_announce_ok.json` に `{"day","sha","ok_at"}` を書く（本文を直したときは `text` も）。sha が画面の下書きと同じときだけ予約に入る。
-- 締切は当日9時。8:17を過ぎたOKは、10分後（早くても8:47）に出る。
+- 押せるのは当日8:50まで。8:17を過ぎたOKは、10分後（早くても8:47、遅くても8:59）に出る。
+- 使ったOKは `post-queue/x_ok_used.json` に残す。予約を消して取り消したら、同じOKでは入り直さない（もう一度押せば入る）。

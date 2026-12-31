@@ -267,6 +267,21 @@ def missing(gigs, today):
     return out
 
 
+def make(gigs, history, today):
+    """その日の下書き1件。告知がない日は {"day", "none", "missing"}。"""
+    g, why = choose(gigs, history, today)
+    miss = missing(gigs, today)
+    if not g:
+        return {"day": str(today), "none": why, "missing": miss}
+    text, link, p = compose(g, today, history)
+    item = {"platform": "x", "kind": "text", "at": f"{today}T{post_time(g, (g['_d'] - today).days) if not g.get('weekly') else TIME}", "text": text, "announce": True,
+            "gig": g["id"], "prefix": p, "why": why}
+    if link:
+        item["reply"] = link
+    item["check_errors"] = list(rules.check(dict(item, ok="(点検用)")))
+    return dict(item, missing=miss)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--day")
@@ -275,23 +290,14 @@ def main():
     o = a.parse_args()
     today = dt.date.fromisoformat(o.day) if o.day else dt.datetime.now(JST).date()
     gigs, history = load(o.root)
-    g, why = choose(gigs, history, today)
-    miss = missing(gigs, today)
-    if not g:
-        print(f"{today}: {why}")
-        out = {"day": str(today), "none": why, "missing": miss}
+    out = make(gigs, history, today)
+    miss = out.get("missing")
+    if out.get("none"):
+        print(f"{today}: {out['none']}")
     else:
-        text, link, p = compose(g, today, history)
-        item = {"platform": "x", "kind": "text", "at": f"{today}T{post_time(g, (g['_d'] - today).days) if not g.get('weekly') else TIME}", "text": text, "announce": True,
-                "gig": g["id"], "prefix": p, "why": why}
-        if link:
-            item["reply"] = link
-        errs = [e for e in rules.check(dict(item, ok="(点検用)"))]
-        item["check_errors"] = errs
-        out = dict(item, missing=miss)
-        print(f"{today}: {why}\n---\n{text}\n---\n返信に置くリンク: {link or 'なし'}\n文字数 {rules.weighted_len(text)}/280")
-        if errs:
-            print("⚠ 点検: " + " / ".join(errs))
+        print(f"{today}: {out['why']}\n---\n{out['text']}\n---\n返信に置くリンク: {out.get('reply') or 'なし'}\n文字数 {rules.weighted_len(out['text'])}/280")
+        if out["check_errors"]:
+            print("⚠ 点検: " + " / ".join(out["check_errors"]))
     if miss:
         print("情報が足りないライブ（そろえば告知の候補に入る）:\n- " + "\n- ".join(miss))
     if not o.print:

@@ -86,3 +86,8 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 1. `THREADS_TOKEN` を入れる → `post-queue` を mode=threads-check で手で1回（投稿しない）。
 2. その日の最後の枠（19:00）が出たあと、Claudeの定期実行が先に出した枠の印を Dropbox `/sns_queue/fb_plan_add/` に置く：`{"date","time","yt","threads_done":"<投稿id>"}`。次の定期実行のあと（dry-run は印を取り込まないので、置いた直後は「出る」と表示される）に dry-run して、その枠がThreadsで出ないことを確かめる。
 3. `post-queue/fb_sync.json` の threads を true にし、同時に定期実行の文面からThreadsの投稿を外す（個人ページのシェアは残す）。次の9:00より前に。
+
+## 本人Xの告知のOKを動画編集アプリで受ける（tools/announce/appok.py）
+- 12時以降、明日の下書きを Dropbox `/post-bot/ok/x_announce.json` に置く（state: wait＝OK待ち／queued＝予約済み／none＝告知なし／ng＝点検に合わない）。
+- アプリはOKで `/post-bot/ok/x_announce_ok.json` に `{"day","sha","ok_at"}` を書く（本文を直したときは `text` も）。sha が画面の下書きと同じときだけ予約に入る。
+- 締切は当日9時。8:17を過ぎたOKは、10分後（早くても8:47）に出る。

@@ -240,6 +240,22 @@ def horizon(items, t):
     if last is not None and (last - today).days < 5:
         alert("horizon_本人Xのライブ映像", str(today), f"本人Xのライブ映像の予定が残り{max((last - today).days, 0)}日です（{last} まで）", t)
 
+    live_info(t)
+
+
+def live_info(t):
+    """30日以内のライブで時刻か料金が空のものを知らせる（ライブ1本につき1回。ほかのライブが終わっても、くり返さない）。"""
+    try:
+        with open(os.path.join(ROOT, "announce", "gigs.json"), encoding="utf-8") as f:
+            gigs = json.load(f)["gigs"]
+        end = str(t.date() + dt.timedelta(days=30))
+        bad = sorted((str(g.get("date") or ""), str(g.get("venue") or "")) for g in gigs
+                     if g.get("announce", True) and str(t.date()) <= str(g.get("date") or "") <= end
+                     and not (g.get("start") and g.get("price")))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return
+    alert_new("時刻か料金が未入力のライブ（30日以内）：", [(f"liveinfo|{d}|{v}", f"{d[5:7]}/{d[8:]} {v}") for d, v in bad], t, who="horizon_ライブ情報")
+
 
 def old_live_info(it):
     """インスタの文の UPCOMING SHOWS が、今のライブの一覧から作る文と違えば True（自動では書き換えない）。"""

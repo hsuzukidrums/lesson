@@ -81,3 +81,7 @@ dropbox|2026-12-31
 2026-12-31_1200_facebook_uBuMwFnxDZg.json|fb_status
 2026-12-31_1900_facebook_04tE3FVO9wU.json|fb_status
 eod_ran|2026-12-31
+gap_fb|01/08（1本）
+dropbox|2027-01-01
+watch|ready_youtube|2027-01-01
+watch|ok_youtube|2027-01-01

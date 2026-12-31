@@ -304,6 +304,22 @@ def main():
         os.makedirs(logdir, exist_ok=True)
         with open(os.path.join(logdir, dt.datetime.now().strftime("%Y-%m") + ".md"), "a", encoding="utf-8") as f:
             f.write(head + "\n" + ("\n".join(lines) + "\n" if lines else "") + "\n")
+    weekly_youtube(home, dry)
+
+
+def weekly_youtube(home, dry):
+    """週1回、公開中の動画に日本語の字幕と英語の自動吹き替えがあるかを見る（片付けのあと。失敗しても片付けは済んでいる）。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    prog, ids = os.path.join(here, "ytcheck.py"), os.path.join(here, "ytcheck_ids.txt")
+    if dry or "--home" in sys.argv or not (os.path.exists(prog) and os.path.exists(ids)):
+        return
+    out = os.path.join(home, "Library", "Application Support", "youtube-check")
+    try:
+        r = subprocess.run([sys.executable, "-I", prog, ids, out, "--weekly"], timeout=2400, check=False)
+        if r.returncode != 0:
+            print(f"字幕と吹き替えの確認が失敗しました（終了コード {r.returncode}）")
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"字幕と吹き替えの確認ができませんでした（{e}）")
 
 
 if __name__ == "__main__":

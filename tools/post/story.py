@@ -40,8 +40,10 @@ def main():
     if now.time() > dt.time(19, 37):
         print("今日の19:07を30分過ぎたので作らない"); return
     plan = json.loads((ROOT / "tools" / "post" / "story_plan.json").read_text()).get(str(d))
-    if not plan or not plan.get("ok"):
-        missed(now, d, "予定か鈴木さんのOKの記録がない"); return
+    if not plan:  # 予定がない日は知らせない（ストーリーの再利用は12/27で終わり。2026-12-25 鈴木さん）
+        print(f"{d}：予定がない。作らない"); return
+    if not plan.get("ok"):
+        missed(now, d, "鈴木さんのOKの記録がない"); return
     if plan.get("media") and not plan.get("checked"):  # 置いた元ファイルが、OKのリールと同じ編集か確かめた記録（checked）が要る
         missed(now, d, "元ファイルを確かめた記録がない"); return
     p = ROOT / "post-queue" / "items" / f"{d}_1907_instagram_story.json"

@@ -38,10 +38,16 @@ def pending(folder, key):
     return os.path.exists(os.path.join(folder, "sending.json")) or bool((dbx_ledger.seen(key) or {}).get("state") == "sending")
 
 
-def start(folder, key):
+def start(folder, key, last_try):
+    """印を置けたら True。Dropboxに書けなければ送らない（次の時刻に任せる）。最後の時刻（last_try 時:分 以降）なら知らせる。"""
     with open(os.path.join(folder, "sending.json"), "w") as f:
         f.write('{"state": "sending"}\n')
-    dbx_ledger.start(key)
+    if dbx_ledger.start(key):
+        return True
+    drop(folder)
+    if dt.datetime.now(JST).strftime("%H:%M") >= last_try:
+        alert(f"x-archive {key}（記録）", "Dropboxに記録を書けないので、本人Xの今日の分を出していません。空き容量を確かめてください")
+    return False
 
 
 def drop(folder):

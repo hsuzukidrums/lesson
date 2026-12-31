@@ -30,8 +30,8 @@ if errs:
     sendmark.alert(f"x-archive {day}（点検）", "本人Xの動画の文が決まりに合わないので出していません：" + " / ".join(errs)[:200])
     sys.exit("出していません: " + " / ".join(errs))
 cmd = [sys.executable, "-I", os.path.join(ROOT, "tools/x/post_suzuki_x_video.py"), "--dry-run" if dry else "--post", os.path.join(d, "video.mp4"), text]
-if not dry:
-    sendmark.start(d, day)
+if not dry and not sendmark.start(d, day, "13:00"):
+    sys.exit("Dropboxに印を書けないので、この回は送りません")
 try:
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
 except subprocess.TimeoutExpired:

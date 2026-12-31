@@ -151,7 +151,7 @@ def ingest(plan, media):
                 plan.remove(cur)
                 cur = None
             if not cur:
-                plan.append({k: e[k] for k in ("date", "time", "yt", "title", "text", "ok", "src", "replace_old_fb") if k in e})
+                plan.append({k: e[k] for k in ("date", "time", "yt", "title", "text", "ok", "src", "replace_old_fb", "again") if k in e})
                 changed = True
                 print(f"予定表に足した {f['name']}")
             elif any(cur.get(k) != e.get(k) for k in ("text", "title", "ok")):
@@ -270,7 +270,8 @@ def main():
                 video, keep = find_video(media, e)
                 if video:
                     write(item_path(e, "facebook"), {"platform": "facebook", "kind": "video", "at": s_at, "text": e["text"],
-                                                     "media": video, "keep": keep, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"]}, dry)
+                                                     "media": video, "keep": keep, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"],
+                                                     **({"again": True} if e.get("again") else {})}, dry)
             if video and not dry and not e.get("threads") and not (e.get("still") and media.exists(e["still"])) \
                     and e.get("still_failed") != today and stills_made < 2:
                 # Threads用の静止画は、FBの投稿で動画が消される前に作っておく
@@ -300,7 +301,8 @@ def main():
                         changed = True
                 if still:
                     write(item_path(e, "threads"), {"platform": "threads", "kind": "image", "at": s_at, "text": e["text"],
-                                                    "media": still, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"]}, dry)
+                                                    "media": still, "ok": e.get("ok") or OK_LEGACY, "yt": e["yt"],
+                                                    **({"again": True} if e.get("again") else {})}, dry)
                 else:
                     print(f"{s_at} Threads：静止画も動画もまだない（{e['yt']}）")
         except Exception as x:  # noqa: BLE001

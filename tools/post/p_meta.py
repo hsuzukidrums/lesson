@@ -4,7 +4,7 @@
   THREADS_TOKEN    … Threads のトークン（60日。週1回ここで自動更新し、Dropbox の /post-bot/threads_token.json に保存）
 アカウントid（公開情報なので既定値あり。変える時だけ環境変数で上書き）: IG_USER_ID / FB_PAGE_ID
 """
-import contextlib, datetime as dt, json, os, time, urllib.error, urllib.parse, urllib.request
+import contextlib, datetime as dt, json, os, re, time, urllib.error, urllib.parse, urllib.request
 import media
 from errors import NotSent, Rejected
 
@@ -40,7 +40,8 @@ def sending():
     try:
         yield
     except ApiError as e:
-        if 400 <= e.code < 500:
+        # 「一時的なエラー」は、4xxでも実は出ていることがあるので「断られた」にしない
+        if 400 <= e.code < 500 and not re.search(r'"is_transient"\s*:\s*true|"code"\s*:\s*[12]\s*[,}]', str(e)):
             raise Rejected(str(e)) from e
         raise
 
@@ -62,14 +63,14 @@ def page_token():
     return tok
 
 
-def _call(method, url, params):
+def _call(method, url, params, timeout=300):
     data = urllib.parse.urlencode(params).encode()
     if method == "GET":
         req = urllib.request.Request(url + "?" + data.decode())
     else:
         req = urllib.request.Request(url, data, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:600]
@@ -157,6 +158,12 @@ def facebook(it):
     with sending():
         pid = _call("POST", f"{GRAPH}/{FB_PAGE_ID}/feed", p)["id"]
     return {"id": pid, "url": f"https://www.facebook.com/{pid}"}
+
+
+def video_status(vid):
+    """FBに出した動画の処理の様子（ready / processing / error / expired）。読むだけ。"""
+    r = _call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": page_token()}, timeout=30)
+    return (r.get("status") or {}).get("video_status")
 
 
 # ---------- Threads ----------

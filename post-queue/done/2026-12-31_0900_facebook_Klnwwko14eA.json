@@ -1,9 +1,16 @@
 {
- "platform": "threads",
- "kind": "image",
+ "platform": "facebook",
+ "kind": "video",
  "at": "2026-12-31T09:00",
  "text": "【ドラム】裏側のヘッド、替えたことある？\n\nドラムレッスン受付中（対面・オンライン）お問い合わせ hironori.suzuki.info@gmail.com",
- "media": "/sns_queue/threads_Klnwwko14eA.jpg",
+ "media": "/sns_queue/fb/Klnwwko14eA.mp4",
+ "keep": false,
  "ok": "鈴木さん「12/28までの項目 ok」2026-12-24 11:50 cmsg_014uYHzasiiMhVoX92aXRruMXjyR2GmpisJJ26dozSxYhi",
- "yt": "Klnwwko14eA"
+ "yt": "Klnwwko14eA",
+ "result": {
+  "id": "1226318486744318",
+  "url": "https://www.facebook.com/100347286253225/videos/1226318486744318",
+  "status": "posted",
+  "posted_at": "2026-12-31T09:00+09:00"
+ }
 }

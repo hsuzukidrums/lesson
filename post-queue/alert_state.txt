@@ -78,3 +78,4 @@ gap_reel|01/07
 gap_fb|01/07（1本）
 dropbox|2026-12-31
 2026-12-31_0900_facebook_Klnwwko14eA.json|fb_status
+2026-12-31_1200_facebook_uBuMwFnxDZg.json|fb_status

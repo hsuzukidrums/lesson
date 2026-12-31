@@ -74,6 +74,19 @@ def lesson_footer():
     return ""
 
 
+def live_footer(d, day, n=2):
+    """ライブ動画の文に入れる告知（これからのリーダーライブを近い順に n 件）。日本語の情報がないライブは飛ばす。"""
+    out = []
+    for g in captions.upcoming(d, day):
+        i = g.get("info") or {}
+        if i.get("venue") and i.get("line"):
+            head = f"{g['_d'].month}/{g['_d'].day}({captions.WD_JA[g['_d'].weekday()]}) {i['venue']}"
+            out.append("\n".join([head] + [x for x in (i.get("name"), i.get("members"), i.get("line")) if x]))
+    if not out:
+        raise ValueError("告知に入れるライブの情報がないので作らない")
+    return "今後のリーダーライブ\n\n" + "\n\n".join(out[:n])
+
+
 def build(a, plan, yt_plan, pending, today=None):
     today = today or dt.datetime.now(captions.JST).date()
     need = ["word1", "word2"] if a.kind == "lesson" else ["band", "date", "venue", "en"]
@@ -98,9 +111,9 @@ def build(a, plan, yt_plan, pending, today=None):
         at = free_day(used, start, "19:00", ("facebook", "youtube"))
     else:
         title = f"【ライブ映像アーカイブ】{a.band} {a.date} {a.venue}"
-        post = title
         tagged = f"{title} #jazz #ジャズドラム #drums"
         at = free_day(used, start, "12:00", ("facebook", "youtube", "instagram"))
+        post = f"{title}\n\n{live_footer(d, dt.date.fromisoformat(at[:10]))}"
     drafts = [{"platform": "youtube", "kind": "short", "at": at, "title": tagged},
               {"platform": "facebook", "kind": "video", "at": at, "text": post},
               {"platform": "threads", "kind": "video", "at": at, "text": post},

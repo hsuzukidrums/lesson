@@ -16,16 +16,16 @@ SENT = "notice_sent.txt"  # 送った知らせの印（alerts.md と同じ場所
 JST = dt.timezone(dt.timedelta(hours=9))
 # 上から順に、最初に合ったものを使う。合わない知らせ（足りない日の予告・翌日の準備など）は入れない
 REASONS = [
-    ("残高", "Xの利用残高が切れています（買い足しは鈴木さんの判断です）"),
-    ("返信", "本体は出ましたが、返信（リンク）を確かめてください"),
+    ("利用残高", "Xの利用残高が切れています（買い足しは鈴木さんの判断です）"),
+    ("返信（リンク）", "本体は出ましたが、返信（リンク）を確かめてください"),
     ("出たかもしれません|出たか分からない|途中で止まりました", "出たかもしれません。SNSで確かめてください"),
     ("【急ぎ】", "Dropboxがいっぱいに近く、投稿が止まるおそれがあります"),
     ("鍵が未登録", "鍵が未登録なので出していません"),
     ("ページで確かめて", "FBの動画を、ページで確かめてください"),
-    ("出ていません|出ません|出しません|出していません|出せませんでした|まだ出ていない|出した記録がない|OK待ちのままで", "出ていません"),
+    ("出ていません|出ません|出しません|出していません|出せませんでした|まだ出ていない|出した記録がない|OK待ちのままで|作れていません", "出ていません"),
     ("失敗しました", "自動の作業が失敗しました。今日の投稿が作られていないかもしれません"),
 ]
-LINE = re.compile(r"^- (\d\d/\d\d) \d\d:\d\d (.+)$")
+LINE = re.compile(r"^- (\d\d/\d\d)(?: \d\d:\d\d)? (.+)$")  # 予定づくりの失敗の行には時刻が無い
 # 定期の作業が落ちた行（alert-on-failure.yml が書く）。投稿に関わる作業だけ入れる
 FAILED = re.compile(r"^- (\d\d/\d\d) 失敗：((?:予約・アップ係|告知係|本人X ライブ映像).*)（\d\d:\d\d）$")
 
@@ -45,6 +45,28 @@ def posted(name):
             return (json.load(f).get("result") or {}).get("status") == "posted"
     except (OSError, ValueError, AttributeError):
         return False
+
+
+def replaced(name):
+    """同じSNSの同じ動画・画像（文だけなら同じ文）を、別の名前で置き直して出せているか。"""
+    def load(d, n):
+        try:
+            with open(os.path.join(QUEUE, d, n), encoding="utf-8") as f:
+                x = json.load(f)
+            return x if isinstance(x, dict) else {}
+        except (OSError, ValueError):
+            return {}
+    it = load("items", name) or load("done", name)
+    key = next((k for k in ("media", "text") if it.get(k)), None)
+    if not key:
+        return False
+    for n in os.listdir(os.path.join(QUEUE, "done")):
+        if n[:10] < name[:10] or n == name or not n.endswith(".json"):
+            continue
+        x = load("done", n)
+        if (x.get("platform"), x.get("kind"), x.get(key)) == (it.get("platform"), it.get("kind"), it[key]) and posted(n):
+            return True
+    return False
 
 
 def pick(text, days, sent):
@@ -68,12 +90,16 @@ def pick(text, days, sent):
             key = hashlib.sha1(f"{m.group(1)}|{name}|{reason}".encode()).hexdigest()[:16]
             if key in sent or key in seen:
                 continue
-            if name.endswith(".json") and not reason.startswith("本体") and posted(name):
-                continue  # あとで出ていた
+            if name.endswith(".json") and not reason.startswith("本体") and (posted(name) or replaced(name)):
+                continue  # あとで出ていた（別の名前で置き直した分も）
             seen.add(key)
             shown = "投稿の見張り" if name.startswith("watch|") else name[:80]
             out.append((key, f"{m.group(1)} {shown}：{reason}"))
-    return out
+    # 投稿が1件出ないと作業そのものも「失敗」になる。どの投稿か分かっている日は、作業の行は重ねて送らない（同じ日の分を先に送ったときも）
+    known = {(l[2:7], "x-archive" if "x-archive" in l else ".json") for l in text.split("\n") if ".json" in l or "x-archive" in l
+             if any(re.search(pat, l) for pat, _ in REASONS)}
+    return [(k, l) for k, l in out if not (l.endswith("：" + REASONS[-1][1])
+            and (l[:5], "x-archive" if "本人X ライブ映像" in l else ".json" if "予約・アップ係" in l else "") in known)]
 
 
 def api(method, path, body=None):

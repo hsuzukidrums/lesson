@@ -244,19 +244,17 @@ def horizon(items, t):
 
 
 def live_info(t):
-    """30日以内のライブで時刻か料金が空のものを知らせる（顔ぶれが変わったときに1回）。"""
+    """30日以内のライブで時刻か料金が空のものを知らせる（ライブ1本につき1回。ほかのライブが終わっても、くり返さない）。"""
     try:
         with open(os.path.join(ROOT, "announce", "gigs.json"), encoding="utf-8") as f:
             gigs = json.load(f)["gigs"]
-        end = t.date() + dt.timedelta(days=30)
-        bad = [(g["date"], g.get("venue", "")) for g in gigs
-               if g.get("announce", True) and str(t.date()) <= g.get("date", "") <= str(end)
-               and not (g.get("start") and g.get("price"))]
+        end = str(t.date() + dt.timedelta(days=30))
+        bad = sorted((str(g.get("date") or ""), str(g.get("venue") or "")) for g in gigs
+                     if g.get("announce", True) and str(t.date()) <= str(g.get("date") or "") <= end
+                     and not (g.get("start") and g.get("price")))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return
-    if bad:
-        alert("horizon_ライブ情報", "|".join(sorted(d for d, _ in bad)),
-              "時刻か料金が未入力のライブ（30日以内）：" + "、".join(f"{d[5:7]}/{d[8:]} {v}" for d, v in sorted(bad)), t)
+    alert_new("時刻か料金が未入力のライブ（30日以内）：", [(f"liveinfo|{d}|{v}", f"{d[5:7]}/{d[8:]} {v}") for d, v in bad], t, who="horizon_ライブ情報")
 
 
 def old_live_info(it):

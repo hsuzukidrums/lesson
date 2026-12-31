@@ -84,6 +84,7 @@ jobs:
       - name: 操作が要る失敗を鈴木さんに知らせる（21時半以降。送り残しは翌朝）
         if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
         continue-on-error: true
+        timeout-minutes: 3   # 次の「記録」（投稿した印の保存）を遅らせない
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/post/notice.py

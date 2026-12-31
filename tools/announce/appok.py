@@ -36,6 +36,7 @@ def card_for(root, day):
     c = {"day": str(day), "state": "ng" if out["check_errors"] else "wait", "at": out["at"], "text": out["text"],
          "reply": out.get("reply"), "gig": out["gig"], "prefix": out["prefix"], "errors": out["check_errors"]}
     c["sha"] = sha(c)
+    c["deadline"] = f"{day}T09:00"
     return c
 
 
@@ -73,13 +74,18 @@ def run(root, now, box):
     """box は read_json / write_json を持つもの（本番は media）。"""
     card = box.read_json(CARD)
     ok = box.read_json(OKFILE)
+    rejected = None
     if card and ok:
         done, why = accept(root, card, ok, now)
         print("アプリのOK:", "予約に入れた " + why if done else why)
+        if not done and ok.get("day") == card.get("day") and ok.get("sha") == card.get("sha"):
+            rejected = why  # 画面に理由を出せるようにする
     day = now.date() + dt.timedelta(days=1) if now.hour >= 12 else now.date()
     if now.hour >= 9 and day == now.date():  # 9〜12時は、前に置いたものをそのままにする
         return
     new = card_for(root, day)
+    if rejected and new.get("state") == "wait":
+        new["rejected"] = rejected
     if new != card:
         box.write_json(CARD, new)
 

@@ -93,7 +93,7 @@ def keep(snaps, today):
     return o
 
 
-def fetch_ig():
+def fetch_ig(have=()):
     d.p_meta.page_token()
     ig = d.p_meta.IG_USER_ID
     now = {"at": d.NOW.isoformat(), "followers": d.ig_get(ig, fields="followers_count").get("followers_count"), "days": {}}
@@ -108,8 +108,10 @@ def fetch_ig():
             return None
 
     day0 = d.NOW.replace(hour=0, minute=0, second=0, microsecond=0)
-    for i in range(1, 5):  # 今日の分は途中なので取らない。前の4日は、遅れて増えた分を毎日取り直す
+    for i in range(1, 15):  # 今日の分は途中なので取らない。前の4日は遅れて増えるので毎日取り直し、その前は控えにない日だけ
         s = day0 - dt.timedelta(days=i)
+        if i > 4 and f"{s:%Y-%m-%d}" in have:
+            continue
         a, b = int(s.timestamp()), int((s + dt.timedelta(days=1)).timestamp())
         now["days"][f"{s:%Y-%m-%d}"] = {"follows": total("follows_and_unfollows", a, b, "follow_type"), "views": total("views", a, b, "follow_type,media_product_type"),
                                         "reach": total("reach", a, b, "follow_type,media_product_type"), "profile_views": total("profile_views", a, b)}
@@ -434,13 +436,14 @@ def main():
             notes.append(f"{name}は取れなかった（{type(e).__name__}）")
             return None
 
-    today_snap = part("インスタ", fetch_ig)
     try:
         snaps, readable = d.media.read_json(f"{OUT}/snaps.json") or {}, True
     except Exception as e:  # 読めないときは上書きしない（前の控えを消さない）
         snaps, readable = {}, False
         notes.append(f"毎日の控えは読めなかった（{type(e).__name__}）")
     snaps = {dt.date.fromisoformat(k): v for k, v in snaps.items()}
+    have = {k for k, v in merged_days(snaps).items() if v.get("views") is not None}
+    today_snap = part("インスタ", fetch_ig, have)
     if today_snap and today_snap["posts"]:
         snaps[d.TODAY] = today_snap
     elif today_snap:

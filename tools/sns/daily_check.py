@@ -5,10 +5,10 @@
 基準（SNS分析スレッドの分析台帳より）:
   - トライアルのシェア候補: 3日前後で 保存15以上 かつ 3秒離脱55%以下。保存45以上なら離脱60%まで。
     インスタ既出（昔の投稿の再アップ）は、昔の投稿の数字を上回った時だけ候補（ここでは判定できないので「要確認」と出す）。
-  - 目標: インスタ 2027/5/31 までに 20,000人。
+  - 目標: インスタ 2027/5/31 までに 11,000人、2027年末に 20,000人（2026/12/24 鈴木さんOK）。
 鍵: Meta はDropboxの /post-bot/meta.json（予約・アップ係と同じ）、YouTube は YT_CLIENT_ID / YT_CLIENT_SECRET / YT_REFRESH_TOKEN（無ければYouTubeは飛ばす）。
 """
-import datetime as dt, json, os, statistics, sys, urllib.error, urllib.parse, urllib.request
+import datetime as dt, glob, json, os, statistics, sys, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "post"))
@@ -18,7 +18,7 @@ import p_meta  # noqa: E402
 JST = dt.timezone(dt.timedelta(hours=9))
 NOW = dt.datetime.now(JST)
 TODAY = NOW.date()
-GOAL, GOAL_DAY = 20000, dt.date(2027, 5, 31)
+GOAL, GOAL_DAY = 11000, dt.date(2027, 5, 31)
 OUT = "/sns-analysis"
 
 
@@ -73,6 +73,18 @@ def low_line():
 
 
 # ---------- Instagram ----------
+def ledger_kinds():
+    """予約・アップ係の記録から、インスタの投稿の種類（reel / trial など）を {投稿の番号: 種類} で返す。"""
+    o = {}
+    for f in glob.glob(os.path.join(HERE, "..", "..", "post-queue", "done", "*instagram*.json")):
+        try:
+            j = json.load(open(f, encoding="utf-8"))
+            o[str(j["result"]["id"])] = j["kind"]
+        except (ValueError, KeyError, TypeError):
+            pass
+    return o
+
+
 def ig_get(path, **q):
     q["access_token"] = p_meta.page_token()
     return p_meta._call("GET", f"{p_meta.GRAPH}/{path}", q)
@@ -106,7 +118,7 @@ def instagram():
             daily[v["end_time"][:10]] = v["value"]
     except Exception as e:
         daily = {"error": str(e)[:120]}
-    posts = []
+    posts, kinds = [], ledger_kinds()
     url = f"{ig}/media"
     d = ig_get(url, fields="id,caption,timestamp,media_product_type,permalink", limit=50)
     for m in d.get("data", []):
@@ -114,7 +126,8 @@ def instagram():
         if (NOW - t).days > 9 or m.get("media_product_type") != "REELS":
             continue
         cap = (m.get("caption") or "").split("\n")[0][:60]
-        kind = "通常" if cap.startswith(("[Live Archive]", "Live archive:")) else "トライアル"
+        k = kinds.get(m["id"])  # 記録にある種類が正。記録にない投稿だけ、文の頭で決める
+        kind = ("トライアル" if k == "trial" else "通常") if k else "通常" if cap.startswith("[Live Archive]") else "トライアル"
         posts.append({"id": m["id"], "time": t, "title": cap, "kind": kind, "permalink": m.get("permalink", ""), **ig_insights(m["id"])})
     return prof.get("followers_count"), daily, posts
 
@@ -275,6 +288,11 @@ def feeds_section():
 
 
 # ---------- X ----------
+def x_group(txt):
+    """本人Xの投稿の種類。"""
+    return "ライブ映像アーカイブ" if "ライブ映像アーカイブ" in txt else "告知" if any(k in txt for k in ("本日", "明日", "来週", "【", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)", "(日)")) else "そのほか"
+
+
 def x_section():
     path = os.path.join(HERE, "..", "x", "metrics_log.jsonl")
     if not os.path.exists(path):
@@ -295,7 +313,7 @@ def x_section():
         txt, imp = r.get("text_head", ""), (r.get("public") or {}).get("impression_count", 0)
         if txt.startswith("@") or txt.startswith("https://t.co"):
             continue  # 返信と、リンクだけの返信は数えない
-        g = "ライブ映像アーカイブ" if "ライブ映像アーカイブ" in txt else "告知" if any(k in txt for k in ("本日", "明日", "来週", "【", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)", "(日)")) else "そのほか"
+        g = x_group(txt)
         groups[g].append(imp)
         if r.get("checked", 0) > NOW.timestamp() - 2 * 86400 and not txt.startswith("RT @"):  # 古い記録とリポストは判定しない
             t = dt.datetime.strptime(r["created_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc).astimezone(JST)

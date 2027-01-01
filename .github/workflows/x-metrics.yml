@@ -22,5 +22,5 @@ jobs:
       - name: 保存
         run: |
           git config user.name "x-metrics-bot"; git config user.email "actions@users.noreply.github.com"
-          git add tools/x/metrics_log.jsonl
+          git add tools/x/metrics_log.jsonl; [ ! -f tools/x/followers.csv ] || git add tools/x/followers.csv
           git diff --cached --quiet && exit 0; git commit -m "本人X 数字の記録"; for i in 1 2 3 4; do git push && exit 0; git pull --no-rebase -X ours --no-edit origin main || { git merge --abort 2>/dev/null; true; }; sleep 5; done; echo "記録を保存できませんでした"; exit 1

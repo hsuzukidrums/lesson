@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plan  # noqa: E402
 import run  # noqa: E402
 import table  # noqa: E402
 
@@ -341,6 +342,9 @@ def check_table(state, yt_plan, lists, t):
         paths = [e["src"]] if str(e.get("src", "")).startswith("/sns_queue/") else [f"/sns_queue/fb/{e.get('yt')}.{x}" for x in ("mp4", "mov")]
         return str(e.get("date", "")) <= str(t.date() + dt.timedelta(days=14)) and any(media.exists(p) for p in paths)
 
+    if yt_plan is not None and fb_plan is not None:  # 一覧が読めないときは書かない（アプリは24時間より古いと止まる）
+        media.write_json(plan.PATH, plan.build(t, run.done_items(), [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
+                                               read_file("ok_pending.json")))
     text, missing, unbooked = table.build(t, run.done_items() + [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
                                 has_video, read_file("ok_pending.json"))
     with open(os.path.join(run.ROOT, "post-queue", "yoyaku_hyo.md"), "w", encoding="utf-8") as f:

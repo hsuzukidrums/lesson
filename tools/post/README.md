@@ -86,3 +86,8 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 1. `THREADS_TOKEN` を入れる → `post-queue` を mode=threads-check で手で1回（投稿しない）。
 2. その日の最後の枠（19:00）が出たあと、Claudeの定期実行が先に出した枠の印を Dropbox `/sns_queue/fb_plan_add/` に置く：`{"date","time","yt","threads_done":"<投稿id>"}`。次の定期実行のあと（dry-run は印を取り込まないので、置いた直後は「出る」と表示される）に dry-run して、その枠がThreadsで出ないことを確かめる。
 3. `post-queue/fb_sync.json` の threads を true にし、同時に定期実行の文面からThreadsの投稿を外す（個人ページのシェアは残す）。次の9:00より前に。
+
+## 予約の表（table.py）
+- 見張り（watch.py）が6時間ごとに `post-queue/yoyaku_hyo.md` を作り直す。日付×出す先の30日分。
+- 3日先までのYouTubeの枠に、FB・Threads か TikTok が入っていない（FB・Threadsは同じ動画の番号かまで見る）、またはOK済みなのに予約前のままなら `alerts.md` に知らせる。一覧が読めないときは「入っていない」と言わず「確かめられません」と書く。
+- OK済みで予約前の分は `post-queue/ok_pending.json` に `{"col": "ig22", "date": "2027-01-07"}` の形で足すと「前」と出る。

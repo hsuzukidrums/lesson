@@ -17,6 +17,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run  # noqa: E402
+import table  # noqa: E402
 
 STATE = os.path.join(run.ROOT, "post-queue", "watch_state.json")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
@@ -321,6 +322,42 @@ def check_ahead(t, yt_plan, lists):
         ahead(t, sns, [r for r in rows if r[0]], daily=sns != "bilibili")
 
 
+def read_file(name):
+    try:
+        return json.load(open(os.path.join(run.ROOT, "post-queue", name), encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def check_table(state, yt_plan, lists, t):
+    """日付×出す先の表を6時間ごとに作り直す。3日先までの「OK済みなのに入っていない」は知らせる。"""
+    slot = f"{t.date()} {t.hour // 6}"
+    if state.get("table") == slot:
+        return
+    media = run.media_mod()
+    fb_plan = media.read_json("/post-bot/fb_plan.json")
+
+    def has_video(e):
+        paths = [e["src"]] if str(e.get("src", "")).startswith("/sns_queue/") else [f"/sns_queue/fb/{e.get('yt')}.{x}" for x in ("mp4", "mov")]
+        return str(e.get("date", "")) <= str(t.date() + dt.timedelta(days=14)) and any(media.exists(p) for p in paths)
+
+    text, missing, unbooked = table.build(t, run.done_items() + [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
+                                has_video, read_file("ok_pending.json"))
+    with open(os.path.join(run.ROOT, "post-queue", "yoyaku_hyo.md"), "w", encoding="utf-8") as f:
+        f.write(text)
+    soon = str(t.date() + dt.timedelta(days=3))
+    for who, sns in (("FB・Threads", "facebook"), ("TikTok", "tiktok")):
+        m = [f"{d[5:].replace('-', '/')} {h}時" for d, w, h in missing if w == who and d <= soon]
+        if m:
+            say(t, f"table_{sns}", sns, f"{who}に、OK済みの動画が入っていない枠があります：" + "、".join(m))
+    names = dict(table.COLS)
+    for sns, head in (("youtube", "yt"), ("tiktok", "tt"), ("instagram", "ig"), ("x", "x")):
+        m = [f"{d[5:].replace('-', '/')} {names.get(c, c)}" for d, c in unbooked if c.startswith(head) and str(t.date()) < d <= soon]
+        if m:
+            say(t, f"table_book_{sns}", sns, "OK済みなのに、まだ予約していない枠があります：" + "、".join(m))
+    state["table"] = slot
+
+
 def main():
     t = run.now()
     try:
@@ -339,7 +376,8 @@ def main():
                       ("YouTube", lambda: check_youtube(state, yt_plan, t)),
                       ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画", lists["tiktok"], tiktok_ids())),
                       ("ビリビリ", lambda: check_bili(state, page_count(BILI, r'"archive_count":(\d+)'), t)),
-                      ("先の分", lambda: check_ahead(t, yt_plan, lists))):
+                      ("先の分", lambda: check_ahead(t, yt_plan, lists)),
+                      ("表", lambda: check_table(state, yt_plan, lists, t))):
         try:
             job()
         except Exception as e:  # noqa: BLE001  1つが壊れても他は見る

@@ -87,3 +87,8 @@ watch|ready_youtube|2027-01-01
 watch|ok_youtube|2027-01-01
 2027-01-01_0900_facebook_b-3EFt9kUy0.json|fb_status
 2027-01-01_1200_facebook_lgcHu1v644o.json|fb_status
+gap_fb|01/04（1本）
+gap_fb|01/05（1本）
+gap_fb|01/06（1本）
+gap_fb|01/07（2本）
+gap_fb|01/08（2本）

@@ -36,3 +36,11 @@
 
 ## 2027-01-01 05:40 空けた 0.0MB / 使用 1.75GB / 2.1GB（82%） ⚠ 7割を超えています
 
+## 2027-01-02 05:39 空けた 52.9MB / 使用 1.62GB / 2.1GB（75%） ⚠ 7割を超えています
+- 消去 /sns_queue/threads_a8NvBiE4ix0.jpg（0.1MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_reXpHKdlA94.jpg（0.1MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_XXD1Z0jMIkQ.jpg（0.2MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_YFwcS-bTKC8.jpg（0.2MB、使い終わった静止画の写し）
+- 消去 /sns_queue/threads_RkSneFUk01A.jpg（0.2MB、使い終わった静止画の写し）
+- 消去 /確認用/入門2_最初の版_確認用_軽い_1230.mp4（52.1MB、空きを作るため早めに片付けた確認用の写し）
+

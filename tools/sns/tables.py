@@ -404,7 +404,7 @@ def two_weeks(title, posts, end, unit):
             g.setdefault(p.get("kind", "動画"), ([], []))[back // 7].append(p["views"])
     for k in sorted(g):
         a, b = med(g[k][0]), med(g[k][1])
-        L.append(f"| {k} | {n(b)}（{len(g[k][1])}） | {n(a)}（{len(g[k][0])}） | {diff(a, b)}{unit} |")
+        L.append(f"| {k} | {n(b)}（{len(g[k][1])}） | {n(a)}（{len(g[k][0])}） | {diff(a, b)}{unit if a is not None and b is not None else ""} |")
     return L if g else L[:1] + ["投稿の数字が取れなかった"]
 
 

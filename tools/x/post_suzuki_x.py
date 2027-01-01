@@ -52,9 +52,23 @@ def get_json(url, params):
     with urllib.request.urlopen(urllib.request.Request(full, headers={"Authorization": hdr}), timeout=30) as r:
         return json.load(r)
 
+def save_followers(n, path=None):
+    """フォロワー数を1日1行で followers.csv に残す（同じ日は新しい数字に置きかえる）。取れない日は何もしない。"""
+    if n is None:
+        return
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "followers.csv")
+    day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600))  # 日本時間の日付
+    rows = [l.strip() for l in open(path)][1:] if os.path.exists(path) else []
+    rows = [l for l in rows if l and not l.startswith(day + ",")] + [f"{day},{n}"]
+    with open(path, "w") as f:
+        f.write("\n".join(["date,followers"] + rows) + "\n")
+
+
 def metrics(n=20):
     """自分の最近の投稿の時刻と反応（表示・いいね・RT・返信・ブクマ）を metrics_log.jsonl に追記して表示する。"""
-    me = get_json("https://api.x.com/2/users/me", {})["data"]["id"]
+    u = get_json("https://api.x.com/2/users/me", {"user.fields": "public_metrics"})["data"]
+    me = u["id"]
+    save_followers((u.get("public_metrics") or {}).get("followers_count"))
     d = get_json(f"https://api.x.com/2/users/{me}/tweets",
                  {"max_results": str(max(5, min(n, 100))), "tweet.fields": "created_at,public_metrics,non_public_metrics"})
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "metrics_log.jsonl")

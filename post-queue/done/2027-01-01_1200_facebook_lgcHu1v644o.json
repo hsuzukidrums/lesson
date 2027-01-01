@@ -6,5 +6,11 @@
  "media": "/sns_queue/fb/lgcHu1v644o.mp4",
  "keep": false,
  "ok": "鈴木さんOK 2026-12-26（番号2、artifact 2023.8.24 名古屋。YouTube 1/1 12:00予約の題名。shorts/schedule.json の記録）",
- "yt": "lgcHu1v644o"
+ "yt": "lgcHu1v644o",
+ "result": {
+  "id": "1182773487633714",
+  "url": "https://www.facebook.com/100347286253225/videos/1182773487633714",
+  "status": "posted",
+  "posted_at": "2027-01-01T12:00+09:00"
+ }
 }

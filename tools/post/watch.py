@@ -341,7 +341,7 @@ def check_table(state, yt_plan, lists, t):
         paths = [e["src"]] if str(e.get("src", "")).startswith("/sns_queue/") else [f"/sns_queue/fb/{e.get('yt')}.{x}" for x in ("mp4", "mov")]
         return str(e.get("date", "")) <= str(t.date() + dt.timedelta(days=14)) and any(media.exists(p) for p in paths)
 
-    text, missing = table.build(t, run.done_items() + [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
+    text, missing, unbooked = table.build(t, run.done_items() + [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
                                 has_video, read_file("ok_pending.json"))
     with open(os.path.join(run.ROOT, "post-queue", "yoyaku_hyo.md"), "w", encoding="utf-8") as f:
         f.write(text)
@@ -350,6 +350,11 @@ def check_table(state, yt_plan, lists, t):
         m = [f"{d[5:].replace('-', '/')} {h}時" for d, w, h in missing if w == who and d <= soon]
         if m:
             say(t, f"table_{sns}", sns, f"{who}に、OK済みの動画が入っていない枠があります：" + "、".join(m))
+    names = dict(table.COLS)
+    for sns, head in (("youtube", "yt"), ("tiktok", "tt"), ("instagram", "ig"), ("x", "x")):
+        m = [f"{d[5:].replace('-', '/')} {names.get(c, c)}" for d, c in unbooked if c.startswith(head) and str(t.date()) < d <= soon]
+        if m:
+            say(t, f"table_book_{sns}", sns, "OK済みなのに、まだ予約していない枠があります：" + "、".join(m))
     state["table"] = slot
 
 

@@ -11,13 +11,14 @@ COLS = [("yt12", "YT昼"), ("yt19", "YT夜"), ("tt12", "TikTok昼"), ("tt19", "T
         ("ig09", "インスタ9時"), ("ig12", "インスタ12時"), ("ig22", "インスタ22時"), ("x", "本人X"),
         ("fb09", "FB・Th 9時"), ("fb12", "FB・Th 12時"), ("fb19", "FB・Th 19時")]
 LEGEND = ("済＝予約済み（FB・Threadsは動画がそろい自動で出る）／前＝OK済み・予約前／予＝予定に入っている（OK済み・予約したかは担当の記録）／"
-          "動＝文はあるが動画の写し待ち／作＝動画を作っている／待＝OK待ち／空欄＝何もない")
+          "動＝文はあるが動画の写し待ち／作＝動画を作っている／待＝OK待ち／片＝FacebookかThreadsの片方だけ／空欄＝何もない")
 
 
 def build(t, entries, yt_plan, lists, fb_plan, has_video, pending):
-    """entries=予約と投稿済みの予約（dict）。(表の本文, [(日付, 出す先, 時刻)] OK済みで入っていない分) を返す。"""
+    """entries=予約と投稿済みの予約（dict）。(表の本文, [(日付, 出す先, 時刻)] OK済みで入っていない分, [(日付, 列)] OK済みなのにまだ予約していない分) を返す。"""
     days = [t.date() + dt.timedelta(days=i) for i in range(1, DAYS + 1)]
-    cell = {}
+    cell, half, fb_ids = {}, {}, {str(e.get(k)) for e in fb_plan or [] for k in ("yt", "old_yt") if e.get(k)}
+    can = {"FB・Threads": fb_plan is not None, "TikTok": (lists or {}).get("tiktok") is not None}  # 一覧が読めない所は「入っていない」と言わない
 
     def put(col, at, mark):
         cell[(col, str(at)[:10])] = mark
@@ -34,8 +35,10 @@ def build(t, entries, yt_plan, lists, fb_plan, has_video, pending):
                 put(col, at, "作")
             else:
                 put(col, at, mark or ("前" if sns == "youtube" else "予"))
+    ids = {}
     for x in yt_plan or []:
         at = str(x.get("at", ""))
+        ids[("yt" + at[11:13], at[:10])] = x.get("id")
         put("yt" + at[11:13], at, "済")
     for e in fb_plan or []:
         col = "fb" + str(e.get("time", ""))[:2]
@@ -48,14 +51,20 @@ def build(t, entries, yt_plan, lists, fb_plan, has_video, pending):
         elif sns == "x":
             put("x", at, "済")
         elif sns in ("facebook", "threads") and hh in ("09", "12", "19"):
-            put("fb" + hh, at, "済")
-    missing = []
+            half.setdefault(("fb" + hh, at[:10]), set()).add(sns)
+    for (col, day), both in half.items():
+        if len(both) == 2:
+            put(col, day, "済")
+        elif not cell.get((col, day)):
+            put(col, day, "片")  # FacebookかThreadsの片方だけ
+    missing, unbooked = [], [(d, c) for (c, d), m in cell.items() if m == "前" and (c[:2] != "yt" or yt_plan is not None)]
     for d in days:
         for hh in ("12", "19"):
             if cell.get(("yt" + hh, str(d))) in ("済", "前"):
-                if not cell.get(("fb" + hh, str(d))):
+                vid = ids.get(("yt" + hh, str(d)))  # 番号が分かるときは、同じ動画が予定表にあるかまで見る
+                if can["FB・Threads"] and (cell.get(("fb" + hh, str(d)), "片") == "片" or vid and vid not in fb_ids):
                     missing.append((str(d), "FB・Threads", hh))
-                if not cell.get(("tt" + hh, str(d))):
+                if can["TikTok"] and not cell.get(("tt" + hh, str(d))):
                     missing.append((str(d), "TikTok", hh))
     lines = ["# 予約の表（日付×出す先）", "", LEGEND, "", "| 日付 | " + " | ".join(n for _, n in COLS) + " |",
              "|" + "---|" * (len(COLS) + 1)]
@@ -65,6 +74,6 @@ def build(t, entries, yt_plan, lists, fb_plan, has_video, pending):
     lines += ["", "## OK済みなのに入っていない（YouTubeの枠と比べた分）", ""]
     for who in ("FB・Threads", "TikTok"):
         m = [f"{int(d[5:7])}/{int(d[8:])} {int(h)}時" for d, w, h in missing if w == who]
-        lines.append(f"- {who}：" + ("、".join(m) if m else "なし"))
+        lines.append(f"- {who}：" + ("確かめられません（一覧が読めない）" if not can[who] or not yt_plan else "、".join(m) if m else "なし"))
     lines += ["", "インスタ・Facebookの動画はDropboxの容量のため、出る1週間前から置きます。"]
-    return "\n".join(lines) + "\n", missing
+    return "\n".join(lines) + "\n", missing, sorted(unbooked)

@@ -95,5 +95,5 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 
 ## 予約の表（table.py）
 - 見張り（watch.py）が6時間ごとに `post-queue/yoyaku_hyo.md` を作り直す。日付×出す先の30日分。
-- 3日先までのYouTubeの枠に、FB・Threads か TikTok が入っていなければ `alerts.md` に知らせる。
+- 3日先までのYouTubeの枠に、FB・Threads か TikTok が入っていない（FB・Threadsは同じ動画の番号かまで見る）、またはOK済みなのに予約前のままなら `alerts.md` に知らせる。一覧が読めないときは「入っていない」と言わず「確かめられません」と書く。
 - OK済みで予約前の分は `post-queue/ok_pending.json` に `{"col": "ig22", "date": "2027-01-07"}` の形で足すと「前」と出る。

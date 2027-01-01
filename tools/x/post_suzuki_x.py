@@ -64,6 +64,40 @@ def save_followers(n, path=None):
         f.write("\n".join(["date,followers"] + rows) + "\n")
 
 
+def save_private(log, rows, now, write=None):
+    """本人にしか見えない数字（反応数、プロフィールのクリックなど）は、公開の記録に書かず Dropbox の非公開の場所へ。
+    前に公開の記録へ書いた分も、Dropboxに保存できたときだけ記録から外す。保存できなくても、公開の数字の記録は止めない。"""
+    lines = open(log, encoding="utf-8").read().splitlines() if os.path.exists(log) else []
+    clean = []
+    for l in lines:
+        try:
+            r = json.loads(l)
+        except ValueError:
+            clean.append(l)
+            continue
+        if "nonpublic" in r:
+            v = r.pop("nonpublic")
+            if v:
+                rows = rows + [{"checked": r["checked"], "id": r["id"], "nonpublic": v}]
+            l = json.dumps(r, ensure_ascii=False)
+        clean.append(l)
+    if not rows:
+        return
+    try:
+        if write is None:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "post"))
+            import media
+            write = media.write_json
+        write(f"/sns-analysis/x_private/{now}.json", rows)
+    except Exception as e:  # noqa: BLE001  理由の中身は公開の記録に出さない
+        print(f"非公開の数字は保存できなかった（{type(e).__name__}）", file=sys.stderr)
+        return
+    if clean != lines:
+        with open(log + ".tmp", "w", encoding="utf-8") as f:
+            f.write("\n".join(clean) + "\n")
+        os.replace(log + ".tmp", log)
+
+
 def metrics(n=20):
     """自分の最近の投稿の時刻と反応（表示・いいね・RT・返信・ブクマ）を metrics_log.jsonl に追記して表示する。"""
     u = get_json("https://api.x.com/2/users/me", {"user.fields": "public_metrics"})["data"]
@@ -72,14 +106,16 @@ def metrics(n=20):
     d = get_json(f"https://api.x.com/2/users/{me}/tweets",
                  {"max_results": str(max(5, min(n, 100))), "tweet.fields": "created_at,public_metrics,non_public_metrics"})
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "metrics_log.jsonl")
-    now = int(time.time())
+    now, private = int(time.time()), []
     with open(out, "a") as f:
         for t in d.get("data", []):
             row = {"checked": now, "id": t["id"], "created_at": t["created_at"],
-                   "public": t.get("public_metrics"), "nonpublic": t.get("non_public_metrics"),
-                   "text_head": t["text"][:30]}
+                   "public": t.get("public_metrics"), "text_head": t["text"][:30]}
+            if t.get("non_public_metrics"):
+                private.append({"checked": now, "id": t["id"], "nonpublic": t["non_public_metrics"]})
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             print(json.dumps(row, ensure_ascii=False))
+    save_private(out, private, now)
 
 def post(text, reply_to=None, media_ids=None):
     n = weighted_len(text)

@@ -18,6 +18,9 @@ jobs:
           SUZUKI_X_API_SECRET: ${{ secrets.SUZUKI_X_API_SECRET }}
           SUZUKI_X_ACCESS_TOKEN: ${{ secrets.SUZUKI_X_ACCESS_TOKEN }}
           SUZUKI_X_ACCESS_TOKEN_SECRET: ${{ secrets.SUZUKI_X_ACCESS_TOKEN_SECRET }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: python3 tools/x/post_suzuki_x.py --metrics 100 > /dev/null
       - name: 保存
         run: |

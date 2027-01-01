@@ -19,6 +19,9 @@ WD_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WD_JA = "月火水木金土日"
 
 
+DATES = re.compile(r"\d{1,2}/\d{1,2}(?:\s*[・&]\s*\d{1,2}/\d{1,2})*")
+
+
 def load():
     d = json.load(open(os.path.join(ROOT, "announce", "gigs.json"), encoding="utf-8"))
     for g in d["gigs"]:
@@ -35,6 +38,34 @@ def ebbb_dates(gs, sep):
     return sep.join(f"{g['_d'].month}/{g['_d'].day}" for g in gs if "EBBB" in g["name"])
 
 
+def drop_past(footer, dates):
+    """EBBBのまとめの文から、終わった日付と、その日だけに出る人の名前を落とす。元の文は gigs.json のまま。
+    dates はこれから出す EBBB のライブの日付（"1/26" の形）。"""
+    if all(x in dates for x in re.findall(r"\d{1,2}/\d{1,2}", footer)):
+        return footer  # 終わった日付がない間は、行の形によらず元のまま出す（文づくりを止めない）
+    head, body = footer.split("\n", 1)
+    one = r"[^()/\n]+\([^()\n]*\)\s*(?:/\s*)?"
+    m = re.fullmatch(f"((?:{one})+)(.*)", body)
+    if not m:
+        sys.exit("EBBB のメンバーの行が読めない。gigs.json の footer を確かめる")
+    keep, changed = [], False
+    for w in re.findall(one, m[1]):
+        found = DATES.search(w, w.index("("))
+        if not found:
+            keep.append(w)
+            continue
+        old = re.findall(r"\d{1,2}/\d{1,2}", found[0])
+        left = [x for x in old if x in dates]
+        changed |= left != old
+        if left:
+            sep = " & " if "&" in found[0] else "・"
+            keep.append(w if left == old else w[:found.start()] + sep.join(left) + w[found.end():])
+    if not changed:
+        return footer
+    names = "".join(keep).rstrip(" /")
+    return head + "\n" + names + (" " if m[2] else "") + m[2].lstrip(" /")
+
+
 def block_en(d, day):
     gs = upcoming(d, day)
     out = []
@@ -47,7 +78,7 @@ def block_en(d, day):
         lines = [head, e["venue"]] + [x for x in (e.get("name"), e.get("members"), e.get("times"), e.get("price")) if x]
         out.append("\n".join(lines))
     if ebbb_dates(gs, ", "):
-        out.append(d["footer"]["ebbb_en"].format(dates=ebbb_dates(gs, ", ")))
+        out.append(drop_past(d["footer"]["ebbb_en"], ebbb_dates(gs, ",").split(",")).format(dates=ebbb_dates(gs, ", ")))
     return "\n\n".join(out)
 
 
@@ -62,7 +93,7 @@ def block_ja(d, day):
         lines = [f"{g['_d'].month}/{g['_d'].day}({WD_JA[g['_d'].weekday()]}) {i['venue']}"] + [x for x in (i.get("name"), i.get("members"), i.get("line")) if x]
         out.append("\n".join(lines))
     if ebbb_dates(gs, "・"):
-        out.append(d["footer"]["ebbb_ja"].format(dates=ebbb_dates(gs, "・")))
+        out.append(drop_past(d["footer"]["ebbb_ja"], ebbb_dates(gs, ",").split(",")).format(dates=ebbb_dates(gs, "・")))
     out.append(d["footer"]["ja_end"])
     return "\n\n".join(out)
 

@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plan  # noqa: E402
 import run  # noqa: E402
 import table  # noqa: E402
 
@@ -358,6 +359,21 @@ def check_table(state, yt_plan, lists, t):
     state["table"] = slot
 
 
+def check_plan(state, yt_plan, lists, t):
+    """今の予定の全部を6時間ごとに Dropbox へ書く（動画編集アプリのOK待ちの表が読む）。
+    一覧が1つでも読めないときは書かない。空きに見えて、同じ枠に二重に入るため（アプリは24時間より古いと止まる）。"""
+    slot = f"{t.date()} {t.hour // 6}"
+    if state.get("plan") == slot or yt_plan is None or lists.get("youtube") is None or lists.get("tiktok") is None:
+        return
+    media = run.media_mod()
+    fb_plan = media.read_json("/post-bot/fb_plan.json")
+    if not isinstance(fb_plan, list):
+        return
+    media.write_json(plan.PATH, plan.build(t, run.done_items(), [it for _, it in run.load_items()], yt_plan, lists, fb_plan,
+                                           read_file("ok_pending.json")))
+    state["plan"] = slot
+
+
 def main():
     t = run.now()
     try:
@@ -377,7 +393,8 @@ def main():
                       ("TikTok", lambda: count_check(state, "tiktok", page_count(TIKTOK, r'"videoCount":(\d+)'), t, 30, "の動画", lists["tiktok"], tiktok_ids())),
                       ("ビリビリ", lambda: check_bili(state, page_count(BILI, r'"archive_count":(\d+)'), t)),
                       ("先の分", lambda: check_ahead(t, yt_plan, lists)),
-                      ("表", lambda: check_table(state, yt_plan, lists, t))):
+                      ("表", lambda: check_table(state, yt_plan, lists, t)),
+                      ("予定の一覧", lambda: check_plan(state, yt_plan, lists, t))):
         try:
             job()
         except Exception as e:  # noqa: BLE001  1つが壊れても他は見る

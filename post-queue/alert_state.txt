@@ -94,3 +94,4 @@ gap_fb|01/07（2本）
 gap_fb|01/08（2本）
 2027-01-01_1900_facebook_THUR45rqUso.json|fb_status
 eod_ran|2027-01-01
+gap_fb|01/09（2本）

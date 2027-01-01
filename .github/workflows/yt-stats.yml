@@ -38,6 +38,13 @@ jobs:
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: python3 tools/yt/plan.py
+      - name: 週の数字（木曜だけ）
+        if: ${{ !cancelled() && steps.keys.outputs.ok == '1' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 tools/yt/weekly_report.py
       - name: 保存
         if: ${{ !cancelled() && steps.keys.outputs.ok == '1' }}
         run: |

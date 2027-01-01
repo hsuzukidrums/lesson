@@ -30,6 +30,18 @@ LINE = re.compile(r"^- (\d\d/\d\d)(?: \d\d:\d\d)? (.+)$")  # 予定づくりの�
 FAILED = re.compile(r"^- (\d\d/\d\d) 失敗：((?:予約・アップ係|告知係|本人X ライブ映像).*)（\d\d:\d\d）$")
 
 
+SNS = {"instagram": "インスタ", "facebook": "FB", "threads": "Threads", "youtube": "YouTube", "tiktok": "TikTok", "x": "X", "bilibili": "ビリビリ"}
+
+
+def readable(name):
+    """予約のファイル名を、メールで読める言い方にする（"2027-01-02_1200_instagram_image.json" → "インスタ 1/2 12:00の投稿"）。読めない名前はそのまま。"""
+    m = re.match(r"^\d{4}-(\d\d)-(\d\d)_(?:(\d\d)(\d\d)_([a-z]+)|x_announce)", name)
+    if not m:
+        return name
+    day = f"{int(m[1])}/{int(m[2])}"
+    return f"{SNS.get(m[5], m[5])} {day} {m[3]}:{m[4]}の投稿" if m[5] else f"本人Xの告知 {day}"
+
+
 def parts(body):
     """知らせ1行を (名前, 中身) に分ける。「今日の確かめ」は項目ごと。"""
     m = re.match(r"^(今日の確かめ)：[^：]*：(.*)$", body)
@@ -93,7 +105,7 @@ def pick(text, days, sent):
             if name.endswith(".json") and not reason.startswith("本体") and (posted(name) or replaced(name)):
                 continue  # あとで出ていた（別の名前で置き直した分も）
             seen.add(key)
-            shown = "投稿の見張り" if name.startswith("watch|") else name[:80]
+            shown = "投稿の見張り" if name.startswith("watch|") else readable(name)[:80]
             out.append((key, f"{m.group(1)} {shown}：{reason}"))
     # 投稿が1件出ないと作業そのものも「失敗」になる。どの投稿か分かっている日は、作業の行は重ねて送らない（同じ日の分を先に送ったときも）
     known = {(l[2:7], "x-archive" if "x-archive" in l else ".json") for l in text.split("\n") if ".json" in l or "x-archive" in l
@@ -130,8 +142,10 @@ def main(now=None, call=api):
         return "知らせなし"  # 朝は、前の日の送り残しがあるときだけ
     if not found:
         return "知らせなし"
-    title = f"お知らせ {now:%Y-%m-%d} {'夜' if night else '朝'}：確かめてほしい投稿があります"
-    if any(i.get("title") == title for i in call("GET", "/issues?state=all&per_page=30")):
+    head = f"お知らせ {now:%Y-%m-%d} {'夜' if night else '朝'}："
+    first = found[0][1].split(" ", 1)[1]  # 日付を除いた「どの投稿：何をするか」。件名だけで読めるように
+    title = head + first[:120] + (f"（ほか{len(found) - 1}件）" if len(found) > 1 else "")
+    if any((i.get("title") or "").startswith(head) for i in call("GET", "/issues?state=all&per_page=30")):
         return "送信済み"
     body = "次の投稿を確かめてください。\n\n" + "\n".join(f"- {l}" for _, l in found[:30]) + "\n\n（自動の知らせです。見たら閉じて大丈夫です）"
     call("POST", "/issues", {"title": title, "body": body, "assignees": [os.environ["GITHUB_REPOSITORY"].split("/")[0]]})

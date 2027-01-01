@@ -89,7 +89,7 @@ def keep(snaps, today):
     for k in sorted(snaps):
         if (today - k).days <= 40:
             at = when(snaps[k]["at"])
-            o[k.isoformat()] = {**snaps[k], "posts": [p for p in snaps[k]["posts"] if (at - when(p["timestamp"])).days < 4]}
+            o[k.isoformat()] = {**snaps[k], "early": snaps[k].get("early", []), "posts": [p for p in snaps[k]["posts"] if (at - when(p["timestamp"])).days < 4]}
     return o
 
 
@@ -330,8 +330,8 @@ def day3(snaps):
     """投稿ごとに、公開から3日以上4日未満で最初に取った数字。なければ入れない。"""
     o = {}
     for k in sorted(snaps):
-        at = when(snaps[k]["at"])
-        for p in snaps[k]["posts"]:
+        for p in snaps[k].get("early", []) + snaps[k]["posts"]:
+            at = when(p.get("at") or snaps[k]["at"])
             age = (at - when(p["timestamp"])).total_seconds() / 86400
             if 3 <= age < 4 and p["id"] not in o and p.get("views") is not None:
                 o[p["id"]] = {**p, "age": age}
@@ -445,6 +445,9 @@ def main():
     have = {k for k, v in merged_days(snaps).items() if v.get("views") is not None}
     today_snap = part("インスタ", fetch_ig, have)
     if today_snap and today_snap["posts"]:
+        old = snaps.get(d.TODAY)
+        if old:  # 同じ日に作り直しても、朝に取った3日後の数字を消さない
+            today_snap["early"] = old.get("early", []) + [{**p, "at": old["at"]} for p in old["posts"] if 3 <= (when(old["at"]) - when(p["timestamp"])).total_seconds() / 86400 < 4]
         snaps[d.TODAY] = today_snap
     elif today_snap:
         notes.append("インスタの投稿が1本も返らなかった")

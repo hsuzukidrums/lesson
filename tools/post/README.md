@@ -92,3 +92,8 @@ GitHub の Settings > Secrets and variables > Actions に登録。値はどこ�
 - アプリはOKで `/post-bot/ok/x_announce_ok.json` に `{"day","sha","ok_at"}` を書く（本文を直したときは `text` も）。sha が画面の下書きと同じときだけ予約に入る。
 - 押せるのは当日8:50まで。8:17を過ぎたOKは、10分後（早くても8:47、遅くても8:59）に出る。
 - 使ったOKは `post-queue/x_ok_used.json` に残す。予約を消して取り消したら、同じOKでは入り直さない（もう一度押せば入る）。
+
+## 予約の表（table.py）
+- 見張り（watch.py）が6時間ごとに `post-queue/yoyaku_hyo.md` を作り直す。日付×出す先の30日分。
+- 3日先までのYouTubeの枠に、FB・Threads か TikTok が入っていなければ `alerts.md` に知らせる。
+- OK済みで予約前の分は `post-queue/ok_pending.json` に `{"col": "ig22", "date": "2027-01-07"}` の形で足すと「前」と出る。

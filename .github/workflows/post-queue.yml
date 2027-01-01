@@ -19,7 +19,7 @@ on:
 concurrency:   # 置いたときの点検は別の列（同じ列だと、待っている投稿の回を取り消してしまう）
   group: ${{ github.event_name == 'push' && format('post-queue-check-{0}', github.ref) || 'post-queue' }}
   cancel-in-progress: false
-permissions: { contents: write }
+permissions: { contents: write, issues: write }
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -81,6 +81,13 @@ jobs:
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: python3 tools/post/watch.py
+      - name: 操作が要る失敗を鈴木さんに知らせる（21時半以降。送り残しは翌朝）
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run'))
+        continue-on-error: true
+        timeout-minutes: 3   # 次の「記録」（投稿した印の保存）を遅らせない
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/post/notice.py
       - name: 記録
         if: always()
         run: |

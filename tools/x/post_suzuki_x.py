@@ -67,13 +67,15 @@ def metrics(n=20):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             print(json.dumps(row, ensure_ascii=False))
 
-def post(text, reply_to=None):
+def post(text, reply_to=None, media_ids=None):
     n = weighted_len(text)
     if n > 280:
         sys.exit(f"長すぎ: {n}/280")
     body = {"text": text}
     if reply_to:
         body["reply"] = {"in_reply_to_tweet_id": str(reply_to)}
+    if media_ids:
+        body["media"] = {"media_ids": [str(m) for m in media_ids]}
     req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST",
         headers={"Authorization": auth_header("POST", URL), "Content-Type": "application/json"})
     try:

@@ -1,2 +1,3 @@
 post-queue/alerts.md merge=union
 post-queue/alert_state.txt merge=union
+post-queue/notice_sent.txt merge=union

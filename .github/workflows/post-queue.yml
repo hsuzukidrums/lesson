@@ -56,6 +56,15 @@ jobs:
         run: |
           mark="$(TZ=Asia/Tokyo date +%m/%d) FB・Threads・ストーリーの予定づくり"
           grep -qF "$mark" post-queue/alerts.md 2>/dev/null || echo "- $mark：失敗しました。今日の投稿が作られていないかもしれません" >> post-queue/alerts.md
+      - name: 本人Xの告知：アプリのOKを予約に移す・明日の下書きを置く（投稿はしない）
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'run')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: python3 tools/announce/appok.py
       - name: 投稿
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'check' && inputs.mode != 'threads-check')
         env:
@@ -92,7 +101,7 @@ jobs:
         if: always()
         run: |
           git config user.name "post-queue-bot"; git config user.email "actions@users.noreply.github.com"
-          git add -A post-queue
+          git add -A post-queue announce/history.jsonl
           git diff --cached --quiet && exit 0
           git commit -m "予約・アップ係 投稿記録"
           for i in 1 2 3 4; do

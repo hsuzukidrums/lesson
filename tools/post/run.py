@@ -560,6 +560,13 @@ def main():
                 continue
             cur = fresh
             failed += process(cur, dry, used, failed_media)
+            try:  # 9:00の投稿などを待つ間（最大65分）も、アプリで押した告知のOKを拾う
+                sys.path.insert(0, os.path.join(ROOT, "tools", "announce"))
+                import appok
+                appok.run(ROOT, now(), media_mod())
+                cur = load_items()
+            except Exception as e:  # noqa: BLE001
+                print("告知のOKを確かめられなかった:", type(e).__name__)
     if not dry:
         try:
             end_of_day_missed(load_items(), now())
@@ -582,7 +589,7 @@ def reload_from_origin():
     def git(*a):
         return subprocess.run(["git", *a], cwd=ROOT, check=True, timeout=120, capture_output=True, text=True)
     try:
-        git("add", "-A", "post-queue")
+        git("add", "-A", "post-queue", "announce/history.jsonl")
         if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode:
             git("commit", "-q", "-m", "予約・アップ係 投稿記録")
         git("pull", "-q", "--rebase", "origin", "main")

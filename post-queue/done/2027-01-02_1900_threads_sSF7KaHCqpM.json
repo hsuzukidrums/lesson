@@ -1,10 +1,15 @@
 {
- "platform": "facebook",
- "kind": "video",
+ "platform": "threads",
+ "kind": "image",
  "at": "2027-01-02T19:00",
  "text": "【ドラム】スネアの角度 傾ける？まっすぐ？\n\nドラムレッスン受付中（対面・オンライン）お問い合わせ hironori.suzuki.info@gmail.com",
- "media": "/sns_queue/fb/sSF7KaHCqpM.mov",
- "keep": false,
+ "media": "/sns_queue/threads_sSF7KaHCqpM.jpg",
  "ok": "鈴木さんOK 2026-12-23（shorts/schedule.json の記録。YouTubeもこの題で予約済み）",
- "yt": "sSF7KaHCqpM"
+ "yt": "sSF7KaHCqpM",
+ "result": {
+  "id": "17926172139552912",
+  "url": "https://www.threads.com/@hirosuzuki_drums/post/DhsHNrJG3ng",
+  "status": "posted",
+  "posted_at": "2027-01-02T19:00+09:00"
+ }
 }
